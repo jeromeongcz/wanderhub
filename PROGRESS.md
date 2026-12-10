@@ -1,5 +1,7 @@
 ## Scene-first Phase 10: six sequential Scene Production steps (2026-12-10) — branch feature/scene-first-phase-10
 
+Status: accepted by the user at the phase boundary (2026-12-10). Not merged; merge needs separate authorization.
+
 Implements the first part of the UI/UX simplicity revision (`SCENE-FIRST-PRODUCTION.md`, Phase 10). Branched from the docs branch.
 
 - The four workspace buttons are now six sequential steps: Scene & Shot Planning, Reference Artwork, Artwork & Keyframes, Motion & Animation, Audio & Effects, Preview & Approval. Each step opens an existing workspace. Accessible names are the step labels, and the step bar has no numbers or hints.
