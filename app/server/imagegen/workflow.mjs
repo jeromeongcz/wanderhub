@@ -1,4 +1,4 @@
-// ComfyUI text-to-image workflow for Wanderer. Built in code (no templates to pick, no nodes to connect) and validated before every submit.
+// ComfyUI text-to-image workflow for WanderHub. Built in code (no templates to pick, no nodes to connect) and validated before every submit.
 // Compatible SDXL checkpoints are discovered and validated before dispatch.
 import {checkpointModels} from './registry.mjs';
 export const models=checkpointModels;

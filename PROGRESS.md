@@ -1,3 +1,12 @@
+## Name: WanderHub in the product text (2026-12-10) — branch feature/rename-wanderhub-ui
+
+Status: implemented on a branch from `main`. Not merged. Behaviour is unchanged: text and comments only.
+
+- Renamed to WanderHub: the README prose, the comments that describe this app (CR-021 follow-up), and the export document title (`<title>WanderHub export</title>`). The page title, header and visible client text were already WanderHub.
+- Kept as they are, on purpose: the `X-Wanderer` request header (client and server check it), the `WANDERER_*` environment names, the `wanderer.sqlite` data file and workspace folder (existing data and the local launch setup depend on them), browser storage keys (`wanderer.*`), the `wanderer` package name, temporary ComfyUI file prefixes, and the references to the original Wanderer application and its repository.
+- Docs history (`docs/`, PROGRESS.md entries from earlier batches) still names the original application where it describes that history.
+- Verification: typecheck passes; `node --check` on each edited file; heavy-lock-machine, remote-access and imagegen-fixtures tests, 11 pass.
+
 ## Stabilization batch 7: repair warning and caption checks (2026-12-10) — branch feature/scene-first-review-repair-captions
 
 Status: implemented on a branch from `main`. Not merged. Browser checks pending (client build and Chrome runs were held while memory pressure was at warning).

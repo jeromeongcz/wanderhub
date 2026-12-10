@@ -39,7 +39,7 @@ export function requestAccess({headers,method},port,development,remote){
   const host=headers.host?.toLowerCase();
   const local=host===`127.0.0.1:${port}`||host===`localhost:${port}`;
   if(!local&&!remote.hosts.has(host))return 'host';
-  // CR-019: every state-changing method gets the same origin and Wanderer-header checks. Reads need neither.
+  // CR-019: every state-changing method gets the same origin and X-Wanderer header checks. Reads need neither.
   if(!['POST','PUT','PATCH','DELETE'].includes(method))return null;
   if(headers['x-wanderer']!=='1')return 'origin';
   const origin=headers.origin;

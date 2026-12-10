@@ -1,7 +1,7 @@
 export const platforms=['youtube','tiktok','facebook','instagram'] as const;
 export type Platform=typeof platforms[number];
 export const platformNames:Record<Platform,string>={youtube:'YouTube',tiktok:'TikTok',facebook:'Facebook',instagram:'Instagram'};
-// Documented per-platform text limits; Wanderer only checks length, it does not publish.
+// Documented per-platform text limits; WanderHub only checks length, it does not publish.
 export const limits={title:100,description:5000,hashtags:30,youtubeTitle:100,youtubeText:5000,tiktok:2200,facebook:5000,instagram:2200} as const;
 export type PlatformMeta={title:string;text:string};
 export type PublishKit={version:number;title:string;description:string;hashtags:string[];thumbnailAssetId:string|null;platforms:Record<Platform,PlatformMeta>};
