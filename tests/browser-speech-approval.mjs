@@ -6,10 +6,11 @@ import {DatabaseSync} from 'node:sqlite';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/imagegen-fixtures.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
+import {approveNarrative} from '../app/server/creative/staged.mjs';
 
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ');
 
-test('rebalancing the shots of a scene does not unlock the approved script',async t=>{
+test('script approval gates navigation and remains approved after shot-only retiming',async t=>{
   const f=await app(t);
   const {body:{id}}=await f.post('/projects',{title:'Approved',kind:'Folklore',format:'16:9'}),base='/projects/'+id;
   assert.equal((await f.post(base+'/creative/config',{version:0,config:{...configDefault,duration:8,quality:'Draft',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}})).status,200);
@@ -22,14 +23,29 @@ test('rebalancing the shots of a scene does not unlock the approved script',asyn
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
   const saved=JSON.parse(db.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(id).draft);
   db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(JSON.stringify({...saved,stagedPlanning:{approvedScript:null,planned:{}}}),id);db.close();
-  const approved=await f.post(base+'/creative/approve-script',{version:(await f.state()).creative[id].version});
-  assert.equal(approved.status,200,JSON.stringify(approved.body));
   const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>chrome.close());
   const page=await chrome.newPage({viewport:{width:390,height:844}}),posted=[];
   page.on('request',r=>{if(r.method()==='POST')posted.push(r.url());});
+  await page.addInitScript(id=>localStorage.setItem('wanderer.view.'+id+'.planTab','"scenes"'),id);
   await page.goto(f.url()+'/#project='+id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('tab',{name:/Speech & Timing/}).click();
+  const approve=page.getByRole('button',{name:'Approve Script',exact:true});
+  await approve.waitFor();
+  assert.equal(await page.getByRole('tab',{name:/Script Writing/}).getAttribute('aria-selected'),'true');
+  for(const name of [/Visual Identity/,/Scene & Shot Planning/,/Review & Approval/]){
+    assert.ok(await page.getByRole('tab',{name}).isDisabled());
+  }
+  assert.ok(await page.getByRole('button',{name:'Next: Visual Identity'}).isDisabled());
+  await page.getByText('Approve the script in Script Writing first.',{exact:true}).waitFor();
+  const timing=page.getByRole('tab',{name:/Speech & Timing/});
+  await timing.click();
+  await page.getByRole('region',{name:'Speech and timing'}).waitFor();
+  await page.getByRole('tab',{name:/Script Writing/}).click();
+  await approve.click();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]')).some(x=>x.textContent.includes('Visual Identity')));
+  assert.equal((await f.state()).creative[id].staging.scriptApproved,true);
+  assert.ok(await page.getByRole('tab',{name:/Scene & Shot Planning/}).isEnabled());
+  await timing.click();
   await page.getByRole('button',{name:'Rebalance Shots in Scene'}).click();
   const dialog=page.getByRole('dialog',{name:'Rebalance timing'});
   await dialog.getByRole('button',{name:'Apply changes'}).click();
@@ -47,10 +63,13 @@ test('keeping or lengthening is offered, and lengthening asks for the script aga
   await f.post(base+'/creative/config',{version:0,config:{...configDefault,duration:10,quality:'Draft',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
   const scene=(title,seconds,narration)=>({title,seconds,beat:'B',narration,dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]});
   await f.post(base+'/creative/draft',{version:1,draft:{title:'Longer',logline:'L',storyArc:'A',characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],scenes:[scene('Long',4,words(20)),scene('Quiet',6,'')]}});
+  // This overflow is historical: new approvals are correctly blocked by the
+  // speech gate, so seed the approval fingerprint that predates that rule.
+  const state=await f.state(),project=state.projects.find(p=>p.id===id),creative=state.creative[id];
+  const oldDraft=approveNarrative({...creative.draft,stagedPlanning:{approvedScript:null,planned:{}}},project,creative.config,id);
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
-  const saved=JSON.parse(db.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(id).draft);
-  db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(JSON.stringify({...saved,stagedPlanning:{approvedScript:null,planned:{}}}),id);db.close();
-  assert.equal((await f.post(base+'/creative/approve-script',{version:(await f.state()).creative[id].version})).status,200);
+  db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(JSON.stringify(oldDraft),id);db.close();
+  assert.equal((await f.state()).creative[id].staging.scriptApproved,true);
   const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>chrome.close());
   const page=await chrome.newPage({viewport:{width:390,height:844}});
