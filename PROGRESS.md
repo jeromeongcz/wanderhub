@@ -1,3 +1,14 @@
+## Export: caption styling, placement and intro and outro titles (2026-12-10) — branch feature/captions-titles
+
+Status: implemented on a branch from `main`. Not merged. Render validation pending: memory was at warning, so no export was rendered.
+
+- Caption styling and placement (embedded captions). New export options: caption size (small, medium, large) and position (bottom or top). Defaults (medium, bottom) reproduce the layout the export has always used. Applied in the composition script through the shared `captionLayout()` (`app/shared/export-look.ts`). Captions are drawn only for sequence shots, as before.
+- Intro and outro title cards. New export options: intro and outro text (up to 120 characters; empty means no card) and their length (1 to 6 seconds). Cards are drawn on an opaque background with a 0.4 s fade. The timeline gains lead and tail time (`makeTimeline(scenes, fps, {lead, tail})`), so scenes, audio, captions and master audio move with the intro; the SRT and quality checks use the new length.
+- Validation: `optionsInput` checks the new fields and defaults them when absent, so exports saved before this change still validate and keep their layout.
+- Not built: titles in the browser preview. The preview does not show intro or outro cards, so the preview and export differ when a title is set. Titles are off by default, so the preview parity test is not affected.
+- Tests: `tests/titles-captions.test.mjs` (8 pass). With `export`, `subtitles-timeline` and `master-audio`: 19 pass. Typecheck passes. The composition script was bundled with esbuild using the same imports the renderer uses.
+- Not verified: an actual render with captions styled or titles set. The render tests (`export-12s`, `sequence-audio-acceptance`, `quality-60s`) were not run.
+
 ## Name: WanderHub in the product text (2026-12-10) — branch feature/rename-wanderhub-ui
 
 Status: implemented on a branch from `main`. Not merged. Behaviour is unchanged: text and comments only.
