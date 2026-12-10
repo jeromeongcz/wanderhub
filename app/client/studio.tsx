@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperb
   Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
+import { sceneKey } from '../shared/scene-selection.ts';
 import { Elapsed, JobProgress, Progress, workOf, type Work } from './progress.tsx';
 import { SeriesStudio } from './series.tsx';
 import { ExportPanel } from './export.tsx';
@@ -316,10 +317,7 @@ export function Studio() {
   const creativeDoc=state.creative[project?.id??''];
   // Changes when the creative plan is saved or approved, so the production sheet reloads (CR-SP-004).
   const planVersion=creativeDoc?`${creativeDoc.version}:${creativeDoc.approved?'approved':'draft'}`:'none';
-  const openCreativeScene=(index?:number)=>{if(project&&typeof index==='number'){try{localStorage.setItem('wanderer.view.'+project.id+'.planScene',JSON.stringify(index));localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{/* storage unavailable: the planner opens on its default scene */}}jump(0);};
-  // Scene Production's Generate shots action: the same creative generation Creative Studio runs, for one unplanned scene.
-  const generateScene=(sceneId:string)=>{if(!project||!creativeDoc)return;void request(`/projects/${project.id}/creative/generate`,{version:creativeDoc.version,stage:'scene-shots',sceneId,force:true}).then(()=>refresh.current()).catch(error=>setError(error instanceof Error?error.message:'Could not start shot planning for this scene.'));};
-  const approveScene=(sceneId:string,approved:boolean)=>{if(!project||!creativeDoc)return;void request(`/projects/${project.id}/creative/approve-scene`,{version:creativeDoc.version,sceneId,approved}).then(()=>refresh.current()).catch(error=>setError(error instanceof Error?error.message:'Could not change the shot approval.'));};
+  const openCreativeScene=(index?:number)=>{if(project){try{const target=typeof index==='number'?creativeDoc?.draft?.scenes[index]:undefined;if(target)localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify(sceneKey(target)));localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{/* storage unavailable: the planner opens on its default scene */}}jump(0);};
   const sequenceWorkspace=wantsSequences(state.creative[project?.id??'']?.config.details?.fields);
   const legacyArchived=!!project&&!isNew&&!sequenceWorkspace;
   const composeApprove=(on:boolean)=>{if(project)void action(on?'Approving composition':'Withdrawing approval',()=>request('/projects/'+project.id+'/compose/'+(on?'approve':'revoke'),{version:state.timelines[project.id]?.version??0}));};
@@ -392,10 +390,9 @@ export function Studio() {
                 {projectJobs.length?jobRows(projectJobs.slice(0,3)):<p className="muted">No jobs yet. Imported previews will appear here.</p>}
               </section>
   </>:null;
-  // CR-004: one planner element for both places it appears. Creative Studio shows every section; Scene Production embeds only
-  // the scene and shot plan for the scene it is given (scope), so the planning engine is not duplicated.
-  const renderPlanner=(scope?:{sceneIndex:number;onSceneChange:(index:number)=>void})=>project?(
-            <CreativePlanner key={scope?project.id+':scenes':project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
+  // Creative Studio is the sole editable creative planning workspace.
+  const renderPlanner=()=>project?(
+            <CreativePlanner key={project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
               limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
               newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
               online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
@@ -409,7 +406,7 @@ export function Studio() {
                 <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={8000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
                 {!isNew&&<div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!dirty} onClick={()=>update({premise:draft})}>Save notes</button>{!dirty&&!!project.premise&&<small>Saved</small>}</div>}
                 {pending==='Saving project'&&<Progress label={pending}/>}
-              </div>}{...(scope?{scopedTab:'scenes' as const,sceneIndex:scope.sceneIndex,onSceneChange:scope.onSceneChange}:{})}/>
+              </div>}/>
   ):null;
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
@@ -508,7 +505,7 @@ export function Studio() {
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout">
-            <SequenceProduction key={project.id} project={project} renderPlanner={(index,onChange)=>renderPlanner({sceneIndex:index,onSceneChange:onChange})} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined} onApproveScene={approveScene} onGenerateScene={generateScene}/>
+            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined}/>
             <div className="production-side"><div ref={setStatsSlot}/><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/>}
