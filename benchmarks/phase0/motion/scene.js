@@ -78,24 +78,42 @@ function walkWorld(t) {
   c.beginPath(); c.moveTo(0, GROUND + .5); c.lineTo(W, GROUND + .5);
   c.strokeStyle = '#8a8068'; c.lineWidth = 3; c.stroke();
 }
-function walkFigure(t) {
+// Numeric rig state for one time. Drawing and the per-frame state read the same values.
+function walkState(t) {
   const phi = tau * t / WALK_T;
   const knee = p => 0.06 + 0.85 * Math.pow(Math.max(0, Math.cos(p)), 4);
   const hipF = 0.42 * Math.sin(phi), hipN = -hipF;
   const kfF = knee(phi), kfN = knee(phi + Math.PI);
   const y = GROUND - Math.max(drop(hipF, kfF), drop(hipN, kfN));
   const s = Math.sin(phi);
+  return { t, x: 430, y, lean: .03, hipF, kfF, hipN, kfN, armF: [-.4 * s, -.4 * s + .35], armN: [.4 * s, .4 * s + .35] };
+}
+function walkFigure(t) {
+  const st = walkState(t);
   return {
-    x: 430, y, lean: .03,
-    farLeg: [hipF, kfF], nearLeg: [hipN, kfN],
-    farArm: sh => swing([sh[0] - 2, sh[1] + 6], -.4 * s, -.4 * s + .35),
-    nearArm: sh => swing([sh[0] + 3, sh[1] + 6], .4 * s, .4 * s + .35),
+    x: st.x, y: st.y, lean: st.lean,
+    farLeg: [st.hipF, st.kfF], nearLeg: [st.hipN, st.kfN],
+    farArm: sh => swing([sh[0] - 2, sh[1] + 6], st.armF[0], st.armF[1]),
+    nearArm: sh => swing([sh[0] + 3, sh[1] + 6], st.armN[0], st.armN[1]),
   };
 }
 
 /* ---------- 2. Button press: arm reaches with IK, finger presses, lamp responds ---------- */
 const BTN = [364, 292], REST = [318, 372];
+// Numeric press state. The shoulder and root use the same formulas as person(), so the state matches what is drawn.
+function pressState(t) {
+  const press = smooth(.95, 1.05, t) * (1 - smooth(1.12, 1.3, t));
+  const lit = smooth(1.12, 1.3, t);
+  const u = clamp(smooth(.1, .8, t) - smooth(1.45, 2.5, t));
+  const target = [lerp(REST[0], BTN[0] - 9, u) + 4 * press, lerp(REST[1], BTN[1] + 2, u) - 14 * Math.sin(Math.PI * u)];
+  const lean = .01 * Math.sin(t * 2.2);
+  const y = GROUND - drop(.02, .02);
+  const shoulder = [300 + TORSO * Math.sin(lean), y - TORSO * Math.cos(lean)];
+  const arm = chain([shoulder[0] + 3, shoulder[1] + 6], target[0], target[1], ARM[0], ARM[1]);
+  return { t, press, lit, u, target, shoulder, elbow: arm[1], hand: arm[2], lean, y };
+}
 function pressFrame(t) {
+  const st = pressState(t);
   const wall = c.createLinearGradient(0, 0, 0, GROUND);
   wall.addColorStop(0, '#c8b59c'); wall.addColorStop(1, '#8e7e6c');
   c.fillStyle = wall; c.fillRect(0, 0, W, GROUND);
@@ -103,36 +121,34 @@ function pressFrame(t) {
   c.beginPath(); c.roundRect(344, 196, 56, 204, 6); c.fillStyle = '#d8dde0'; c.fill();
   c.strokeStyle = '#8e979d'; c.lineWidth = 2; c.stroke();
   c.beginPath(); c.roundRect(352, 210, 40, 24, 3); c.fillStyle = '#0d1418'; c.fill();
-  const lit = smooth(1.12, 1.3, t);
+  const lit = st.lit;
   c.font = 'bold 16px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = lit > .5 ? '#ffd27a' : '#5b6b74';
   c.fillText(lit > .5 ? '3' : '2', 372, 223);
-
-  const press = smooth(.95, 1.05, t) * (1 - smooth(1.12, 1.3, t));
+  const press = st.press;
   if (lit > 0) {
     const g = c.createRadialGradient(BTN[0], BTN[1], 0, BTN[0], BTN[1], 34);
     g.addColorStop(0, `rgba(255,205,120,${.75 * lit})`); g.addColorStop(1, 'rgba(255,205,120,0)');
     c.fillStyle = g; c.beginPath(); c.arc(BTN[0], BTN[1], 34, 0, tau); c.fill();
   }
   disc(BTN[0], BTN[1] + 2 * press, 8, lit > .5 ? '#ffe2a0' : '#b8463c');
-
-  const u = clamp(smooth(.1, .8, t) - smooth(1.45, 2.5, t));
-  const tgt = [lerp(REST[0], BTN[0] - 9, u) + 4 * press, lerp(REST[1], BTN[1] + 2, u) - 14 * Math.sin(Math.PI * u)];
-  const sh = [300, 264];
   person({
-    x: 300, y: GROUND - drop(.02, .02), lean: .01 * Math.sin(t * 2.2),
+    x: 300, y: st.y, lean: st.lean,
     farLeg: [.02, .02], nearLeg: [-.02, .02],
     farArm: s => swing([s[0] - 2, s[1] + 6], -.08, -.02),
-    nearArm: s => chain([s[0] + 3, s[1] + 6], tgt[0], tgt[1], ARM[0], ARM[1]),
+    nearArm: s => chain([s[0] + 3, s[1] + 6], st.target[0], st.target[1], ARM[0], ARM[1]),
   });
 }
-
 /* ---------- 3. Elevator doors: panels travel on a timed ease while the cabin light spills out ---------- */
 function panel(x, y, w, h) {
   const g = c.createLinearGradient(x, 0, x + w, 0);
   g.addColorStop(0, '#d3d8dc'); g.addColorStop(.5, '#9aa3a9'); g.addColorStop(1, '#c4cacf');
   c.fillStyle = g; c.fillRect(x, y, w, h);
   c.strokeStyle = '#6f777d'; c.lineWidth = 2; c.strokeRect(x + 4, y + 4, w - 8, h - 8);
+}
+function doorsState(t) {
+  const open = smooth(.35, 2.2, t);
+  return { t, open, travel: 178 * open, floor: t < .6 ? 2 : 3 };
 }
 function doorsFrame(t) {
   const wall = c.createLinearGradient(0, 0, 0, GROUND);
@@ -178,6 +194,29 @@ function render(t) {
     c.globalAlpha = 1;
   }
 }
+
+/* Per-frame rig state for verification. Keys mode returns the same blend the frames show, so holds and crossfades are visible in the data. */
+function sampleState(t) {
+  if (spec.id === 'walk') return walkState(t);
+  if (spec.id === 'press') return pressState(t);
+  return doorsState(t);
+}
+function blendState(a, b, u) {
+  if (typeof a === 'number') return lerp(a, b, u);
+  if (Array.isArray(a)) return a.map((x, i) => blendState(x, b[i], u));
+  if (a && typeof a === 'object') return Object.fromEntries(Object.keys(a).map(k => [k, blendState(a[k], b[k], u)]));
+  return a;
+}
+function rigState(t) {
+  if (spec.mode === 'rig') return sampleState(t);
+  const step = spec.seconds / spec.keys;
+  const k0 = Math.min(spec.keys - 1, Math.floor(t / step));
+  const k1 = Math.min(spec.keys - 1, k0 + 1);
+  const a = sampleState(k0 * step);
+  if (k1 === k0) return a;
+  return blendState(a, sampleState(k1 * step), smooth(.5, 1, (t - k0 * step) / step));
+}
+window.__rigState = rigState;
 
 const clock = {t: 0};
 window.__timelines = window.__timelines || {};

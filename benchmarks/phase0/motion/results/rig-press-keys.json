@@ -1,0 +1,37 @@
+{
+  "name": "press:keys",
+  "id": "press",
+  "mode": "keys",
+  "keys": 3,
+  "seconds": 3,
+  "samples": 91,
+  "pass": false,
+  "checks": [
+    {
+      "name": "hand reaches the button",
+      "pass": false,
+      "detail": "hand 29.7 px from the button at 0.8 s"
+    },
+    {
+      "name": "finger depresses the button",
+      "pass": false,
+      "detail": "peak press 0.50"
+    },
+    {
+      "name": "lamp lights and stays lit",
+      "pass": false,
+      "detail": "lit 0.00 at 1.4 s, 1.00 at 3 s"
+    },
+    {
+      "name": "arm returns to rest",
+      "pass": false,
+      "detail": "hand 31.2 px from its start at 3 s"
+    },
+    {
+      "name": "no hold longer than 0.1 s during the action",
+      "pass": false,
+      "detail": "longest hold 0.50 s"
+    }
+  ],
+  "verifiedFrom": "per-frame rig state (window.__rigState), 30 fps"
+}

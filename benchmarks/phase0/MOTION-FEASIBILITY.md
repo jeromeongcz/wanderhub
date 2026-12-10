@@ -81,3 +81,34 @@ Phase 5 gate: not passed. Options for the next decision:
 3. Human review of each required-action clip at full resolution, with the crossfade and continuity metrics as supporting evidence.
 
 Not done in Phase 5: continuous-movement improvements in the production renderer, motion editing, and changes to clip import. Scene import already accepts MP4 and WebM (README). It was not re-tested in this phase.
+
+## Phase 5 decision: per-frame rig state (adopted)
+
+Route chosen: verify articulated motion from per-frame rig state, not from pixels.
+
+How it works:
+- `motion/scene.js` computes numeric state for each action (`walkState`, `pressState`, `doorsState`). The drawing uses the same values. `window.__rigState(t)` exposes them. Keys mode returns the same blend the frames show, so holds are visible in the data.
+- `motion/verify-rig.mjs` (`npm run verify:rig` in `benchmarks/phase0`) loads the current scene in headless Chromium and samples the state at 30 fps. It checks each action's own rules.
+
+Results (current scene):
+
+| Variant | Result | Failing checks |
+|---|---|---|
+| walk rig | PASS | none (feet on the ground, hip stride, 0.95 s period, arms opposite, knee flexion, no hold > 0.1 s) |
+| press rig | PASS | none (hand reaches the button, finger depresses, lamp lights and stays lit, arm returns, no hold > 0.1 s) |
+| doors rig | PASS | none (monotonic opening, fully open by 2.2 s, full travel, no hold > 0.1 s, floor 2 to 3) |
+| walk keys (crossfade) | FAIL | feet lift (1.18 px gap), hip range 0.35 rad, period undefined, hold 1.00 s |
+| press keys (crossfade) | FAIL | hand 29.7 px from button at 0.8 s, press peak 0.50, lamp off at 1.4 s, arm not back, hold 0.50 s |
+| doors keys (crossfade) | FAIL | open 0.967 at 2.2 s, travel 172.2, hold 0.50 s, floor switch not at 0.6 s |
+
+Controls:
+- Negative control: the walk with zero hip amplitude (temporary copy, `SCENE_JS` override) fails the hip-range and period checks. The authored walk passes.
+- Equivalence: the three rig variants were re-rendered after the refactor. Per-second frame change matches the committed continuity results exactly (walk 0.785 / 0.864 / 0.867 / 0.797; press 0.026 / 0.020 / 0.013; doors 0.301 / 0.493 / 0.022). Drawing did not change.
+
+What this proves, and what it does not:
+- It proves the authored articulated state of these prototypes and that keyframe crossfades fail on that state. The checks are the prototype's own rules.
+- It does not prove the pixels. The rendered contact sheets were reviewed separately (Phase 0). Pixel-level validation of articulated motion is still not automatic. The displacement diagnostic from this phase is not a gate.
+- It does not cover imported clips, generated frames, or the production renderer's existing sequence methods (rig, layered, frames). Those need their own state export before they can be checked this way.
+- The walk's foot-contact and gait checks follow from the same formulas that draw the figure. The re-render check confirms the drawing did not change, not that every drawn pixel is correct.
+
+Phase 5 status: the rig-state route is adopted and verified for the three prototypes. The motion gate is therefore defined for procedural rigs only. Production-renderer motion and clip import remain open.

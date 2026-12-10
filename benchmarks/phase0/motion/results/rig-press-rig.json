@@ -1,0 +1,36 @@
+{
+  "name": "press:rig",
+  "id": "press",
+  "mode": "rig",
+  "seconds": 3,
+  "samples": 91,
+  "pass": true,
+  "checks": [
+    {
+      "name": "hand reaches the button",
+      "pass": true,
+      "detail": "hand 9.2 px from the button at 0.8 s"
+    },
+    {
+      "name": "finger depresses the button",
+      "pass": true,
+      "detail": "peak press 1.00"
+    },
+    {
+      "name": "lamp lights and stays lit",
+      "pass": true,
+      "detail": "lit 1.00 at 1.4 s, 1.00 at 3 s"
+    },
+    {
+      "name": "arm returns to rest",
+      "pass": true,
+      "detail": "hand 0.1 px from its start at 3 s"
+    },
+    {
+      "name": "no hold longer than 0.1 s during the action",
+      "pass": true,
+      "detail": "longest hold 0.00 s"
+    }
+  ],
+  "verifiedFrom": "per-frame rig state (window.__rigState), 30 fps"
+}
