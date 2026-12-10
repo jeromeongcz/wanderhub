@@ -17,9 +17,9 @@ New projects use the full-frame sequence-production path. A Still Shot is a comp
 One confirmed **Generate Creative Plan** request returns a versioned script, storyboard, art direction, identities, per-shot movement, audio and asset instructions. The plan is editable without AI. Targeted AI refinement uses only the selected narration, scene, shot or visual specification.
 - **Research & Ideas**: production brief, reusable presets, saved concept, optional AI source suggestions and manually checked references.
 - **Script Writing**: story progression, scene narration and dialogue, speech timing estimates, scene operations, undo/redo and saved plan history.
-- **Scene & Shot Planning**: scene-level specifications and editable shot lists, cumulative timing, composition, cast and props, camera/effects/audio, motion and asset requirements. Legacy single-shot scenes are represented as an existing Main shot.
+- **Scene & Shot Planning**: scene-level specifications and editable shot lists, cumulative timing, composition, cast and props, camera/effects/audio, motion and asset requirements. Plan a scene when it is ready; shots are per scene. Legacy single-shot scenes are represented as an existing Main shot. Creative approval does not require every scene to be planned; open scenes are finished in Scene Production.
 - **Visual Identity**: character, environment and prop bibles, project art direction, references, locks and targeted historical restore. Scene and shot overrides inherit unchanged style properties.
-- **Review & Approval**: production readiness, asset dependencies, local resource estimates and version-specific approval. **Approve & Continue to Visuals** is server-gated.
+- **Review & Approval**: production readiness, asset dependencies, local resource estimates and version-specific approval. **Approve & Continue to Scene Production** is server-gated: it needs the approved script and scene outlines, not every scene's shots. The approved script stays locked until it is explicitly unlocked.
 Output: approved creative plan and shot production instructions. Full-frame sequence generation, readiness, timing, preview and native rendering use the existing sequence production path. See the [V2 roadmap and evidence](ROADMAP-CREATIVE-STUDIO-V2.md) and V6 roadmap.
 
 ## 2 Scene Production

@@ -201,7 +201,7 @@ try {
   await page.getByRole('button',{name:'Approve plan',exact:true}).click();
   await page.getByText('Plan approved. Scenes are available in Scene Production.').waitFor();
   assert.equal(providerRequests,3);
-  await page.getByRole('button',{name:'Continue to Visuals'}).click();
+  await page.getByRole('button',{name:'Continue to Scene Production'}).click();
   await page.getByText('Sequence artwork',{exact:false}).first().waitFor().catch(()=>{});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).waitFor();
   const legacyId=await page.evaluate(async()=>{
@@ -390,7 +390,7 @@ try {
   await mobile.getByRole('tab',{name:/Review & Approval/}).click();
   const all=mobile.getByRole('button',{name:/Fix All Blockers \(2 safe\)/});
   await all.waitFor();assert.equal(await all.isEnabled(),true);
-  const approve=mobile.getByRole('button',{name:'Approve & Continue to Visuals',exact:true});
+  const approve=mobile.getByRole('button',{name:'Approve & Continue to Scene Production',exact:true});
   assert.equal(await approve.isEnabled(),false);
   await all.click();
   let dialog=mobile.getByRole('dialog',{name:'Fix All Blockers',exact:true});
