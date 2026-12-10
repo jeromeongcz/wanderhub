@@ -1149,12 +1149,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       AND v.format=h.format AND v.fingerprint=h.fingerprint WHERE h.project_id=? AND h.fps=? AND h.format=?`,id,fps,loaded.project.format);
   }
   function sceneVersionSummaries(id,loaded,status){
-    const heads=new Map(sceneHeads(id,loaded,loaded.fps??30).map(x=>[x.scene_id,x]));
-    const counts=new Map(all('SELECT scene_id,COUNT(*) AS count FROM sequence_scene_versions WHERE project_id=? AND fps=? AND format=? GROUP BY scene_id',id,loaded.fps??30,loaded.project.format).map(x=>[x.scene_id,x.count]));
+    const fps=loaded.fps??30,format=loaded.project.format;
+    // Only metadata is needed for frequently refreshed production screens; do not load every compiled snapshot.
+    const heads=new Map(all('SELECT scene_id,fingerprint,approved FROM sequence_scene_heads WHERE project_id=? AND fps=? AND format=?',id,fps,format).map(x=>[x.scene_id,x]));
+    const counts=new Map(all('SELECT scene_id,COUNT(*) AS count FROM sequence_scene_versions WHERE project_id=? AND fps=? AND format=? GROUP BY scene_id',id,fps,format).map(x=>[x.scene_id,x.count]));
     return [...new Set([...counts.keys(),...loaded.shots.map(q=>q.sceneId)])].map(sceneId=>{
       const head=heads.get(sceneId),rows=status.shots.filter(q=>q.sceneId===sceneId);
-      const pinned=head?JSON.parse(head.snapshot):null;
-      const current=!!pinned&&rows.length===pinned.shots.length&&rows.every((q,i)=>q.ready&&q.approved&&q.scenePlanApproved&&q.fingerprint===pinned.signatures[pinned.shots[i].id]&&q.id===pinned.shots[i].id);
+      const current=!!head&&rows.length>0&&rows.every(q=>q.ready&&q.approved&&q.scenePlanApproved)&&head.fingerprint===hash(['scene-version-v1',fps,format,rows.map(q=>q.fingerprint)]);
       return {sceneId,fingerprint:head?.fingerprint??null,approvedAt:head?.approved??null,versions:counts.get(sceneId)??0,current};
     });
   }
