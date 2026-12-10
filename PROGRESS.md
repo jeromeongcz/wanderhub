@@ -1,3 +1,7 @@
+## Migration report: approved projects with speech overflow (2026-12-10) — branch docs/migration-speech-overflow-report
+
+Read-only check of the local workspace: 0 approved creative plans, so 0 projects need timing correction. Recorded in `docs/MIGRATION-SPEECH-OVERFLOW-REPORT.md`.
+
 ## Creative Studio stepper validation, Phases 3 and 4: navigation and server enforcement (2026-12-10) — branch feature/stepper-enforcement-navigation
 
 Status: implemented; stopped at the review gate. Not merged. Browser checks not run.
