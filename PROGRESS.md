@@ -1,3 +1,10 @@
+## Scene Production — exclusive Reference Artwork and mandatory scene reference approval (2026-12-11)
+
+- Reference batch tools, status counts and gallery render only in Reference Artwork. Artwork actions and visual-production preflight render only in Artwork & Keyframes. Reference scope buttons stack names and counts to prevent letter-by-letter wrapping on phones.
+- Gate all downstream workspaces against the server's broad referenceReadiness for every required identity across the selected scene, including existing/deferred artwork; All scenes checks the entire planned project. Missing, draft, outdated and failed required references block tab navigation, Next workspace and the sticky Continue to Artwork action. Remembered downstream tabs and scene selection changes redirect to Reference Artwork while blocked. Approved compatible references remain reusable; optional unrelated references do not block the selected scene. Existing artwork/history is preserved.
+- Strict workspace generation requests recheck all required scene reference approvals on the server before dispatch, with no automatic reference generation from those requests. Existing direct API callers retain their prior behavior unless they opt into the strict scene gate.
+- Added fixture unit and browser regression specifications for missing/draft/approved references, refusal without generation, remembered-tab gate, and exclusive tab controls. Tests not yet verified; CI and physical phone acceptance pending. No live generation, data edits, deployment or merge. Dedicated branch fix/scene-reference-approval-gate.
+
 ## Scene Production V2 — simplified mobile dock before merge (2026-12-11)
 
 - Following the mobile layout discussion, hide the redundant main-stage Back and Next arrows in the Scene Production dock at widths up to 870px. The project workflow stepper remains available; desktop and other stages retain their navigation. The dock shows status/progress and the full-width current workspace action, plus a contextual error shortcut when needed.
