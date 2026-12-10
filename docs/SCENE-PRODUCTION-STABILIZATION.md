@@ -205,9 +205,9 @@ Status: implemented; stopped at the Phase 3 review gate. Not merged. Browser che
 - **Composition.** Unchanged. The composition still needs every shot approved, so it does not gain a second gate.
 - **Client** (`sequence-production.tsx`). The shot approval button is disabled while a shot awaits its scene's plan approval, with the same reason shown.
 
-### A choice to review
+### Decision: keep approved shots (approved by the user)
 
-When a scene's plan approval lapses, its already-approved shots keep their approval. That follows D1 (unchanged content must not lose approval). The only thing blocked is a new approval for that scene until its plan is approved again. The alternative is to invalidate those shot approvals too; that would make the composition lapse with them. Say if you want that.
+When a scene's plan approval lapses, its already-approved shots keep their approval. That follows D1 (unchanged content must not lose approval). The only thing blocked is a new approval for that scene until its plan is approved again. The alternative (invalidate those shot approvals too, which would lapse the composition with them) was not chosen.
 
 ### Tests
 
