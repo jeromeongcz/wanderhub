@@ -188,9 +188,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // do not require a new script approval from older, non-staged projects.
   const stagePending=!!staging&&!scriptLocked;
   const speechGate=!scriptLocked&&readiness.sceneSpeech.length>0;
+  // Speech & Timing is the correction workspace: it opens after approval, or before it when a scene or shot has timing to correct.
+  const timingCorrection=readiness.sceneSpeech.length>0||readiness.shotSpeech.length>0;
   const navigationBlock=(id:Tab)=>(id==='identity'||id==='scenes'||id==='review')
     ?speechGate?'Speech overflows a scene. Fix it in Speech & Timing first.'
       :stagePending||newVideo?'Approve the script in Script Writing first.':undefined
+    :id==='timing'&&stagePending&&!timingCorrection?'Approve the script first. Speech & Timing opens after approval, or when a scene or shot needs timing corrections.'
     :undefined;
   const tabBlocked=(id:Tab)=>!!navigationBlock(id);
   const tab=scopedTab??(tabBlocked(rememberedTab)?'script':rememberedTab);
