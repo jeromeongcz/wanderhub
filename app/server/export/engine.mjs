@@ -6,7 +6,24 @@ import {defaultExport} from '../../shared/export.ts';
 import { motionDefault } from '../../shared/motion.ts';
 import { renderNative } from './native.mjs';
 
+import {captionSizes,defaultCaptionStyle,emptyTitle,TITLE_MAX_CHARS,TITLE_SECONDS} from '../../shared/export-look.ts';
+
 const err=(status,message)=>new CreativeError(status,message);
+// Caption style: optional, so exports saved before this option still validate and keep the original layout.
+const captionStyleInput=raw=>{
+  if(raw===undefined)return defaultCaptionStyle;
+  if(!raw||!valid(raw.size,Object.keys(captionSizes))||!valid(raw.position,['bottom','top']))
+    throw err(400,'Choose a caption size (small, medium or large) and a position (bottom or top).');
+  return {size:raw.size,position:raw.position};
+};
+// Title card: empty text means no card. Length is checked only when the card has text.
+const titleInput=(raw,name)=>{
+  if(raw===undefined)return emptyTitle;
+  const text=typeof raw?.text==='string'?raw.text.trim():null;
+  if(text===null||text.length>TITLE_MAX_CHARS||typeof raw.seconds!=='number'||!Number.isFinite(raw.seconds)||raw.seconds<TITLE_SECONDS.min||raw.seconds>TITLE_SECONDS.max)
+    throw err(400,`Use an ${name} title of up to ${TITLE_MAX_CHARS} characters and ${TITLE_SECONDS.min} to ${TITLE_SECONDS.max} seconds.`);
+  return {text,seconds:raw.seconds};
+};
 const valid=(value,choices)=>choices.includes(value);
 export function optionsInput(raw){
   if(!raw||!valid(raw.resolution,['720p','1080p'])||!valid(raw.fps,[24,30])||
@@ -15,7 +32,7 @@ export function optionsInput(raw){
     !(raw.sceneId===null||(typeof raw.sceneId==='string'&&/^[0-9a-f-]{36}$/.test(raw.sceneId))))
     throw err(400,'Choose a valid export size, frame rate, quality, caption mode and scene.');
   return {resolution:raw.resolution,fps:raw.fps,quality:raw.quality,captions:raw.captions,
-    transition:raw.transition,sceneId:raw.sceneId};
+    transition:raw.transition,sceneId:raw.sceneId,captionStyle:captionStyleInput(raw.captionStyle),intro:titleInput(raw.intro,'intro'),outro:titleInput(raw.outro,'outro')};
 }
 const parse=(x)=>x?JSON.parse(x):null;
 
