@@ -1,3 +1,28 @@
+## CR-007: T2I-Adapter SDXL OpenPose verification and minimal experiment proposal (2026-12-10, no downloads, no generation)
+
+Status: compatibility verified from source and header reads. The live test is not run. Awaiting approval of the minimal experiment below.
+
+Model: TencentARC `t2i-adapter-openpose-sdxl-1.0`, `diffusion_pytorch_model.safetensors`, 316,116,784 bytes, Apache-2.0 (licence field in the model metadata). Source: https://huggingface.co/TencentARC/t2i-adapter-openpose-sdxl-1.0/tree/main
+
+Verified:
+- Loader path: ComfyUI 0.43.0 `comfy/controlnet.py` sends files with no ControlNet keys to `load_t2i_adapter`. The file uses diffusers keys (`adapter.body.N.resnets.M.*`, `adapter.conv_in.weight`). The loader strips the `adapter.` prefix and selects the SDXL branch (`cin == 768`, so `xl = True`). Header: `conv_in` is [320, 768, 3, 3], four stages of two residual blocks, channels 320/640/1280/1280. This matches `Adapter(channels=[320,640,1280,1280], nums_rb=2)` and the 16x pixel-unshuffle branch, which takes 768/256 = 3 channels, i.e. an RGB pose image.
+- Installation: a file in `models/controlnet` is listed by ControlNetLoader. The shared folder `/Users/jerome/ComfyUI-Shared/models/controlnet` already holds the Xinsir model and is read by this server. Place the file there.
+- Apply path: `T2IAdapter` subclasses `ControlBase` and implements `get_control` (controlnet.py line 915). The samplers call `control.get_control` (comfy/samplers.py). `ControlNetApplyAdvanced` in `nodes.py` takes a control object of this kind, so the T2I adapter is applied through the same node as the ControlNet. Untested in this build.
+- SDXL compatibility: SDXL Base and Animagine XL 3.1 both use the SDXL UNet. The Animagine local header shows `label_emb` (pooled SDXL conditioning), cross-attention width 2048, and `input_blocks.7`, the same layout as the adapter's SDXL target.
+- Precision and memory on Apple Silicon: `should_use_fp16` returns True for MPS (comfy/model_management.py line 1924), and FP16 works on the device (tested earlier). The T2I loader does not convert: the 316 MB file stays FP32 in memory. An FP16 copy would be about 158 MB. That conversion is not made; it would need a decision and a test.
+- IP-Adapter stacking: `ComfyUI_IPAdapter_plus` `apply_ipadapter` patches the MODEL (IPAdapterPlus.py line 729). The T2I adapter acts on conditioning through ControlNetApplyAdvanced. The two are independent in the code. Untested together.
+- Frame interpolation (sisniha/frame_interpolation repackage, the files ComfyUI's loader expects, placed in `models/frame_interpolation`): `film_net_fp16.safetensors` 68,882,302 bytes; `rife_v4.25.safetensors` 22,674,688 bytes; `rife_v4.25_lite.safetensors` 22,506,384 bytes; `rife_v4.25_heavy.safetensors` 86,669,816 bytes; `rife_v4.26.safetensors` 22,674,688 bytes. Licences: RIFE MIT (hzwer/Practical-RIFE), FILM Apache-2.0 (google-research/frame-interpolation); the repackage card lists `mit-and-apache-2.0`. Source: https://huggingface.co/sisniha/frame_interpolation
+- Not usable: the mlx-community RIFE 4.25 file (22.7 MB) uses MLX key names. The loader's RIFE detector needs `blocks.N.conv0.1.0.weight` after remapping, which that file does not have, so it would fail with "Unrecognized frame interpolation model format".
+- Loader precision for interpolation: FILM and RIFE models are converted to FP16 on MPS (`should_use_fp16`).
+
+Minimal controlled experiment, for approval (conservative limits):
+- Preconditions: you close large apps on the Mac (Claude, Chrome, ChatGPT and Codex) so the baseline is normal pressure with swap well below current levels. I will check pressure level 1 before starting. I will not restart, shut down or log out.
+- Download (needs approval): the 316 MB T2I-Adapter into `/Users/jerome/ComfyUI-Shared/models/controlnet/`. Nothing else.
+- Step 1: one job, Animagine XL 3.1 plus T2I-Adapter (OpenPose), programmatic skeleton for phase 0, 768x432, seed 12345, 28 steps, CFG 5, euler_ancestral, normal, ControlNet strength 1.0. Stop rule: stop and interrupt if memory pressure reaches level 2 or swap rises more than 512 MB above the baseline read at job start. Measure time, pressure, swap and the image.
+- Step 2 (only if step 1 passes): the four phases with the same settings, one job at a time.
+- Step 3 (later, separate approval): IP-Adapter stacking with the 2.5 GB encoder, which is FP32, so it would be the largest load.
+- Not included: the FP16 conversion of the T2I file, the IP-Adapter encoder conversion, and any interpolation model download.
+
 ## CR-007: hardware feasibility blocker and lighter options (2026-12-10, investigation only)
 
 Status: CR-007 stays open as a hardware feasibility blocker. No generation, no downloads. Tailscale and ComfyUI left running. No restart, shutdown or logout.
