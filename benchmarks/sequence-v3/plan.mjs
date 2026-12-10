@@ -1,7 +1,7 @@
 import {newSequence} from '../../app/shared/sequences.ts';
 import {emptyVisual,newShot} from '../../app/shared/creative-v2.ts';
 const identity=(id,fields={})=>({...emptyVisual(),id,fields,referenceUses:[]});
-export function forestPlan({minutes=false,withActions=false}={}){
+export function forestPlan({minutes=false,withActions=false,shotLengths=null}={}){
   const roster=[{name:'Traveler',description:'An adult traveler with an olive hood, russet wool coat, leather boots and warm lantern light.',identity:identity('traveler',{Clothing:'Olive hood and russet coat'})}];
   const forest={name:'Ancient forest',description:'Ancient cedars, blue-green dusk, low mist and amber lantern glow.',identity:identity('cedar-forest')};
   const props=[{name:'Lantern',description:'Brass lantern with amber glass',...identity('lantern')}];
@@ -32,7 +32,7 @@ export function forestPlan({minutes=false,withActions=false}={}){
     ]};
   };
   const scenes=Array.from({length:minutes?6:1},(_,i)=>{
-    const lengths=minutes?[6,4]:[5,3],seconds=lengths[0]+lengths[1];
+    const lengths=shotLengths??(minutes?[6,4]:[5,3]),seconds=lengths.reduce((a,b)=>a+b,0);
     return {title:i?'Deeper in the woods '+(i+1):'Forest journey',seconds,beat:'The traveler crosses a cedar grove as dusk settles.',narration:narration.join(' '),dialogue:[],characters:['Traveler'],environment:'Ancient forest',shot:'Wide tracking followed by a close-up',art:'Painterly layers and amber lantern glow',motion:'Walk and parallax',transition:'Cut',audio:'Narration and quiet forest',sourceIds:[],
       production:{id:'scene-'+i,objective:'Build suspense and continuity across the cut.',emotion:'Concern',style:{},shots:lengths.map((n,j)=>makeShot('shot-'+i+'-'+j,n,!!j))}};
   });
