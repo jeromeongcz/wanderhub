@@ -1,4 +1,9 @@
 # Architecture
+
+## Scene Production V2 target amendment (2026-12-10)
+
+See [V2 design contract](docs/SCENE-PRODUCTION-REDESIGN.md) for exclusive Creative Studio planning ownership, five execution workspaces, scoped dependency invalidation, immutable approved versions and pinned scene handoff. Reuse existing authoritative planners, lifecycles and renderer. Audit current persistence and server gates before implementation; any missing version support requires a separately reviewed additive migration. No parallel engine. These are approved design targets, not verified implementation.
+
 Proposed stack: React/Vite/TypeScript frontend, CSS design tokens, Node.js/TypeScript orchestrator, SQLite project/job metadata, local filesystem assets, server-sent events for progress, Vitest/Playwright tests. Use supported Codex/Claude Code integrations and OpenRouter Free API; no assumption that ChatGPT subscription exposes an image API.
 Creative AI → structured scene specification → artwork/character/animation/effects/audio engines → HTML composition → HyperFrames → Chromium/FFmpeg → MP4.
 V6 Phase 2 is in progress. New projects are full-frame-only, and saved projects configured for the legacy scene/layer workflow are routed to an archive notice. Legacy-only server routes, state and modules still exist in source and have not been retired. The source baseline is preserved on `backup/legacy-production`; the authorized project-data cleanup could not run because no project workspace is mounted.
