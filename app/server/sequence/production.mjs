@@ -76,6 +76,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL, fingerprint TEXT NOT NULL, approved INTEGER NOT NULL,
       PRIMARY KEY(project_id,shot_id)
     );
+    CREATE TABLE IF NOT EXISTS sequence_scene_versions(
+      project_id TEXT NOT NULL REFERENCES projects(id), scene_id TEXT NOT NULL, fps INTEGER NOT NULL,
+      format TEXT NOT NULL, fingerprint TEXT NOT NULL, snapshot TEXT NOT NULL, created INTEGER NOT NULL,
+      PRIMARY KEY(project_id,scene_id,fps,format,fingerprint)
+    );
+    CREATE TABLE IF NOT EXISTS sequence_scene_heads(
+      project_id TEXT NOT NULL REFERENCES projects(id), scene_id TEXT NOT NULL, fps INTEGER NOT NULL,
+      format TEXT NOT NULL, fingerprint TEXT NOT NULL, approved INTEGER NOT NULL,
+      PRIMARY KEY(project_id,scene_id,fps,format)
+    );
     CREATE TABLE IF NOT EXISTS sequence_composition_edits(
       project_id TEXT PRIMARY KEY REFERENCES projects(id), version INTEGER NOT NULL, basis TEXT, edits TEXT
     );
@@ -366,6 +376,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(bindings.get(frame.fingerprint)?.original_id===body.candidateId&&review.status==='needs-correction'&&!review.override){
         for(const shotId of new Set(frame.uses.map(u=>u.shotId)))run('DELETE FROM sequence_shot_approvals WHERE project_id=? AND shot_id=?',id,shotId);
         run('DELETE FROM sequence_compose_approvals WHERE project_id=?',id);
+        // A rejected active image cannot remain the selected scene version. Preserve its historical snapshot.
+        const rejected=JSON.stringify(bindings.get(frame.fingerprint).asset_id);
+        run(`DELETE FROM sequence_scene_heads AS h WHERE project_id=? AND EXISTS (
+          SELECT 1 FROM sequence_scene_versions v WHERE v.project_id=h.project_id AND v.scene_id=h.scene_id
+          AND v.fps=h.fps AND v.format=h.format AND v.fingerprint=h.fingerprint AND instr(v.snapshot,?)>0)`,id,rejected);
       }
     });
     invalidate(id);publish();return {visualReview:review,message:review.override?'Visual issue acknowledged for this exact version. Review and approve the shot separately.':review.status==='needs-correction'?'Visual assessment saved. An unresolved visual issue blocks approval of shots using this image; preview remains available.':'Visual assessment saved. Technical artwork and shot approval remain separate.'};
@@ -473,7 +488,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...(loaded.visualRejected.has(a.fingerprint)?[{fingerprint:a.fingerprint,severity:'blocking',code:'visual-rejected',detail:'Active artwork needs visual correction.'}]:[]),
       ...(a.fullFrame&&bindings.get(a.fingerprint)?.approved&&!loaded.visualReviewed.has(a.fingerprint)?[{fingerprint:a.fingerprint,severity:loaded.config.generation?.productionMode==='guided'?'blocking':'warning',code:'visual-unreviewed',detail:'Active artwork has no current visual assessment.'}]:[])
     ])};
-    return {...plan,preflight,openingFrameApproval:{enabled:loaded.config.generation?.productionMode==='guided'||loaded.config.generation?.approveOpeningFrameFirst===true,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,preparationResults,failedPreparation,referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references,referenceNeeds,summary:{...plan.summary,missing,estimatedSeconds:timing.seconds,measured:timing.measured,estimate:timing.basis},shots,audio,approvals,landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows};
+    return {...plan,preflight,openingFrameApproval:{enabled:loaded.config.generation?.productionMode==='guided'||loaded.config.generation?.approveOpeningFrameFirst===true,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,preparationResults,failedPreparation,referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references,referenceNeeds,summary:{...plan.summary,missing,estimatedSeconds:timing.seconds,measured:timing.measured,estimate:timing.basis},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -851,7 +866,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const current=cueMix(id,row.seq,row.key,row.saved);
     if(!Number.isSafeInteger(revision)||revision!==current.revision)throw err(409,'The cue mix changed. Reload before saving.');
     const speech=['narration','dialogue'].includes(row.seq.kind),duration=row.saved.duration;
-    if(typeof gain!=='number'||!Number.isFinite(gain)||gain<(speech?.05:0)||gain>1)throw err(400,speech?'Speech volume must be between 5% and 100%.':'Choose a volume from 0% to 100%.');
+    if(typeof gain!=='number'||!Number.isFinite(gain)||gain<(speech ? .05 : 0)||gain>1)throw err(400,speech?'Speech volume must be between 5% and 100%.':'Choose a volume from 0% to 100%.');
     if(typeof trimStart!=='number'||!Number.isFinite(trimStart)||trimStart<0||trimStart>=duration||
       (trimEnd!==null&&(typeof trimEnd!=='number'||!Number.isFinite(trimEnd)||trimEnd>duration||trimEnd<=trimStart)))throw err(400,'Choose a valid source trim inside the saved recording.');
     if(speech&&(trimStart!==0||trimEnd!==null))throw err(409,'Speech must preserve its approved words. Change speech timing in Creative Studio instead of trimming the recording.');
@@ -1125,6 +1140,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {seconds,fps,shots:timeline,reviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
   }
+  // Snapshot only fully approved, ready scenes after an explicit shot/scene approval. Store exact compiled shots;
+  // an accepted revision never mutates an earlier version. Existing projects are not auto-approved or backfilled.
+  function sceneVersionBasis(shots,fps,format){return hash(['scene-version-v1',fps,format,shots.map(shotSignature)]);}
+  function sceneHeads(id,loaded,fps){
+    return all(`SELECT h.scene_id,h.fingerprint,h.approved,v.snapshot,v.created FROM sequence_scene_heads h
+      JOIN sequence_scene_versions v ON v.project_id=h.project_id AND v.scene_id=h.scene_id AND v.fps=h.fps
+      AND v.format=h.format AND v.fingerprint=h.fingerprint WHERE h.project_id=? AND h.fps=? AND h.format=?`,id,fps,loaded.project.format);
+  }
+  function sceneVersionSummaries(id,loaded,status){
+    const heads=new Map(sceneHeads(id,loaded,loaded.fps??30).map(x=>[x.scene_id,x]));
+    const counts=new Map(all('SELECT scene_id,COUNT(*) AS count FROM sequence_scene_versions WHERE project_id=? AND fps=? AND format=? GROUP BY scene_id',id,loaded.fps??30,loaded.project.format).map(x=>[x.scene_id,x.count]));
+    return [...new Set([...counts.keys(),...loaded.shots.map(q=>q.sceneId)])].map(sceneId=>{
+      const head=heads.get(sceneId),rows=status.shots.filter(q=>q.sceneId===sceneId);
+      const pinned=head?JSON.parse(head.snapshot):null;
+      const current=!!pinned&&rows.length===pinned.shots.length&&rows.every((q,i)=>q.ready&&q.approved&&q.scenePlanApproved&&q.fingerprint===pinned.signatures[pinned.shots[i].id]&&q.id===pinned.shots[i].id);
+      return {sceneId,fingerprint:head?.fingerprint??null,approvedAt:head?.approved??null,versions:counts.get(sceneId)??0,current};
+    });
+  }
   function approveShots(id,body){
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
     if(!rows.length)throw err(404,'Choose a saved scene or shot.');
@@ -1144,9 +1177,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(approved.length!==Object.keys(versions).length||approved.some(s=>!Object.hasOwn(versions,s.id)||versions[s.id]!==s.fingerprint))
         throw err(409,'Shot versions changed since you reviewed them. Open a new preview before approving.');
     }
+    const loaded=load(id,{fps}),format=loaded.project.format,acceptedIds=new Set(approved.map(s=>s.id));
+    const sceneSnapshots=[...new Set(approved.map(s=>s.sceneId))].flatMap(sceneId=>{
+      const sceneRows=status.shots.filter(s=>s.sceneId===sceneId);
+      if(!sceneRows.length||!sceneRows.every(s=>s.ready&&s.scenePlanApproved&&(s.approved||acceptedIds.has(s.id))))return [];
+      const shots=compile(id,{sceneId},loaded,fps);
+      if(shots.length!==sceneRows.length||shots.some((q,i)=>q.id!==sceneRows[i].id||shotSignature(q)!==sceneRows[i].fingerprint))
+        throw err(409,'The scene changed while it was being approved. Review its current version again.');
+      return [{sceneId,fingerprint:sceneVersionBasis(shots,fps,format),snapshot:JSON.stringify({signatures:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)])),shots})}];
+    });
     tx(()=>{
+      const now=Date.now();
       for(const s of approved)run(`INSERT INTO sequence_shot_approvals VALUES (?,?,?,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET
-        fingerprint=excluded.fingerprint,approved=excluded.approved`,id,s.id,s.fingerprint,Date.now());
+        fingerprint=excluded.fingerprint,approved=excluded.approved`,id,s.id,s.fingerprint,now);
+      for(const v of sceneSnapshots){
+        run('INSERT OR IGNORE INTO sequence_scene_versions VALUES (?,?,?,?,?,?,?)',id,v.sceneId,fps,format,v.fingerprint,v.snapshot,now);
+        run(`INSERT INTO sequence_scene_heads VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,scene_id,fps,format) DO UPDATE SET
+          fingerprint=excluded.fingerprint,approved=excluded.approved`,id,v.sceneId,fps,format,v.fingerprint,now);
+      }
     });
     invalidate(id);publish();return approvalStatus(id,fps);
   }
@@ -1156,7 +1204,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   // that cannot compile is reported as pending instead of failing the master. Editing, basis, preview and export all follow this.
   function masterShots(id,loaded,fps){
     const approval=get('SELECT snapshot FROM sequence_compose_approvals WHERE project_id=?',id);
-    if(!approval?.snapshot)return {shots:compile(id,{},loaded,fps),pending:[]};
+    if(!approval?.snapshot){
+      const heads=new Map(sceneHeads(id,loaded,fps).map(h=>[h.scene_id,JSON.parse(h.snapshot)]));
+      // Legacy projects with no scene snapshots retain their existing behavior.
+      if(!heads.size)return {shots:compile(id,{},loaded,fps),pending:[]};
+      const shots=[],pending=new Set();
+      for(const scene of loaded.draft.scenes){
+        const sceneId=scene.production?.id;if(!sceneId)continue;
+        const saved=heads.get(sceneId);
+        if(!saved){shots.push(...compile(id,{sceneId},loaded,fps));continue;}
+        shots.push(...saved.shots);
+        const ids=new Set([...Object.keys(saved.signatures),...loaded.shots.filter(q=>q.sceneId===sceneId).map(q=>q.id)]);
+        for(const sid of ids){
+          try{const current=compile(id,{sceneId,shotId:sid},loaded,fps)[0];if(!current||saved.signatures[sid]!==shotSignature(current))pending.add(sid);}
+          catch(error){if(!(error instanceof CreativeError))throw error;pending.add(sid);}
+        }
+      }
+      return {shots,pending:[...pending]};
+    }
     const pinned=JSON.parse(approval.snapshot);
     const ids=[...new Set([...Object.keys(pinned.signatures),...loaded.shots.map(q=>q.id)])];
     const pending=ids.filter(sid=>{
