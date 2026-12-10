@@ -43,11 +43,18 @@ test('manual and edited scripts require confirmation and survive a failed genera
   browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(8000);
+  const next=page.getByRole('button',{name:'Next: Script Writing'});
+  await page.goto(url);
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
+  await page.getByText('Generate a creative plan to continue.',{exact:true}).waitFor();
+  assert.equal(await next.isDisabled(),true);
   await page.goto(url+'/#project='+id);
   const research=page.getByRole('tab',{name:/Research & Ideas/});
   const script=page.getByRole('tab',{name:/Script Writing/});
   const manual=page.getByRole('button',{name:'Manual draft',exact:true});
   await research.waitFor();
+  assert.equal(await next.isDisabled(),true);
+  await page.getByText('Generate a creative plan to continue. To start manually, open the Script Writing tab.').waitFor();
   assert.equal(await manual.isVisible(),false);
   const generation=page.getByRole('button',{name:'Generate Creative Plan',exact:true});
   await page.getByText('Choose a route for creative planning in AI settings.').waitFor();
@@ -60,6 +67,7 @@ test('manual and edited scripts require confirmation and survive a failed genera
   const titleValue='My unsaved opening';
   await title.fill(titleValue);
   await research.click();
+  assert.equal(await next.isDisabled(),true);
   const idea=page.getByLabel('Story idea');
   await idea.fill('New forest story notes.');
   await page.getByText('Save your story notes in Research & Ideas.').waitFor();
@@ -99,6 +107,10 @@ test('manual and edited scripts require confirmation and survive a failed genera
   assert.equal(await title.inputValue(),result.title);
   const saved=(await state()).creative[id];
   assert.equal(saved.version,version+1);
+  await research.click();
+  assert.equal(await next.isEnabled(),true);
+  await next.click();
+  assert.equal(await script.getAttribute('aria-selected'),'true');
 
   const {id:sceneId}=await post('/projects/'+id+'/scenes',{title:'Fixture artwork scene'});
   const db=new DatabaseSync(join(dir,'wanderer.sqlite'));
