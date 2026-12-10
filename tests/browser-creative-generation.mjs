@@ -142,19 +142,25 @@ test('manual and edited scripts require confirmation and survive a failed genera
   await page.getByRole('tab',{name:/Visual Identity/}).and(page.locator('[aria-selected="true"]')).waitFor();
   const actions=page.getByRole('region',{name:'Creative plan actions'});
   const artDirection=page.getByText('Project Art Direction',{exact:true}).locator('..');
-  for(const width of [1024,1738]){
-    await page.setViewportSize({width,height:800});
-    const layout=await actions.evaluate((footer,art)=>{
-      const bounds=footer.getBoundingClientRect();
-      return {position:getComputedStyle(footer).position,belowArt:bounds.top>=art.getBoundingClientRect().bottom,
-        fits:footer.scrollWidth<=footer.clientWidth};
-    },await artDirection.elementHandle());
-    assert.deepEqual(layout,{position:'relative',belowArt:true,fits:true},`Visual Identity at ${width}px`);
-  }
   const artPanel=artDirection.locator('..');
   const refineArt=artPanel.getByRole('button',{name:'Refine visual guidance with AI'});
   await artDirection.getByRole('heading',{name:'Project Art Direction'}).click();
   await refineArt.waitFor();
+  for(const width of [1024,1738]){
+    await page.setViewportSize({width,height:640});
+    for(const scrollTo of [0,160]){
+      const layout=await actions.evaluate((footer,top)=>{
+        window.scrollTo(0,top);
+        return {position:getComputedStyle(footer).position,scrollY:window.scrollY,
+          bottom:Math.round(window.innerHeight-footer.getBoundingClientRect().bottom),
+          fits:footer.scrollWidth<=footer.clientWidth};
+      },scrollTo);
+      assert.deepEqual(layout,{position:'sticky',scrollY:scrollTo,bottom:12,fits:true},`Visual Identity at ${width}px, scroll ${scrollTo}px`);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await actions.evaluate(footer=>getComputedStyle(footer).position),'relative');
+  await page.setViewportSize({width:1440,height:800});
   assert.equal(await actions.getByRole('button',{name:'Refine visual guidance with AI'}).count(),0);
   assert.equal(await artPanel.getByRole('button',{name:'Lock identity or style'}).isDisabled(),true);
   await actions.getByRole('button',{name:'Approve all visual specifications'}).click();
