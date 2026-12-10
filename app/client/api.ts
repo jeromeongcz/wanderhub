@@ -2,7 +2,7 @@ import type {TextLayer} from '../shared/text-layer.ts';
 export async function request<T>(path:string, body?:unknown, method=body===undefined?'GET':'POST'):Promise<T> {
   const response = await fetch('/api'+path, {method,headers:{'X-Wanderer':'1',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const value=await response.json();
-  if (!response.ok) throw new Error(value.error || 'Wanderer could not complete the request.');
+  if (!response.ok) throw new Error(value.error || 'WanderHub could not complete the request.');
   return value as T;
 }
 export const accepted='image/jpeg,image/png,image/webp,video/mp4,video/webm';

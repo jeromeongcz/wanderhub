@@ -63,7 +63,7 @@ test('remote API, SSE job events, generated asset reads and approvals use the ex
   const host=smoke?.host??remote.WANDERER_ALLOWED_HOSTS,origin=smoke?.origin??remote.WANDERER_ALLOWED_ORIGINS;
   const local=await fixture(t,{WANDERER_ALLOWED_HOSTS:host,WANDERER_ALLOWED_ORIGINS:origin},smoke?14317:0);
   const call=smoke?client({hostname:smoke.hostname,port:Number(smoke.port),tls:true}):local;
-  if(smoke){const page=await call('/');assert.equal(page.status,200);assert.match(await page.text(),/Wanderer/);}
+  if(smoke){const page=await call('/');assert.equal(page.status,200);assert.match(await page.text(),/WanderHub/);}
   const post=(path,body,headers={})=>call(path,{method:'POST',headers:{
     host,origin,'x-wanderer':'1','content-type':'application/json',...headers},body:JSON.stringify(body)});
   assert.equal((await call('/state',{headers:{host}})).status,200);

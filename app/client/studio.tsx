@@ -420,7 +420,7 @@ export function Studio() {
     {creativeRecovery&&<CreativeRecovery key={creativeRecovery.id} job={creativeRecovery} close={()=>setCreativeRecovery(null)} done={()=>{setCreativeRecovery(null);setFeedback('Saved result imported. Review the draft before approval.');}}/>}
     <header className="header">
       <button className="icon menu" onClick={()=>setLook({...look,sidebar:!look.sidebar})} aria-label="Toggle sidebar"><Menu size={18}/></button>
-      <button className="brand" onClick={()=>goto('Home')}><Sparkles className="star" size={28}/><span><b>Wanderer</b><small>AI Cinematic Studio</small></span></button>
+      <button className="brand" onClick={()=>goto('Home')}><Sparkles className="star" size={28}/><span><b>WanderHub</b><small>AI Cinematic Studio</small></span></button>
       <div className="header-actions">
         <div className="header-local-jobs">
           <span className={'local-pill local'+(online?'':' off')} title={online?'Local workspace connected':'Local workspace disconnected'}>
@@ -494,7 +494,7 @@ export function Studio() {
           disabled={!!pending||!online||!canOpen(i)} title={canOpen(i)?undefined:gateMessages[i-1]} onClick={()=>jump(i)}><b>{stepDone[i]?<Check size={14}/>:i+1}</b><span>{name}</span>{stepDone[i]&&<span className="visually-hidden"> completed</span>}</button>)}</nav>
         {legacyArchived&&<section className="panel form" role="status" aria-label="Archived legacy project">
           <h2>Archived production format</h2>
-          <p>This project uses Wanderer’s retired scene and layer workflow. It is not editable in the full-frame studio.</p>
+          <p>This project uses WanderHub’s retired scene and layer workflow. It is not editable in the full-frame studio.</p>
           <p>The source application is preserved on the <code>backup/legacy-production</code> branch. Existing exported videos remain available from Projects.</p>
           <button type="button" onClick={()=>goto('Projects')}>Back to Projects</button>
         </section>}

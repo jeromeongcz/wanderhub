@@ -98,8 +98,8 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
           {selected.result.quality.concerns.map(item=><li key={item}>{item}</li>)}</ul>
         <small>These are local technical checks, not a rating of motion, story or visual quality.</small>
       </details>}
-      <div className="inline"><a href={'/api/exports/'+selected.id+'/mp4'} download="Wanderer-export.mp4"><Download size={15}/> Download MP4</a>
-      {selected.result.srt&&<a href={'/api/exports/'+selected.id+'/srt'} download="Wanderer-captions.srt">Download SRT</a>}</div>
+      <div className="inline"><a href={'/api/exports/'+selected.id+'/mp4'} download="WanderHub-export.mp4"><Download size={15}/> Download MP4</a>
+      {selected.result.srt&&<a href={'/api/exports/'+selected.id+'/srt'} download="WanderHub-captions.srt">Download SRT</a>}</div>
     </section>:<p className="muted">No verified project render yet.</p>}
     {!!history.length&&!previewOnly&&<details><summary>Export history</summary>
       <ul className="art-links">{history.slice(0,12).map(e=><li key={e.id}><strong>{e.stage}</strong> · {e.options.resolution} · {new Date(e.created).toLocaleString()}

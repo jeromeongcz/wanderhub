@@ -4,7 +4,7 @@ import { Sparkles, X } from 'lucide-react';
 export type AiAsk={title:string;route:string;provider:string;lines:string[];warn?:string;confirm:string};
 /** Usage note for each provider so the user knows what the request costs before deciding. */
 export const usageNote=(provider:string)=>provider==='OpenRouter Free'
-  ?'Free OpenRouter models only. Wanderer never sends a paid request.'
+  ?'Free OpenRouter models only. WanderHub never sends a paid request.'
   :provider==='Codex'?'Uses your signed-in Codex (ChatGPT) allowance.'
   :provider==='Claude Code'?'Uses your signed-in Claude plan allowance.':'Uses the selected provider.';
 

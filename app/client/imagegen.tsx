@@ -17,7 +17,7 @@ function systemItems(s:ImageGenStatus):ImageGenStatus['system']{
   if(s.system?.length)return s.system;
   const need=(id:ImageModel,label:string,file:string)=>({id,label,need:'required',ok:!!s.installed[id],detail:s.installed[id]??`Put ${file} in ComfyUI/models/checkpoints.`});
   return [need('sdxl','Stable Diffusion XL checkpoint','sd_xl_base_1.0.safetensors'),need('animagine','Animagine XL checkpoint','animagine-xl-3.1.safetensors'),
-    {id:'restart',label:'Optional add-ons (IP-Adapter)',need:'optional',ok:false,detail:'Restart the Wanderer server to check these.'}];
+    {id:'restart',label:'Optional add-ons (IP-Adapter)',need:'optional',ok:false,detail:'Restart the WanderHub server to check these.'}];
 }
 const size=(bytes:number)=>bytes>=1e9?`${(bytes/1e9).toFixed(1)} GB`:`${Math.round(bytes/1e6)} MB`;
 /** Install and Delete for one model file. Both ask first; nothing downloads or disappears without a confirmation. */
@@ -54,7 +54,7 @@ function ModelControls({id,label,model,required,source,recheck,refreshQuietly}:{
         'Other apps that use this ComfyUI folder lose it too. Disk space is freed only when you empty the Trash.']}/>}
   </div>;
 }
-/** Step-by-step install help for one missing item. The user does the download; Wanderer never does. */
+/** Step-by-step install help for one missing item. The user does the download; WanderHub never does. */
 function SetupSteps({label,guide,busy,recheck}:{label:string;guide:SetupGuide;busy:boolean;recheck:()=>void}){
   const [copied,setCopied]=useState('');
   const copy=async(text:string)=>{
@@ -67,7 +67,7 @@ function SetupSteps({label,guide,busy,recheck}:{label:string;guide:SetupGuide;bu
       {guide.command?<><strong>Option 1: run this in Terminal</strong>
         <textarea readOnly rows={3} aria-label={`Install command for ${label}`} value={guide.command} onFocus={e=>e.currentTarget.select()}/>
         <div className="inline"><button type="button" className="primary" onClick={()=>void copy(guide.command!)}>Copy command</button>{copied&&<small role="status">{copied}</small>}</div></>
-        :<small>Wanderer could not read ComfyUI’s folders, so no command is shown.</small>}
+        :<small>WanderHub could not read ComfyUI’s folders, so no command is shown.</small>}
       <strong>{guide.command?'Option 2: do it by hand':'Do it by hand'}</strong>
       <small>{guide.file?<>Download <a href={guide.url??guide.page} target="_blank" rel="noreferrer">{guide.file}</a> and save it with that name in:</>:<>Get it from <a href={guide.page} target="_blank" rel="noreferrer">the project page</a> and put it in:</>}</small>
       <code className="setup-path">{guide.folder}</code>
@@ -103,7 +103,7 @@ export function ImageGenSettingsPanel({settings,refresh}:{settings:ImageGenSetti
   return <section className="panel settings imagegen-settings">
     <h2>Image Generation</h2>
     <div className="imagegen-columns"><div className="imagegen-col">
-    <p>Generate artwork on this computer with your own ComfyUI. It uses no AI tokens and no paid service. Only Stable Diffusion XL and Animagine XL are supported, and Wanderer downloads a model only when you ask it to.</p>
+    <p>Generate artwork on this computer with your own ComfyUI. It uses no AI tokens and no paid service. Only Stable Diffusion XL and Animagine XL are supported, and WanderHub downloads a model only when you ask it to.</p>
     <div className="imagegen-status">
       <span className={'pill '+(ok?'good':status?'bad':'neutral')}>{busy&&!status?'Checking…':ok?'Connected':status?'Not connected':'Not checked'}</span>
       <small>{ok?`ComfyUI ${status?.connection.version}${status?.connection.device?` · ${status.connection.device}`:''} · memory free ${gb(status?.connection.ramFree)} of ${gb(status?.connection.ramTotal)}`:status?.connection.error??'Press Test Connection.'}</small>
@@ -151,7 +151,7 @@ export function ImageGenSettingsPanel({settings,refresh}:{settings:ImageGenSetti
     </div>
     <aside className="imagegen-col system-check" aria-label="System check">
       <div className="line"><h3>System check</h3><button type="button" disabled={!!busy} onClick={()=>void check('Checking ComfyUI')}><RefreshCw size={15}/> Re-check</button></div>
-      <p className="muted">What Wanderer found in your ComfyUI. Required items are needed to generate; optional items unlock more features. Wanderer downloads only when you press Install and confirm.</p>
+      <p className="muted">What WanderHub found in your ComfyUI. Required items are needed to generate; optional items unlock more features. WanderHub downloads only when you press Install and confirm.</p>
       {!status?<p className="muted">Checking…</p>:!ok?<p className="message error">{status.connection.error} Start ComfyUI, then press Re-check.</p>:
       <ul className="model-list">{systemItems(status).map(s=><li key={s.id}>
         <span className={'pill '+(s.ok?'good':s.need==='required'?'bad':'neutral')}>{s.ok?'Ready':s.need==='required'?'Missing':'Not set up'}</span>

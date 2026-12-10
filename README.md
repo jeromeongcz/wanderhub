@@ -54,3 +54,8 @@ Wanderer listens on `127.0.0.1` only. By default it accepts localhost requests a
 4. Restrict Serve access with your tailnet policy to devices and people you trust with your entire Wanderer workspace. Wanderer does not add an application login in this mode. Do **not** use Tailscale Funnel, a public proxy, or router port forwarding.
 
 Remote write requests must use the same configured HTTPS origin and the usual Wanderer request marker. This is not cross-origin API access: open the app at its configured HTTPS URL, not from a different site. Use the built app rather than exposing the Vite dev server.
+
+## Limits
+
+- **Heavy-job lock across apps.** WanderHub's image generation and video rendering share a lock file in `~/Library/Application Support/WanderHub/locks`, so two WanderHub workspaces on the same Mac do not run heavy jobs together. The original Wanderer application does not read this file, so it can still start a heavy job while a WanderHub job runs. Until it participates, run one of the two apps at a time.
+- **Shot approval.** A shot with no background is a warning in the plan, and it blocks that shot's approval and export until a background or full-frame sequence covers the whole shot.
