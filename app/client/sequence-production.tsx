@@ -517,6 +517,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const workspace=view==='Visuals'?(tab==='References'?'References':'Artwork'):(tab==='Scene Preview'||tab==='Review & Approval'?'Scene Preview':'Animation');
   const activeWorkspace=workspace==='Animation'&&audioFocus?'Audio':workspace;
   const activeStep=workspaceSteps.findIndex(s=>s.id===activeWorkspace);
+  useEffect(()=>{const nav=productionRoot.current?.querySelector<HTMLElement>('.seq-views.is-steps');const button=nav?.querySelector<HTMLElement>('[aria-pressed="true"]');if(!nav||!button||nav.scrollWidth<=nav.clientWidth)return;const n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();if(b.left<n.left)nav.scrollLeft+=b.left-n.left;else if(b.right>n.right)nav.scrollLeft+=b.right-n.right;},[activeWorkspace,sheet!==null]);
   const previewSelection={all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps};
   const makePreview=()=>void act('Assembling preview','/preview',{...previewSelection,composition:reviewOnly,...(reviewOnly?{titles:readTitles(project.id)}:{})},true);
   const actions=view==='Visuals'?[]:['Generate Motion','Review & Approval','Scene Assets'];
@@ -528,6 +529,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
 
   const readyShots=scopeReady.filter(q=>q.approved).length;
   const missingAudio=displayAudio.filter(a=>!a.hasAudio).length;
+  const sceneRefs=scene?sceneReferenceReadiness:(sheet?.referenceReadiness??[]);
+  const stageSummary:Record<string,string>={References:sceneRefs.length?sceneRefs.filter(r=>r.stage==='approved').length+'/'+sceneRefs.length+' approved':'Inspect requirements',Artwork:approved+'/'+rows.length+' frames approved',Animation:activeWorkspace==='Animation'&&preview?'Preview prepared':'Inspect motion',Audio:(displayAudio.length-missingAudio)+'/'+displayAudio.length+' cues ready','Scene Preview':readyShots+'/'+scopeReady.length+' shots approved'};
   const reviewExistingArtwork=()=>{setAssetModel('');setAssetStatus(unprepared?'prepare':'review');setViewing('');setView('Visuals');setTab('Scene Assets');};
   const primaryAction=activeWorkspace==='References'?(allCounts.missing?{label:`Generate Missing References (${allCounts.missing})`,disabled:queueBusy,run:()=>askBatch('missing','required')}:allCounts.drafts?{label:`Review References (${allCounts.drafts})`,disabled:!!work,run:showDraftCards}:{label:'Continue to Artwork',disabled:!!work||!!displayRefNeeds.length,run:()=>openStep('Artwork')}):activeWorkspace==='Artwork'?(missing?{label:`Generate Missing ${shot?'Keyframes':'Artwork'} (${readyMissing})`,disabled:!canGenerate,run:askMissingArtwork}:unprepared||prepared?{label:'Review Artwork',disabled:!!work,run:reviewExistingArtwork}:{label:'Continue to Motion',disabled:!!work||!scopedShots.length||approved<rows.length,run:()=>openStep('Animation')}):activeWorkspace==='Animation'?{label:'Prepare Motion Preview',disabled:busy||!scopedShots.length,run:makePreview}:activeWorkspace==='Audio'?(missingAudio?{label:`Prepare Audio (${missingAudio})`,disabled:busy,run:()=>void act('Preparing timed audio','/audio',scope)}:{label:'Continue to Preview',disabled:!!work||!scopedShots.length,run:()=>openStep('Scene Preview')}):preview?.reviewVersions?{label:shot?'Approve Shot':scene?'Approve Scene':'Approve Ready Shots',disabled:blockedApproval,run:approveSelection}:{label:'Prepare Scene Preview',disabled:busy||!scopedShots.length,run:makePreview};
   const stats=sheet&&!reviewOnly?<div className={'seq-stats'+(statsSlot?' panel compact':'')} aria-label="Progress in this selection">
@@ -549,11 +552,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating action visibility','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
     </header>
     {statsSlot?createPortal(stats,statsSlot):stats}
-    {!reviewOnly&&sheet&&actionSlot&&createPortal(<button type="button" className="primary v2-primary-action" disabled={primaryAction.disabled} onClick={primaryAction.run}>{primaryAction.label}</button>,actionSlot)}
+    {!reviewOnly&&sheet&&actionSlot&&createPortal(<><button type="button" className="primary v2-primary-action" disabled={primaryAction.disabled} onClick={primaryAction.run}>{primaryAction.label}</button>{error&&<button type="button" className="v2-feedback-link" onClick={()=>productionRoot.current?.querySelector('[data-production-error]')?.scrollIntoView({block:'center',behavior:'auto'})}>See production error</button>}</>,actionSlot)}
     {!reviewOnly&&<>
       <div className="seq-tabs">
         <div className="seq-views is-steps" aria-label="Production workspaces">{workspaceSteps.map(({id,label,Icon})=>
-          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
+          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong>{sheet&&<small>{stageSummary[id]}</small>}</span></button>)}</div>
       {sheet&&workspace!=='References'&&(view==='Visuals'?null:<details className="sequence-more-tools"><summary>Advanced animation tools</summary><nav className="sequence-sections" aria-label="Workspace sections">{actions.map(name=><button type="button" key={name} aria-pressed={tab===name} disabled={!!work} onClick={()=>{setAudioFocus(false);setTab(name);setViewing('');setPreview(null);}}>{name}</button>)}</nav></details>)}
       </div>
     </>}
@@ -653,7 +656,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         <button type="button" disabled={!!work} onClick={()=>void cancelProductionJob(active.id)}>Cancel job</button>
       </div>}
       {status&&<p role="status">{status}</p>}
-      {error&&<p role="alert" className="error">{error}</p>}
+      {error&&<p role="alert" className="error" data-production-error>{error}</p>}
       {view==='Visuals'&&openImageSettings&&((error&&/comfy|checkpoint|model|adapter|controlnet|clip vision/i.test(error))||current?.state==='failed'&&!!current.detail)&&
         <div className="inline">{current?.state==='failed'&&current.detail&&<p className="muted">{current.detail}</p>}<button type="button" onClick={openImageSettings}>Open Image Generation settings</button></div>}
       {isSceneAssets&&<section className="scene-assets-gallery" aria-label="Scene Assets gallery">
