@@ -1,3 +1,10 @@
+## Script Writing proposes project art direction (2026-12-10) — branch feature/script-art-direction
+
+- The script-writing schema now asks for the project art direction fields, and the draft keeps the returned fields. Previously the script step never asked for art direction, so the saved direction was always empty.
+- An approved, locked or already filled direction is never overwritten by a new script. A salvaged script response keeps the returned direction.
+- Tests: `tests/script-art-direction.test.mjs` (5) with `staged-creative`, `creative-approval-boundary` and `creative-v2` (63 pass in total).
+- Not verified: a live Script Writing run on The Empty Bus. That needs explicit authorization and a memory check. The existing project still has an empty approved direction and must be filled by hand or regenerated.
+
 ## Migration report: approved projects with speech overflow (2026-12-10) — branch docs/migration-speech-overflow-report
 
 ## Script approval navigation gate (2026-12-10)
