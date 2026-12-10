@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compileNarrative,approveNarrative,compileScene,stagedStatus,scriptFingerprint,narrativeSchema,scenePlanningSchema,retainStaging,inspectNestedProduction,recoverNarrativeOutline,missingNarrativeContext,compileMissingNarrative} from '../app/server/creative/staged.mjs';
+import {compileNarrative,approveNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,scriptFingerprint,narrativeSchema,scenePlanningSchema,retainStaging,inspectNestedProduction,recoverNarrativeOutline,missingNarrativeContext,compileMissingNarrative} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 const p={title:'Elevator',title_custom:1,premise:'A worker encounters an impossible floor',kind:'Original short story',format:'9:16'};
 const config={...configDefault,duration:187,sceneCount:2,details:{research:'automatic',fields:{'Production plan format':'Sequences'}}};
@@ -651,16 +651,49 @@ test('scene generation schema limits every identity reference to the approved sc
  const visible=[character,prop,environment];
  assert.deepEqual(shot.characterIds.items.enum,[character]);
  assert.deepEqual(shot.objectIds.items.enum,[prop]);
- assert.deepEqual(shot.dialogue.items.properties.speakerId.enum,[character]);
+ assert.equal(shot.narration,undefined);
+ assert.equal(shot.dialogue,undefined);
+ assert.equal(shot.narrationWords.maximum,4);
+ assert.equal(shot.dialogueLines.maximum,1);
  assert.deepEqual(state.visibleSubjectIds.items.enum,visible);
  assert.deepEqual(state.primaryConditioningId.anyOf,[{type:'string',enum:visible},{type:'null'}]);
  assert.deepEqual(state.subjectStates.items.properties.identityId.enum,visible);
  assert.deepEqual(shot.movements.items.properties.subjectId.enum,visible);
 
- const withoutCast={...scene,characters:[]};
+ const withoutCast={...scene,characters:[],dialogue:[]};
  const empty=scenePlanningSchema({...draft,props:[]},withoutCast).properties.shots.items.properties;
  assert.equal(empty.characterIds.maxItems,0);
  assert.equal(empty.objectIds.maxItems,0);
- assert.equal(empty.dialogue.maxItems,0);
+ assert.equal(empty.dialogueLines.maximum,0);
  assert.deepEqual(empty.states.items.properties.visibleSubjectIds.items.enum,[environment]);
+});
+
+
+test('shot allocation copies approved narration and dialogue in order, including punctuation',()=>{
+ const source=structuredClone(raw);
+ source.scenes[0].narration='By morning, it was there—dated ten years earlier.';
+ const draft=approveNarrative(compileNarrative(source,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0];
+ const saved=plan(draft,scene);
+ saved.shots[0].narration='By daylight it stood';
+ saved.shots[1].narration='there ten years before.';
+ saved.shots[1].dialogue=[{speakerId:'wrong-id',line:'Go down.'}];
+ assert.throws(()=>compileScene(saved,draft,scene,p,config,namespace),/preserve the approved scene script/);
+
+ const candidate=proposeSceneSpeechAllocations(saved,scene);
+ assert.ok(candidate);
+ const compiled=compileScene(candidate,draft,scene,p,config,namespace);
+ const shots=compiled.scenes[0].production.shots;
+ assert.deepEqual(shots.slice(0,2).map(shot=>shot.fields.Narration),['By morning, it was','there—dated ten years earlier.']);
+ assert.equal(shots[1].sequences.find(sequence=>sequence.kind==='dialogue').description,'Ground floor.');
+ assert.equal(shots[1].sequences.find(sequence=>sequence.kind==='dialogue').subjectId,draft.characters[0].identity.id);
+ assert.equal(compiled.scenes[0].narration,source.scenes[0].narration);
+
+ const invalid=structuredClone(candidate);
+ invalid.shots[0].narrationWords-=1;
+ assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/After Hours: shots assign 7 of 8 approved narration words/);
+ invalid.shots[0].narrationWords+=1;
+ invalid.shots[1].dialogueLines=-1;
+ assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/Shot 2: assign dialogue lines using a whole number/);
+ assert.equal(proposeSceneSpeechAllocations({...saved,shots:[saved.shots[0]]},scene),null);
 });

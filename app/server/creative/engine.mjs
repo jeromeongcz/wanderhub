@@ -1,6 +1,6 @@
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
-import {confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,compileNarrative,compileScene,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
+import {confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults} from './scoped-repair.mjs';
@@ -731,25 +731,27 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // fingerprint cannot be reproduced, but an unchanged draft revision and
     // project timestamp still prove the rejected response belongs here.
     if(spec.context&&hash(projectContext(p,seriesContext(p)))!==spec.context)throw conflict();
-    if(hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt])!==row.fingerprint&&p.updated>row.created)
+    const currentFingerprint=hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
+    const legacyFingerprint=stageScene&&hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)]);
+    if(currentFingerprint!==row.fingerprint&&legacyFingerprint!==row.fingerprint&&p.updated>row.created)
       throw error(409,'The project or creative brief changed since this response. Keep the current draft and start a new request.');
     const raw=decodePlan(body.candidate===undefined?row.result:body.candidate);
     if(!isObject(raw)||stringify(raw).length>600_000)throw error(400,'Enter a structured plan under 600,000 characters.');
     const token=hash([job,id,c.version,p.updated,row.fingerprint,raw]);
     return {id,p,c,raw,token,spec,stageScene};
   }
-  function validateRecovery({id,p,c,raw,spec,stageScene}){
+  function validateRecovery({id,p,c,raw,spec,stageScene},notes){
     if(spec?.stage==='script')return compileNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-missing')return compileMissingNarrative(raw,c.draft,p,c.config,id);
-    if(spec?.stage==='scene-shots')return compileScene(raw,c.draft,stageScene,p,c.config,id);
+    if(spec?.stage==='scene-shots')return compileScene(raw,c.draft,stageScene,p,c.config,id,notes);
     validateBeforeNormalization(raw,c.config);
     const requireSequences=wantsSequences(c.config.details?.fields);
     const draft=guardVisual(c.draft,validatePlan(raw,c.config,p.kind,true,
       validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||raw.schemaVersion!==undefined,requireSequences})),true);
     return draft;
   }
-  function compileRecovery(input){
-    const draft=validateRecovery(input);
+  function compileRecovery(input,notes){
+    const draft=validateRecovery(input,notes);
     if(input.spec?.stage)return draft;
     const {id,p,c}=input,opts=validation(id,{workInProgress:draft.schemaVersion===2});
     const validated=validatePlan(draft,c.config,p.kind,false,opts);
@@ -759,8 +761,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const input=prepareRejected(job,body);
     const {id,p,c,raw,token}=input;
     try{
-      const draft=compileRecovery(input);
       const corrections=[];
+      const draft=compileRecovery(input,corrections);
       for(const [si,scene] of draft.scenes.entries()){
         const scenes=raw.scenes?.[si]?.production?.shots??[];
         for(const [qi,shot] of (scene.production?.shots??[]).entries()){
@@ -790,6 +792,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(!(e instanceof CreativeError)||e.status!==400&&e.status!==409)throw e;
       let proposal=null,narrativeRecovery=null;
       if(!input.spec?.stage)try{proposal=proposeLegacyRecovery(raw);}catch{/* Malformed responses remain available for manual review. */}
+      if(input.stageScene){
+        const candidate=proposeSceneSpeechAllocations(raw,input.stageScene);
+        if(candidate)try{
+          compileRecovery({...input,raw:candidate});
+          proposal={candidate,corrections:['Restore approved narration and dialogue using the saved response’s per-shot word and line counts. Review where each line lands before saving.']};
+        }catch(err){if(!(err instanceof CreativeError))throw err;}
+      }
       if(!input.spec?.stage||input.spec.stage==='script')try{
         const narrative=recoverNarrativeOutline(raw,c.draft,p,c.config,id);
         const duration=narrative.scenes.reduce((n,s)=>n+s.seconds,0);
@@ -859,13 +868,18 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(Buffer.byteLength(prompt)>28_000)throw error(400,'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
     const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
-    if(expectedFingerprint&&expectedFingerprint!==key)throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
+    const legacyKey=stageScene&&(expectedFingerprint||body.reuseSaved===true)
+      ?hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)])
+      :null;
+    if(expectedFingerprint&&expectedFingerprint!==key&&expectedFingerprint!==legacyKey)
+      throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
     const compileStage=(raw,baseline,selected,project=p)=>stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
-      const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage);
+      const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)
+        ??(legacyKey?get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',legacyKey,id,stage):null);
       if(!saved)throw error(404,'No compatible saved response was found. No AI request was sent.');
       const draft=compileStage(saved.result,c,stageScene);
       tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return {cached:true,...(repairNotes.length?{repairs:[...repairNotes]}:{})};
@@ -892,6 +906,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     active.set(job,state);publish();
     state.promise=(async()=>{
       let resultMeta=null,received=null,receiptOrdinal=0;
+      let activeSceneTitle=stageScene?.title;
       const update=(stage)=>{run('UPDATE creative_jobs SET stage=?,updated=? WHERE id=?',stage,now(),job);publish();};
       try{
         exactRoute(await catalog(route.provider),route);
@@ -935,6 +950,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             if(current.version!==expected||current.approved||!current.staging?.scriptApproved||hash(projectContext(project,seriesContext(project)))!==hash(projectContext(p,continuity)))throw conflict();
             const selected=current.draft.scenes.find(s=>s.production?.id===sceneId);
             if(!selected)throw conflict();
+            activeSceneTitle=selected.title;
             const input=scenePlanningPrompt(current.draft,selected,project,current.config);
             if(Buffer.byteLength(input)>28_000)throw error(400,'Selected scene context is too long. Shorten its production brief.');
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
@@ -1027,7 +1043,10 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         });
       }catch(e){
         const status=controller.signal.aborted?'cancelled':e.code==='limit'?'limit':'failed';
-        const detail=status==='cancelled'?'Creative job cancelled. The saved plan was kept.':e instanceof CreativeError?e.message:'The provider attempt failed. No fallback or automatic retry was used.';
+        const message=status==='cancelled'?'Creative job cancelled. The saved plan was kept.':e instanceof CreativeError?e.message:'The provider attempt failed. No fallback or automatic retry was used.';
+        const detail=status==='failed'&&activeSceneTitle&&!message.startsWith(activeSceneTitle)
+          ?activeSceneTitle+': '+message
+          :message;
         tx(()=>{
           if(status==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
           // A paid answer that could not be used is kept on this computer, so the cause can be fixed without paying again.
