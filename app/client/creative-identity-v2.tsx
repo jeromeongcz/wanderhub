@@ -107,11 +107,11 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
         </div>
       </section>;
     })}
-    <section className="vi-group form"><div className="vi-group-head"><span className="asset-group-icon"><Palette size={15}/></span><h3>Project Art Direction</h3></div>
+    <details className="vi-group vi-collapsible form"><summary className="vi-group-head"><span className="asset-group-icon"><Palette size={15}/></span><h3>Project Art Direction</h3><ChevronDown size={16} className="vi-chevron"/></summary>
       <p className="muted">Scenes and shots inherit this style unless they explicitly override a property.</p>
       <VisualFields spec={art} keys={artFields} library={library} change={artDirection=>change({...draft,artDirection})}/>
       {!!history.length&&<VisualHistory history={history} restore={v=>restore(v,'artDirection')} locked={art.locked}/> }
       <label>Continuity rules<textarea rows={4} maxLength={1800} value={draft.continuity??''} onChange={e=>change({...draft,continuity:e.target.value})}/></label>
-    </section>
+    </details>
   </fieldset>;
 }
