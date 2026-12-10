@@ -144,7 +144,8 @@ export function inspectProduction(input:Inputs){
           safeBackground(q,environmentId,new Set(),{fullFrame:true}):environmentId?safeBackground(q,environmentId):null;
         const repair=background?'background':sequence&&canProposeSequenceRepair(sequence)?'motion':undefined;
         if(issue.poseTiming)issues.push({id:poseRepairId(id!,q.id,issue.sequenceId!),repairability:'review',severity:'Blocking',area:'scenes',text:tag+q.title+' · '+issue.text,sceneId:id,shotId:q.id,sequenceId:issue.sequenceId,poseTiming:true});
-        else add(issue.blocking?'Blocking':'Unverified','scenes','Production readiness: '+tag+q.title+' · '+issue.text,id,q.id,repair,issue.sequenceId);
+        // A missing background is a warning here (CR-020 decision): it does not block creative plan approval, but it blocks this shot's approval and export (enforced by the sequence readiness check).
+        else add(issue.blocking?'Blocking':issue.missingBackground?'Warning':'Unverified','scenes','Production readiness: '+tag+q.title+' · '+issue.text,id,q.id,repair,issue.sequenceId);
       }
       if(wantsSequences(config.details?.fields)){
         for(const required of q.motionIntents??[]){
