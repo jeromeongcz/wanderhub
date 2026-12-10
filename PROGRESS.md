@@ -1,3 +1,21 @@
+## CR-007: procedural rig motion, first increment (2026-12-10) — branch feature/scene-first-cr-007
+
+Status: partly done. Rig layers and clips exist and are verified as frames. They are NOT yet wired into the production approval, preview or export path, so no production shot uses them. Stacked on `feature/scene-first-batch-6`. Not merged.
+
+- Decision (user, 2026-12-10): procedural rig motion, not ComfyUI keyframes or imported clips.
+- `app/server/rig/motion.mjs`: the walk, press and door kinematics ported from `benchmarks/phase0/motion/scene.js`, with the same numbers. Each function returns a subject layer (the person) and prop layers (door panels and light, press panel and lamp). Background and text are left to artwork.
+- `app/server/rig/raster.mjs`: rasterizes the primitives to straight-alpha RGBA with one-pixel anti-aliasing. `renderRigFrames` writes one transparent PNG per frame at the clip's frame rate, so motion is per frame, not interpolated between keyframes.
+- `tests/rig-motion.test.mjs` (8 tests): walk keeps a foot on the ground and alternates legs; every walk frame changes; the press hand reaches the button, the button goes down and the lamp lights after contact; the press has finger movement before contact; doors open monotonically and the middle of the opening is clear at 3 s; the rasterizer gives correct alpha and colour; output is deterministic; walk frames differ.
+- Visual check: frames were rendered from the Phase 0 prototype in a browser (outside the repository) and from the new layers, and inspected. The walk, press and door all read as their action at the prototype's scale. Clips are over a plain placeholder backdrop, not production artwork.
+- Frame-change check on the encoded clips (160x90 greyscale, 30 fps): walk has no static frames (smallest change 0.018); press and doors hold still for about a fifth of their length, at rest before the action and when the doorway is fully open. These are not presented as movement.
+- Acceptance status against CR-007:
+  - Four-second walk visibly communicates walking: yes, on a plain backdrop. It walks in place; travel needs background motion, which is artwork work and is not done.
+  - Button press demonstrates finger movement and contact: yes.
+  - Opening door visibly demonstrates door movement: yes.
+  - Preserved native camera and environmental effects, layered animation in production, native HyperFrames export of these layers, optional imported clips: not done.
+- Decision needed before integration: the look. The figures are stick-figure silhouettes. Whether that is acceptable for a cinematic production is your call. A more detailed figure would need new artwork or a richer rig.
+- Verification: `node --test tests/rig-motion.test.mjs` 8 of 8. Full unit suite on Node 25.2.1: 525 pass, 1 fail (the macOS narrator flake, which passes alone), 2 skipped. Typecheck and the browser suites are unchanged by this increment.
+
 ## Stabilization batch 6: request checks, CI coverage and repository identity (2026-12-10) — branch feature/scene-first-batch-6
 
 Status: accepted by the user (2026-12-10) with the open items recorded below. CR-007, the capability browser suite (not in CI), the repair-dialog decision and the UI name remain open. Stacked on `feature/scene-first-batch-5`. Not merged.
