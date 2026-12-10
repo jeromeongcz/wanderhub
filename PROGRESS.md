@@ -1,3 +1,12 @@
+## Creative Studio stepper and approval validation, Phase 1: shared readiness evaluator (2026-12-10) — branch feature/creative-step-readiness
+
+Status: implemented; stopped at the Phase 1 review gate. Not merged.
+
+- `app/shared/creative-readiness.ts` (`evaluateCreativeReadiness`): pure; reuses `sceneTiming`/`estimateSeconds`; statuses, approval and forward flags, blocking and warning reasons, correction actions, scene and shot deficits, and the historical-approval flag. Not yet used by the UI or the server.
+- Decisions D1 and D2 recorded in `docs/CREATIVE-STEPPER-VALIDATION.md`, with the approval hierarchy, the phase plan and the regression requirements.
+- Tests: `tests/creative-readiness.test.mjs` 7 pass. Typecheck passes.
+- Open: Phases 2 to 5.
+
 ## Scene Production stabilization, Phase 5: end-to-end validation (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: blocked on memory; not run. Memory pressure at warning (level 2), about 346 MB free, 6.8 GB of 7.2 GB swap. The runbook is in `docs/SCENE-PRODUCTION-STABILIZATION.md`.
