@@ -907,9 +907,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   <div className="plan-group">
     <h4>Generate with AI · one bounded request per scene</h4>
     <div className="inline">
-      <button type="button" className={pendingScenePlans>0?undefined:'primary'} disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
-      <button type="button" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
-      <button type="button" disabled={selectedPlanningOff||!staging.scenes[selected]?.id} onClick={()=>{const next=staging.scenes[selected];if(next)planScene(next.id);}}><AiMark/>Generate selected scene</button>
+      <button type="button" className="primary" disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
+      <button type="button" className="primary" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
+      <button type="button" className="primary" disabled={selectedPlanningOff||!staging.scenes[selected]?.id} onClick={()=>{const next=staging.scenes[selected];if(next)planScene(next.id);}}><AiMark/>Generate selected scene</button>
     </div>
     <small className="muted">Pending brief and draft edits are saved first, so no separate Save step is needed. Successful scenes remain saved if a later scene fails.</small>
   </div>
@@ -919,7 +919,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
           {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
             <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Repair all</button>
-            <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
+            <button type="button" className="primary" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
           </div>}
           <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
         <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
@@ -1230,7 +1230,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||!plannedUnapproved.length} title={plannedUnapproved.length?`Approve ${plannedUnapproved.length} planned scene plan${plannedUnapproved.length===1?'':'s'}`:'No planned scene plans are waiting for approval'} onClick={()=>void approveAllScenes()}><Check size={15}/> Approve all scenes</button>
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
-      {tab==='identity'&&draft&&<button type="button" disabled={disabled||stale||locked||visualMissing.length===0}
+      {tab==='identity'&&draft&&<button type="button" className="primary" disabled={disabled||stale||locked||visualMissing.length===0}
         title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'}
         onClick={approveAllVisuals}>Approve all visual specifications</button>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}

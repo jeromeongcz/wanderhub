@@ -1,3 +1,8 @@
+## Creative Studio — filled approval and generation buttons (2026-12-11)
+
+- Creative Studio uses its filled primary style for approval and generation actions, including bulk visual approval and all three scene generation buttons. Disabled buttons retain their existing dimmed state.
+- Typecheck, production build and focused Chrome regression passed. The browser test verified the rendered fill on approval, generation and regeneration buttons, including disabled examples. The test used a simulated provider.
+
 ## Creative Studio — keep the compact desktop footer floating (2026-12-11)
 
 - The Creative Studio footer stays pinned near the bottom while scrolling on desktop. Art-direction controls remain in their panel, and the phone footer remains in the page flow.
