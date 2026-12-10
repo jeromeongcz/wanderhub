@@ -1,3 +1,20 @@
+## Scene-first Phase 8: native export of the 12-second scene matches its preview (2026-12-10) — branch feature/scene-first-phase-8
+
+Phase 8 renders the 12-second four-shot scene with the existing native HyperFrames export, then checks it against the approved preview. No app code changed.
+
+- `tests/export-12s.test.mjs` (native render, 720p, 30 fps, draft quality, captions off, Cut transition):
+  - The MP4 runs 12 seconds, with 360 frames, 1280×720 and H.264. The duration matches the composition preview within 0.05 s, and the frame count equals the preview length times the frame rate.
+  - Shot timing is continuous: each shot starts where the previous one ends.
+  - The export is in history as completed, with its options and 360 of 360 frames done.
+  - A publishing kit saves a title, description, hashtag and a project image as the thumbnail. No platform is contacted.
+
+Verification: `npm test` 494 tests, 491 pass, 0 fail, 3 skipped (speech-voice variance). The native render ran on the Mac mini with Chrome for Testing and the bundled FFmpeg.
+
+Not verified:
+- Per-shot content parity. The shots reuse one background asset, and the mock artwork is uniform, so a sampled frame cannot show which shot it belongs to. Parity here is timing, duration and frame count only.
+- The quality review screen and the final-quality option (`quality.mjs`).
+- Platform publishing. The kit is manual metadata only, by design.
+
 ## Scene-first Phase 7: approved versions pinned in the master timeline (2026-12-10) — branch feature/scene-first-phase-7
 
 Phase 7 implements the spec's rule that a scene revision must not silently replace an approved version in the master. Before this change, a custom timeline refused to render after a source change, but the default timeline followed the revision immediately, with only the composition approval revoked.
