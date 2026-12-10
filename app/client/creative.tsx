@@ -639,6 +639,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const needDraft=<p className="muted">No script yet. Generate a creative plan in Research & Ideas or start a manual draft there.</p>;
   const planningOff=disabled||locked||stale||dirtyNotes||!scriptLocked||!scenePlanningRoute||limits.includes(scenePlanningRoute.provider)||config.mode==='Manual';
   const planningReason=locked?'Unlock the approved plan to make changes.':!scriptLocked?'Approve the script first.':stale?'Reload the saved version first.':dirtyNotes?'Save pending changes first.':!scenePlanningRoute?'Choose an AI route in AI settings.':limits.includes(scenePlanningRoute.provider)?'The selected provider is paused after a usage limit.':config.mode==='Manual'?'Manual mode does not dispatch AI requests.':disabled?'Another operation is active or the server is unavailable.':'';
+  // Approve every planned scene plan that is not approved yet, in order. Unplanned scenes cannot be approved and are skipped.
+  const plannedUnapproved=staging?.scenes.filter(x=>x.planned&&!x.approved&&!!x.id).map(x=>x.id)??[];
+  async function approveAllScenes(){
+    if(!plannedUnapproved.length)return;
+    await runLifecycle({begin:()=>{setBusy('Approving scene plans');setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
+      let version=seenVersion;let last:Creative|null=null;
+      for(const sceneId of plannedUnapproved){last=await request<Creative>(`/projects/${project.id}/creative/approve-scene`,{version,sceneId,approved:true});version=last.version;}
+      if(last)reset(last);
+      setFeedback(`Approved ${plannedUnapproved.length} scene plan${plannedUnapproved.length===1?'':'s'}.`);
+    },'Approving scene plans failed.');
+  }
   const planSceneBatch=(all:boolean)=>{const ids=staging?.scenes.filter(x=>all||!x.planned).map(x=>x.id)??[];if(!ids.length)return;const label=all?'Generate All Scenes':'Generate Missing Scenes';confirmAi(scenePlanningRoute,all?'Generate all scenes & shots?':'Generate missing scenes & shots?',[`${ids.length} separate AI scene request${ids.length===1?'':'s'} will run sequentially.`,...(all&&plannedCount?['Already planned scenes will be regenerated; prior draft versions and media are retained, but changed artwork requirements may need review.']:[]),'Each completed scene is saved before the next request. If one fails, generation stops; use Generate Missing Scenes to resume missing work. No automatic retry.'],label,()=>saveThenRun(all?'Planning all scenes':'Planning missing scenes','generate',{stage:'scene-shots',sceneIds:ids,sceneBatch:all?'all':'missing',force:true},false));};
   const reuseScene=(id:string)=>saveThenRun('Checking compatible saved scene response','generate',{stage:'scene-shots',sceneId:id,reuseSaved:true},false);
   const planScene=(id:string)=>{const approvedScene=!!staging?.scenes.find(x=>x.id===id)?.approved;confirmAi(scenePlanningRoute,'Generate scenes & shots?',['Plans only the selected narrative scene.','Preserves the script and other saved scene plans.','Locally compiles full-frame sequences, state IDs and motion intentions. No separate technical action request.',...(approvedScene?['This scene is approved. Nothing changes until a valid replacement is saved; the approval stays only if the new plan is identical.']:[])],'Generate Scenes & Shots',()=>saveThenRun('Planning selected scene','generate',{stage:'scene-shots',sceneId:id,force:true,...(approvedScene?{confirmRegenerate:true}:{})},false));};
@@ -1129,6 +1140,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='scenes'&&draft&&locked&&<button type="button" className="plan-bar-save" disabled={disabled||stale||configDirty||!draftDirty} title="Saves production edits to scenes. The approved narrative, brief and other scenes are checked by the server." onClick={doSaveDraft}><Check size={15}/> Save scene edits</button>}
       {tab==='scenes'&&draft&&!locked&&<>
         {!scriptLocked&&<button type="button" className="plan-bar-refine" title="Open the refine form. Nothing is sent to AI until you confirm." aria-expanded={refineOpen} onClick={()=>setRefineOpen(o=>!o)}>Refine this Scene</button>}
+        <button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||!plannedUnapproved.length} title={plannedUnapproved.length?`Approve ${plannedUnapproved.length} planned scene plan${plannedUnapproved.length===1?'':'s'}`:'No planned scene plans are waiting for approval'} onClick={()=>void approveAllScenes()}><Check size={15}/> Approve all scenes</button>
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
       {tab==='identity'&&draft&&<fieldset className="inline plan-bar-controls" aria-label="Visual guidance actions" disabled={disabled||stale||locked}>
