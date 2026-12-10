@@ -1,3 +1,15 @@
+## Scene-first Phase 0: import, baseline and motion feasibility (2026-12-10) — branch feature/scene-first-phase-0
+
+Phase 0 only. Imported the Wanderer application from `jeromeongcz/Wanderer` main at `852f1ab` into `feature/scene-first-phase-0` with unrelated histories preserved. No merge to `main`. Original Wanderer repository not modified.
+
+- Pre-import audit: tracked history has no credentials, runtime databases, media, model files or personal identifiers. Only placeholder hostnames appear. Not imported: `.env`, `workspace/` (SQLite and media), `dist/`, `node_modules/`.
+- README: upstream operational docs kept, title set to WanderHub with a provenance note. No other conflicts.
+- Baseline on Node 25.2.1 (the project declares `>=24`; Node 22 was used only for the first typecheck): typecheck passes; build passes; unit suite 488 tests, 486 pass, 0 fail, 2 skipped; mocked browser suites 15 of 15 pass with the cached Chrome for Testing (`WANDERER_BROWSER` set, as in CI).
+- Motion feasibility (`benchmarks/phase0/MOTION-FEASIBILITY.md`): six procedural prototypes rendered natively with HyperFrames 0.10.4 on the Mac mini M1 16 GB. Walk rig and doors rig pass the measured continuity check. Button press rig is legible on the sheet but fails the existing whole-frame verifier, so the verifier needs region-scoped checks. Keyframe-crossfade variants confirm holds and ghosting, and are not acceptable for required action. Imported-clip path and compatible morphing not tested.
+- No application implementation, no live generation, no provider calls, no model downloads.
+
+Not verified here: human review of the MP4s at full resolution; the imported-clip path; the raster artwork motion of B02–B04 on this import.
+
 ## Reference scope follow-up: counts match the cards (2026-12-09) — branch feature/reference-scope
 
 Fixes the mismatch where the scope showed "0 missing" while the cards listed references that needed images.

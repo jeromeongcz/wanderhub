@@ -1,0 +1,42 @@
+{
+  "name": "doors:keys",
+  "id": "doors",
+  "mode": "keys",
+  "keys": 3,
+  "seconds": 3,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 8.42,
+  "verifier": {
+    "passed": true,
+    "duration": 3,
+    "frames": 90,
+    "darkestSampleMean": 132.36,
+    "activeFrames": 8
+  },
+  "continuity": {
+    "frames": 90,
+    "staticFrameShare": 0.663,
+    "longestHoldSeconds": 0.97,
+    "frameDiff": {
+      "p10": 0,
+      "p50": 0.001,
+      "p90": 0.881
+    },
+    "perSecondMeanDiff": [
+      0.316,
+      0.45,
+      0
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}

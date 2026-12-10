@@ -1,0 +1,43 @@
+{
+  "name": "walk:keys",
+  "id": "walk",
+  "mode": "keys",
+  "keys": 4,
+  "seconds": 4,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 10.16,
+  "verifier": {
+    "passed": true,
+    "duration": 4,
+    "frames": 120,
+    "darkestSampleMean": 111.22,
+    "activeFrames": 12
+  },
+  "continuity": {
+    "frames": 120,
+    "staticFrameShare": 0.605,
+    "longestHoldSeconds": 0.97,
+    "frameDiff": {
+      "p10": 0.001,
+      "p50": 0.007,
+      "p90": 1.736
+    },
+    "perSecondMeanDiff": [
+      0.683,
+      0.693,
+      0.692,
+      0.006
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}

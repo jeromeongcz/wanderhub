@@ -1,0 +1,42 @@
+{
+  "name": "walk:rig",
+  "id": "walk",
+  "mode": "rig",
+  "seconds": 4,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 9.71,
+  "verifier": {
+    "passed": true,
+    "duration": 4,
+    "frames": 120,
+    "darkestSampleMean": 111.05,
+    "activeFrames": 23
+  },
+  "continuity": {
+    "frames": 120,
+    "staticFrameShare": 0,
+    "longestHoldSeconds": 0,
+    "frameDiff": {
+      "p10": 0.61,
+      "p50": 0.844,
+      "p90": 0.988
+    },
+    "perSecondMeanDiff": [
+      0.785,
+      0.864,
+      0.867,
+      0.797
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}

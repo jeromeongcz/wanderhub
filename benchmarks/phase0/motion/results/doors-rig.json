@@ -1,0 +1,41 @@
+{
+  "name": "doors:rig",
+  "id": "doors",
+  "mode": "rig",
+  "seconds": 3,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 8.29,
+  "verifier": {
+    "passed": true,
+    "duration": 3,
+    "frames": 90,
+    "darkestSampleMean": 132.34,
+    "activeFrames": 11
+  },
+  "continuity": {
+    "frames": 90,
+    "staticFrameShare": 0.371,
+    "longestHoldSeconds": 0.77,
+    "frameDiff": {
+      "p10": 0.001,
+      "p50": 0.234,
+      "p90": 0.646
+    },
+    "perSecondMeanDiff": [
+      0.301,
+      0.493,
+      0.022
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}
