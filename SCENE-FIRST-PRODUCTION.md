@@ -28,6 +28,16 @@ Record baseline build, targeted tests, reusable component inventory, and actual 
 - Video Production: left scene library; center video preview; right properties inspector; bottom multitrack master timeline (scenes, narration/dialogue, music, sound FX, captions). Non-destructive trim/reorder/transition edits.
 - Avoid duplicate workspaces and parallel data models when existing components can be adapted. Keep advanced controls progressively disclosed.
 
+## UI/UX simplicity revision (added 2026-12-10; supersedes the Scene Production and Video Production layout bullets above)
+
+Simple by default. Powerful when needed. Artwork and the actual video come before technical configuration.
+
+- **Design standard.** The approved Artwork & Keyframes gallery (Scene Assets gallery in the current app) is the visual standard for every gallery: large artwork thumbnails with timestamps and approval status, a clearly visible scene and shot selection, a single Generate All and Generate Missing action with accurate counts, visible progress, progressive display of generated images, and a full-size preview on click.
+- **Progressive disclosure.** Advanced settings, prompts, identity settings, conditioning, AI reviews and history open in contextual dialogs or expandable sections. No permanent complicated inspector and no multiple editing panels on screen. The timeline editor and the advanced motion editor open when needed.
+- **Scene Production is one sequential workspace** for the selected scene, in six steps: 1 Scene & Shot Planning, 2 Reference Artwork, 3 Artwork & Keyframes, 4 Motion & Animation, 5 Audio & Effects, 6 Preview & Approval. Each scene offers easy shot selection and a focused artwork gallery for the selected shot. The scene navigator from Phase 3 stays; the separate inspector and the bottom timeline are removed from the permanent layout and become on-demand panels.
+- **Video Production keeps a traditional timeline editor** where it gives meaningful editing (order, trim, transitions, music, captions, titles). Professional controls that do not serve these edits are not added.
+- **Reuse.** Existing components, theme settings and architecture are reused. No new theme, parallel data model or duplicate workspace is introduced. Existing functions are kept; they move behind progressive disclosure.
+
 ## Shot model and quality
 Project -> scene -> shots -> artwork/keyframes -> motion -> playable clips -> approved scene -> master video.
 Example 12s scene: walking 4s (4 keyframes), noticing elevator 3s (3), pressing button 3s (3), doors opening 2s (2). Counts are examples, not fixed one-per-second requirements. Use frame-aligned timestamps within half-open shot bounds; 4s at 24fps = 96 frames, last frame at 95/24s. Preserve identity, wardrobe, environment, camera continuity within shots; do not force previous shot composition into new angles.
@@ -48,6 +58,7 @@ Existing app/database, approved assets and history, ComfyUI SDXL/Animagine, Refe
 7. Video Production master timeline; assemble approved scenes.
 8. Publish & Export; verify native render/preview parity.
 9. End-to-end quality and efficiency; complete a publishable 60s story, record tokens, generation time, retries and manual effort.
+10. UI/UX simplicity revision (added after Phase 9): sequential six-step Scene Production workspace, the Artwork & Keyframes gallery as the design standard, progressive disclosure for advanced controls, and a traditional Video Production timeline. Gate: each step keeps every existing function reachable; labels and counts are accurate; browser tests cover selection, the gallery, Generate All and Generate Missing, and full-size preview; no new data model; and the revision is approved at its own phase boundary before implementation.
 
 Each phase requires its own branch from approved main, targeted tests, documented actual results and a PR. No merge without explicit permission. No live generation without explicit authorization. Update PROGRESS.md after import and each phase. No full rewrite; test small and reuse.
 
