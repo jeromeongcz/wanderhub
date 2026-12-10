@@ -12,7 +12,7 @@ export const usageNote=(provider:string)=>provider==='OpenRouter Free'
 export const AiMark=()=><Sparkles size={15} className="ai-spark" aria-hidden="true"/>;
 
 /** In-app confirmation shown before anything is sent to an AI provider. The user decides every time. */
-export function AiConfirmDialog({ask,onCancel,onConfirm}:{ask:AiAsk;onCancel:()=>void;onConfirm:()=>void}){
+export function AiConfirmDialog({ask,onCancel,onConfirm,confirmLabel='Yes, use AI'}:{ask:AiAsk;confirmLabel?:string;onCancel:()=>void;onConfirm:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   return <dialog ref={ref} className="ai-confirm" aria-labelledby="ai-confirm-title" onCancel={e=>{e.preventDefault();onCancel();}}>
@@ -21,7 +21,7 @@ export function AiConfirmDialog({ask,onCancel,onConfirm}:{ask:AiAsk;onCancel:()=
     <ul className="ai-confirm-list">{ask.lines.map(l=><li key={l}>{l}</li>)}<li>{usageNote(ask.provider)}</li></ul>
     {ask.warn&&<p className="message ai-confirm-warn">{ask.warn}</p>}
     <div className="inline ai-confirm-actions"><button autoFocus onClick={onCancel}>Cancel</button>
-      <button className="primary" onClick={onConfirm}><Sparkles size={15}/> Yes, use AI</button></div>
+      <button className="primary" onClick={onConfirm}><Sparkles size={15}/> {confirmLabel}</button></div>
   </dialog>;
 }
 

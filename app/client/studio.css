@@ -543,17 +543,11 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .plan-bar-title{white-space:nowrap;font-size:14px}
 .plan-bar-route{white-space:nowrap;font-size:12px;color:var(--muted);padding:4px 10px;border:1px solid var(--border);border-radius:999px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .plan-bar-route.warn{color:var(--warn);border-color:var(--warn)}
-.plan-bar-ready{list-style:none;margin:0;padding:0;display:flex;flex-wrap:nowrap;gap:12px;font-size:12px}
-.plan-bar-ready li{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.plan-bar-ready li.ok{color:var(--good)}
-.plan-bar-ready li.todo{color:var(--warn)}
 .plan-bar-spacer{flex:1 1 8px;min-width:4px}
 .plan-bar-icon{flex:none;width:36px;min-height:36px;padding:0;background:transparent}
-.plan-bar-manual{flex:none;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13px}
 .plan-bar .generate-button{flex:none;white-space:nowrap;min-height:40px;padding:6px 16px;font-size:14px}
 .plan-bar-continue{flex:none;white-space:nowrap;min-height:40px;padding:6px 14px;font-size:14px}
 @media(max-width:1280px){.plan-bar-title{display:none}}
-@media(max-width:1100px){.plan-bar-route{display:none}.plan-bar-ready li:not(.todo) span{display:none}}
 @media(max-width:700px){.plan-bar-continue{font-size:0;gap:0;padding:6px 12px}.plan-bar-continue svg{font-size:16px;width:18px;height:18px}.plan-bar .generate-button{font-size:0;gap:0;padding:6px 12px}.plan-bar .generate-button svg{width:18px;height:18px}}
 .plan-bar-status{white-space:nowrap;font-size:13px;color:var(--muted);padding-left:6px}
 .plan-bar-save{flex:none;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13px}
@@ -641,10 +635,9 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 /* On wide screens the status sits in the exact middle of the bar; narrower windows keep it centred in the free space. */
 /* The middle of the bar stays in the flex flow, so it can never sit on top of the buttons: the route shortens first, then the labels. */
 .plan-bar-center{display:flex;align-items:center;justify-content:center;gap:12px;flex:0 1 auto;min-width:0;overflow:hidden}
+@media(max-width:1100px){.plan-bar-route{display:none}}
 .plan-bar-center .plan-bar-route{flex:0 1 auto;min-width:0}
-.plan-bar-center .plan-bar-ready{flex:none}
 .plan-bar-status{min-width:0;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:1750px){.plan-bar-center .plan-bar-ready li.ok span{display:none}.plan-bar-center .plan-bar-ready{gap:7px}}
 .plan-bar-back{flex:none;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13px;background:transparent}
 @media(max-width:700px){.plan-bar-back{font-size:0;gap:0;padding:6px 10px}.plan-bar-back svg{width:18px;height:18px}}
 /* review note: one line, centred */
@@ -1523,9 +1516,6 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
   .creative-planner .plan-bar-center .plan-bar-route{
     display:block;max-width:none;width:fit-content;border-radius:9px;white-space:normal;overflow-wrap:anywhere
   }
-  .creative-planner .plan-bar-ready{flex-wrap:wrap;gap:5px 9px}
-  .creative-planner .plan-bar-ready li{min-width:0;white-space:normal}
-  .creative-planner .plan-bar-center .plan-bar-ready li.ok span{display:inline}
   .creative-planner .plan-bar-actions{
     display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;min-width:0
   }
