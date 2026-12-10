@@ -2078,3 +2078,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .scene-production-v2 .v2-waveform-editor label{min-width:0}
 .scene-production-v2 .v2-waveform-editor input[type=range]{width:100%}
 @media(max-width:620px){.scene-production-v2 .v2-time-ruler{padding-left:80px}.scene-production-v2 .v2-audio-track .v2-timeline-clip{min-height:40px}.scene-production-v2 .v2-editor-timeline{padding:8px}.scene-production-v2 .v2-waveform-editor svg{height:64px}}
+
+.scene-production-v2 .v2-camera-controls{display:grid;gap:10px;border:1px solid var(--border);border-radius:9px;padding:12px;min-width:0}
+.scene-production-v2 .v2-camera-controls legend{padding:0 6px;font-weight:600}
+.scene-production-v2 .v2-action-states{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:7px 0}
+.scene-production-v2 .v2-action-states button{flex:0 0 auto;max-width:220px;white-space:normal;text-align:left;display:grid;gap:3px}
+.scene-production-v2 .v2-cue-card{min-width:0;border:1px solid var(--border);border-radius:12px;padding:12px}
+.scene-production-v2 .v2-cue-card[data-selected=true]{border-color:var(--accent)}
+.scene-production-v2 .v2-audio-track .v2-timeline-clip.is-ready{background:color-mix(in srgb,var(--good) 30%,var(--surface-top));border-color:var(--good)}
