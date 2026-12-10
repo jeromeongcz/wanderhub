@@ -1,3 +1,15 @@
+## CR-007 option 2 (local ComfyUI keyframes): feasibility result (2026-12-10)
+
+Status: option 2 is not viable with the models installed today. Stopped after two keyframes, by choice, to avoid spending more GPU time on prompts that cannot meet the acceptance rule. No app code was changed for this option.
+
+- Installed in ComfyUI 0.43.0 (loopback): checkpoints `animagine-xl-3.1.safetensors` and `sd_xl_base_1.0.safetensors`; an IP-Adapter (`ip-adapter-plus_sdxl_vit-h.safetensors`); no ControlNet model at all, so the pose cannot be fixed by the workflow.
+- Two live jobs, one at a time, 1024x576, Animagine, 28 steps, CFG 5, euler_ancestral, fixed seed 12345, run through a local script outside the repository:
+  - Side profile, mid-stride, "left leg forward": 214 s. The cloak hides the legs, the stride cannot be read, and the figure is small in the frame.
+  - Legs visible, "right leg forward, heel strike": 168 s. The figure faces away from the camera, so the side view and the stride are not there.
+- Conclusion: text prompts do not hold the view or the gait phase. Eight keyframes would not form a readable walk cycle, and crossfades between them would not show limb motion (the Phase 0 keyframe variants failed that check). IMAGE-GENERATION.md also says local interpolation is unavailable until a compatible backend has measured evidence.
+- What would make it worth retrying: a ControlNet OpenPose model for SDXL installed by you (the app will not download it), then two test keyframes at known gait phases. Each costs about 3 minutes of GPU time. Interpolation between keyframes would still need its own evidence.
+- The two keyframes are kept outside the repository in the session scratchpad and are being sent to you for review.
+
 ## CR-007: procedural rig motion, first increment (2026-12-10) — branch feature/scene-first-cr-007
 
 Status: postponed by the user (2026-12-10). The procedural approach is on hold; nothing further is being built for it. The first increment stays on this branch (draft PR #19, not merged). Rig layers and clips exist and are verified as frames. They are NOT yet wired into the production approval, preview or export path, so no production shot uses them. Stacked on `feature/scene-first-batch-6`. Not merged.
