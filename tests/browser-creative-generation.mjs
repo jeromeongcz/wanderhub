@@ -43,6 +43,9 @@ test('manual and edited scripts require confirmation and survive a failed genera
   browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844}});
   page.setDefaultTimeout(8000);
+  const assertFilled=async button=>{
+    assert.match(await button.evaluate(el=>getComputedStyle(el).backgroundImage),/^linear-gradient/);
+  };
   const next=page.getByRole('button',{name:'Next: Script Writing'});
   await page.goto(url);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
@@ -59,6 +62,7 @@ test('manual and edited scripts require confirmation and survive a failed genera
   const generation=page.getByRole('button',{name:'Generate Creative Plan',exact:true});
   await page.getByText('Choose a route for creative planning in AI settings.').waitFor();
   assert.equal(await generation.isDisabled(),true);
+  await assertFilled(generation);
 
   await post('/ai/routes',{default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}});
   await script.click();
@@ -123,7 +127,9 @@ test('manual and edited scripts require confirmation and survive a failed genera
   assert.ok(beforeSnapshot);
   const beforeArtwork=artwork();
   await title.fill('Unsaved revision to the saved script');
-  await page.getByRole('button',{name:'Regenerate Script',exact:true}).click();
+  const regenerate=page.getByRole('button',{name:'Regenerate Script',exact:true});
+  await assertFilled(regenerate);
+  await regenerate.click();
   await replace.click();
   await page.waitForFunction(async id=>(await (await fetch('/api/state')).json()).jobs.some(j=>j.project_id===id&&j.stage==='Waiting for Codex'),id);
   assert.equal(attempts.length,3);
@@ -163,6 +169,15 @@ test('manual and edited scripts require confirmation and survive a failed genera
   await page.setViewportSize({width:1440,height:800});
   assert.equal(await actions.getByRole('button',{name:'Refine visual guidance with AI'}).count(),0);
   assert.equal(await artPanel.getByRole('button',{name:'Lock identity or style'}).isDisabled(),true);
-  await actions.getByRole('button',{name:'Approve all visual specifications'}).click();
+  const approveAll=actions.getByRole('button',{name:'Approve all visual specifications'});
+  await assertFilled(approveAll);
+  await assertFilled(artDirection.getByRole('button',{name:'Approve',exact:true}));
+  await approveAll.click();
+  assert.equal(await approveAll.isDisabled(),true);
+  await assertFilled(approveAll);
   await actions.getByRole('button',{name:'Save Visual Identity'}).click();
+  await page.getByRole('tab',{name:/Scene & Shot Planning/}).click();
+  for(const name of ['Generate missing scenes','Regenerate all scenes','Generate selected scene','Approve all scenes']){
+    await assertFilled(page.getByRole('button',{name,exact:true}));
+  }
 });
