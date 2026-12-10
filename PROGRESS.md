@@ -1,6 +1,6 @@
 ## Stabilization batch 6: request checks, CI coverage and repository identity (2026-12-10) — branch feature/scene-first-batch-6
 
-Status: partly done, awaiting the user's acceptance at the batch boundary. Stacked on `feature/scene-first-batch-5`. Not merged. CR-007 and the open items from batches 4 and 5 are still open.
+Status: accepted by the user (2026-12-10) with the open items recorded below. CR-007, the capability browser suite (not in CI), the repair-dialog decision and the UI name remain open. Stacked on `feature/scene-first-batch-5`. Not merged.
 
 - CR-019 done. `requestAccess` returned early for every method except POST, so DELETE, PUT and PATCH skipped the origin and `X-Wanderer` checks. All state-changing methods (POST, PUT, PATCH, DELETE) now get the same checks; reads still need neither. Test: `tests/remote-access.test.mjs` "every state-changing method uses the same origin and Wanderer-header checks, including DELETE". On the original code a PUT without the header returned 404 instead of 403, so the test fails there and passes now. Client requests all send `X-Wanderer`, so the app is unaffected.
 - CR-020 partly done.
