@@ -1,6 +1,6 @@
 ## CR-007: procedural rig motion, first increment (2026-12-10) — branch feature/scene-first-cr-007
 
-Status: partly done. Rig layers and clips exist and are verified as frames. They are NOT yet wired into the production approval, preview or export path, so no production shot uses them. Stacked on `feature/scene-first-batch-6`. Not merged.
+Status: postponed by the user (2026-12-10). The procedural approach is on hold; nothing further is being built for it. The first increment stays on this branch (draft PR #19, not merged). Rig layers and clips exist and are verified as frames. They are NOT yet wired into the production approval, preview or export path, so no production shot uses them. Stacked on `feature/scene-first-batch-6`. Not merged.
 
 - Decision (user, 2026-12-10): procedural rig motion, not ComfyUI keyframes or imported clips.
 - `app/server/rig/motion.mjs`: the walk, press and door kinematics ported from `benchmarks/phase0/motion/scene.js`, with the same numbers. Each function returns a subject layer (the person) and prop layers (door panels and light, press panel and lamp). Background and text are left to artwork.
