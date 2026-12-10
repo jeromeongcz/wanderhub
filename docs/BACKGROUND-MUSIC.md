@@ -68,3 +68,40 @@ Rendering and browser validation wait until memory pressure is at normal.
 - The export renderer cannot be checked while memory is at warning. Phase 3 is validated by tests on the generated markup only, until a render is possible.
 - Single-track storage is simple to start, but the schedule assumes one track; multi-track needs a separate decision.
 - Loop and trim must produce the same sound in preview and export. The schedule function is the single source for both.
+
+## 7. Phase 1: storage and upload foundation (implemented)
+
+Branch `feature/background-music`, based on `main` (7c85897). Decisions applied: D1 (Audio panel in Video Production, UI in Phase 4), D2 (branch from main; stabilization fixes must be merged and the branch rebased before master timeline integration), D3 and D4 (applied from Phase 2 onward).
+
+**Migration v4** (`app/server/store.mjs`). Additive: creates `project_music` and its index, then sets `user_version` to 4. No existing table, row or media file is changed. A test upgrades a version 3 database that holds a project and confirms the project survives; running the migration again changes nothing.
+
+**Table** `project_music`: `id` (also the media file name), `project_id` (references `projects`), `name`, `mime`, `bytes`, `duration`, and settings columns `gain` (default 0.25), `loop` (1), `duck` (1), `fade_in` (1), `fade_out` (2), plus `created` and `updated`. No unique key on `project_id`, so more tracks can be added later; one track is enforced in code.
+
+**Module** `app/server/music.mjs`:
+- `sniffMusic` checks the first bytes (RIFF/WAVE, ID3, or an MPEG frame sync).
+- `validateSettings` accepts gain 0 to 1, booleans for loop and duck, fades 0 to 10 seconds, and refuses unknown keys.
+- `upload` requires a declared WAV or MP3 content type, streams the body to a temporary file (up to 128 MB), checks the bytes, reads the duration with the existing `ffprobe` helper, and refuses files without a readable audio stream. A successful upload replaces the previous track and keeps its saved settings. A refused upload removes its temporary file, and uploads to the same project run one at a time.
+- `remove` deletes the row and then the file.
+- `fileIdsFor` and `removeFiles` let the project-delete handler remove the music file. The existing cascade already deletes the row through its foreign key.
+
+**Routes** (`app/server/index.mjs`):
+- `GET /api/projects/:id/music`: metadata and settings, or `null`.
+- `GET /api/projects/:id/music/file`: the audio, with range support.
+- `POST /api/projects/:id/music`: upload (raw body, `x-file-name`).
+- `PATCH /api/projects/:id/music`: settings.
+- `DELETE /api/projects/:id/music`: remove.
+- `DELETE /api/projects/:id`: now also removes the music file, after the database change commits.
+
+Changes beyond the plan, found during testing:
+- Uploads are refused when the declared content type is not WAV or MP3, not only when the bytes are wrong.
+- A refused upload drains its request body. Without this, the connection stayed open and the test process did not exit.
+
+**Tests** (`tests/background-music.test.mjs`): migration on a version 3 database with data; sniffing; default settings and validation; upload validation, duration and refusals (including the temporary-file check); unknown project; persistence across a restart; replacement that keeps settings and removes the old file; removal; project isolation; project deletion removing the file.
+
+**Not in Phase 1:** the schedule (loop, trim, fades, ducking) is Phase 2. Export and the scene-sound propagation are Phase 3. The panel, preview and timeline are Phase 4. The `DUCK_LEVEL` constant (0.36) is defined now and used from Phase 2.
+
+**Validation status.** `tests/background-music.test.mjs`: 10 of 10 pass and the process exits. Existing store, project and API files (`api`, `artwork-review`, `creative-v2`, `image-generation-v2`, `imagegen`, `workflow`): 117 of 117 pass. Rendering and browser checks are pending, because memory pressure was at warning level. Nothing in Phase 1 renders video.
+
+Test-harness note: `app().restart()` starts a new server without stopping the old one, so a test that restarts must call `stop()` first. The first run of the new file did not exit for this reason, not because of the server code.
+
+**Gate before Phase 3 (D2).** The master timeline and its export are changed by the stabilization fixes (PR #13 to #23, not on `main`). Master timeline integration must wait until those fixes are merged to `main` and this branch is rebased. If the rebase conflicts, the work stops and is reported.

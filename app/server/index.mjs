@@ -22,6 +22,7 @@ import { createCreative } from './creative/engine.mjs';
 import { createPublish } from './publish.mjs';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
+import { createMusic, MusicError } from './music.mjs';
 import { createImageGen } from './imagegen/engine.mjs';
 import { createRequirements } from './imagegen/requirements.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -115,6 +116,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   let sequences;
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
+  const music=createMusic({store,media});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
@@ -294,6 +296,34 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    // Background music: one project-level track for now. Metadata and settings are JSON; the file is streamed.
+    const musicFile=idRoute('projects','/music/file').exec(p);
+    if(method==='GET'&&musicFile){
+      const track=music.file(musicFile[1]);
+      if(!track)throw new Fault(404,'This project has no background music.');
+      return rangeResponse(req,res,track.path,track.mime);
+    }
+    const musicRoute=idRoute('projects','/music').exec(p);
+    if(musicRoute){
+      const projectId=musicRoute[1];
+      try{
+        if(method==='GET')return reply(res,200,music.get(projectId));
+        if(method==='PATCH')return reply(res,200,music.patch(projectId,await jsonBody(req,16_000)));
+        if(method==='DELETE'){const result=await music.remove(projectId);publish();return reply(res,200,result);}
+        if(method==='POST'){
+          let name;
+          try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
+          const saved=await music.upload(projectId,{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          publish();
+          return reply(res,201,saved);
+        }
+      }catch(error){
+        // A refused upload leaves its body unread; drain it so the connection can finish and close.
+        req.resume();
+        if(error instanceof MusicError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     let deleteProject=idRoute('projects').exec(p);
     if(method==='DELETE'&&deleteProject){
       const id=deleteProject[1],project=expect(get('SELECT id FROM projects WHERE id=?',id),'Project');
@@ -306,6 +336,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       });
       if(activeProjectJob||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
+      const musicIds=music.fileIdsFor(id);
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
         run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
@@ -341,6 +372,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         }
         run('DELETE FROM projects WHERE id=?',project.id);
       });
+      await music.removeFiles(musicIds);
       publish();return reply(res,200,{id});
     }
     let deleteAsset=idRoute('assets').exec(p);

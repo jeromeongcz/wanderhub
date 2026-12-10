@@ -60,6 +60,29 @@ export function createStore(file) {
     }catch(error){db.exec('ROLLBACK');db.exec('PRAGMA foreign_keys=ON');throw error;}
     db.exec('PRAGMA foreign_keys=ON');
   }
+  // v4: project-level background music (additive; no existing table or row changes).
+  if(db.prepare('PRAGMA user_version').get().user_version<4){
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      db.exec(`CREATE TABLE IF NOT EXISTS project_music(
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id),
+        name TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        duration REAL NOT NULL,
+        gain REAL NOT NULL DEFAULT 0.25,
+        loop INTEGER NOT NULL DEFAULT 1,
+        duck INTEGER NOT NULL DEFAULT 1,
+        fade_in REAL NOT NULL DEFAULT 1,
+        fade_out REAL NOT NULL DEFAULT 2,
+        created INTEGER NOT NULL,
+        updated INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS project_music_project ON project_music(project_id);
+        PRAGMA user_version=4;`);
+      db.exec('COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error;}
+  }
   const get = (sql, ...params) => db.prepare(sql).get(...params);
   const all = (sql, ...params) => db.prepare(sql).all(...params);
   const run = (sql, ...params) => db.prepare(sql).run(...params);
