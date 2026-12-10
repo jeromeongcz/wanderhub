@@ -1,5 +1,10 @@
 ## Migration report: approved projects with speech overflow (2026-12-10) — branch docs/migration-speech-overflow-report
 
+## Script approval navigation gate (2026-12-10)
+
+- Staged projects must have a saved script approval before Next or another Creative Studio navigation route can enter Visual Identity, Scene & Shot Planning, or Review & Approval. Research, Script Writing and Speech & Timing remain available for corrections. Older projects and approved plans retain their existing paths.
+- Verified: typecheck, production build, and three isolated browser tests covering phone-width navigation, successful approval, and speech timing at desktop and phone widths. No provider calls, live project edits, merge, or deployment. Review gate pending.
+
 Read-only check of the local workspace: 0 approved creative plans, so 0 projects need timing correction. Recorded in `docs/MIGRATION-SPEECH-OVERFLOW-REPORT.md`.
 
 ## Titles in the preview, music trims, scene-audio ducking (2026-12-10) — branch feature/music-mixing-titles
