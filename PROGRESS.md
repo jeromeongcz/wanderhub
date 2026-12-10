@@ -1,3 +1,32 @@
+## CR-007: source findings on ComfyUI memory, loading and cancellation (2026-12-10, source reading only)
+
+Status: CR-007 stays open as a hardware feasibility blocker. No generation, no downloads, no restarts, no unloads, no interrupts.
+
+Low-memory settings on Apple Silicon (ComfyUI 0.43.0, `comfy/cli_args.py`, `comfy/model_management.py`):
+- The Mac's GPU is the MPS device, and `vram_state` is set to SHARED (model_management.py ~lines 593 to 596). Any earlier `--lowvram` or `--novram` choice is overwritten by that line. The partial-offload branch needs LOW_VRAM or NORMAL_VRAM (line ~1021), so it is not reached on MPS. Reading only, so this is not tested.
+- `--lowvram` help text: it does nothing when dynamic VRAM is enabled, and otherwise makes the text encoders run on the CPU. `enables_dynamic_vram()` is true unless a flag turns it off (cli_args ~336). The dynamic VRAM backend (`comfy_aimdo`) is disabled by default in this source (`aimdo_enabled = False`, memory_management.py ~193).
+- `--cache-ram` is the default caching mode. Its defaults are an active threshold of 10% of system RAM (minimum 2 GB, maximum 10 GB) and an inactive threshold of 100%. This keeps node outputs, including loaded models, in RAM after a job. That fits the residual 1.3 GB seen after jobs.
+- `--cache-none` avoids the retention at the cost of re-running every node on every job.
+- `--reserve-vram` reserves a fixed amount for the OS. `--disable-smart-memory` forces models out of the device when they are not in use.
+- `unet_inital_load_device` returns the MPS device for SHARED state (~line 1118). On this Mac the weights go straight to the shared pool.
+- FP8 unet options (`--fp8_e4m3fn-unet` and similar) store weights in FP8, which the device cannot hold (tested earlier). FP16 is the working precision.
+
+Checkpoint loading (`comfy/utils.py` `load_torch_file`, lines 192 to 215; `comfy/sd.py` `load_checkpoint_guess_config`):
+- Every tensor of the checkpoint is read into a Python dictionary (`for k in f.keys(): sd[k] = f.get_tensor(k)`) before the model is built. The full file (about 6.9 GB for an SDXL-family checkpoint in FP16) is therefore in process memory at once. On unified memory the weights are then placed on the device, which can double the footprint for a moment. This is the most likely source of the swap spike seen in every run.
+
+Why cancellation does not stop loading immediately:
+- The interrupt flag is checked only at a few points: inside the text-encoder conditioning loop (`comfy/sd.py` ~line 402), on each tensor operation during sampling (`comfy/ops.py` `run_every_op`, line 40), in context windows, and between graph nodes (`execution.py`, `allow_interrupt`).
+- `load_torch_file` has no check, and CheckpointLoaderSimple runs as one node. A cancel requested during the checkpoint read therefore waits until the read and the build finish. The earlier observation matches this: the job kept loading for several seconds after the first interrupt, and the spike continued.
+- A queue clear removes only pending jobs; it does not stop a running one. A running job needs `/interrupt`, which takes effect at the next check point.
+
+Interpolation options (source and metadata only):
+- `comfy_extras/nodes_frame_interpolation.py` detects FILM by the key `extract.extract_sublevels.convs.0.0.conv.weight`. It detects RIFE by remapping `block{i}.` to `blocks.{i}.` and requiring `encode.cnn3.weight` and `blocks.N.conv0.1.0.weight`. The loaded model is converted to FP16 on MPS (`should_use_fp16` returns True for MPS).
+- Files (sisniha/frame_interpolation repackage, ComfyUI layout): FILM `film_net_fp16.safetensors` 68,882,302 bytes; RIFE 4.25 `rife_v4.25.safetensors` 22,674,688 bytes; RIFE 4.25 lite 22,506,384 bytes; RIFE 4.25 heavy 86,669,816 bytes; RIFE 4.26 22,674,688 bytes.
+- Licences: RIFE MIT (hzwer/Practical-RIFE); FILM Apache-2.0 (google-research/frame-interpolation); the repackage card says mit-and-apache-2.0.
+- The mlx-community RIFE file has MLX key names and is not usable with this loader.
+
+Practical consequence: the model load is the risk, and cancellation cannot shorten it. Options that reduce the peak (source-level, untested): loading with a lower resident footprint, avoiding the duplicate copy during placement, or `--cache-none` to avoid keeping the previous model. None of these is verified on this Mac.
+
 ## CR-007: T2I-Adapter controlled test, Animagine XL 3.1 at 768x432, stopped at memory warning (2026-12-10)
 
 Status: FAILED under the stop rule. No image was produced. Runs stopped; no retry, no additional downloads, no further generation.
