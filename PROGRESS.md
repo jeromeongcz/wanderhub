@@ -7,7 +7,7 @@ Batch 2 is stacked on `feature/scene-first-stabilization` (batch 1).
 - CR-011 done. The scene and shot selection is remembered per project. By default it is the first scene with an unapproved shot, and that scene's first unapproved shot. Two existing tests that assumed project-wide scope now choose All shots first.
 - CR-012 done for the statuses that the records support: Not planned, Planning complete, Artwork pending, Ready for review, Completed (`tests/scene-status.test.mjs`). Each scene shows its length. Reference, motion and audio readiness are not derived yet.
 - CR-014 partly done. The selected scene's title, length and shot count now head the gallery. The thumbnails, timestamps, approval pills, full-size preview and Generate counts were already present and are not re-tested here. Advanced controls were already in disclosures (Phase 10).
-- CR-015 partly done. Progressive display is covered by the existing mobile-gallery test. Failed candidates, retry, and approved-artwork preservation under the new intents have no browser or server test yet.
+- CR-015 done for failures. `tests/generation-failures.test.mjs` runs a batch with one failed frame (4 saved, 1 failed, failure named in the job detail), retries only the failed frame through image-retry, and shows that a later failed generation for an approved frame leaves the approval in place. Progressive display remains covered by the existing mobile-gallery test.
 
 Verification: typecheck and build pass. `npm test` 510 tests, 508 pass, 0 fail, 2 skipped. `npm run test:browser` 15 of 15. The CI browser suites pass.
 
