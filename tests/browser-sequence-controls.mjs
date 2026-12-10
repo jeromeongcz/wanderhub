@@ -115,6 +115,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       const page=await browser.newPage({viewport});
       await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
       const panel=page.getByRole('region',{name:'Automatic sequence production'});
+      // Scene Production opens on the first unfinished shot (CR-011). This test checks project-wide scope, so choose All shots.
+      await panel.getByLabel('Shot',{exact:true}).selectOption('');
       const card=panel.getByRole('region',{name:'Generate artwork for selection'});
       const generateAll=card.getByRole('button',{name:'Generate missing artwork',exact:true});
       const references=card.getByRole('button',{name:/^Generate all (\d+ )?missing references/});
@@ -587,6 +589,8 @@ test('finished artwork appears in the mobile gallery before the batch completes'
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+    // Scene Production opens on the first unfinished shot (CR-011). This test checks the whole gallery, so choose All shots.
+    await page.getByRole('region',{name:'Automatic sequence production'}).getByLabel('Shot',{exact:true}).selectOption('');
     const gallery=page.getByRole('region',{name:'Scene Assets gallery'});
     const cards=gallery.locator('.scene-assets-grid .frame-card');
     await gallery.getByText(/No saved artwork/).waitFor();

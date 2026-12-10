@@ -1967,3 +1967,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .seq-planning-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .seq-planning-list li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
 .seq-planning-list small{display:block;color:var(--muted)}
+
+/* Scene Production: the selected scene's title, length and shot count above its artwork (CR-014). */
+.scene-gallery-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 8px}
+.scene-gallery-head small{color:var(--muted)}
