@@ -1,3 +1,29 @@
+## CR-007 option 2 with ControlNet OpenPose: investigation (2026-12-10, no downloads, no live generation)
+
+Status: investigation only. Nothing installed. Awaiting authorization for the downloads and the controlled experiment listed below.
+
+Local ComfyUI state (read-only checks, ComfyUI 0.43.0, Mac mini M1, 16 GB unified memory, 113 GiB free on disk):
+- Present: checkpoints Animagine XL 3.1 and SDXL base 1.0; IP-Adapter Plus SDXL (`ip-adapter-plus_sdxl_vit-h.safetensors`); core nodes ControlNetLoader, ControlNetApplyAdvanced, CLIPVisionLoader, FrameInterpolationModelLoader, FrameInterpolate.
+- Absent: any ControlNet model file (`models/controlnet` empty); any frame-interpolation model (`models/frame_interpolation` empty); the OpenPose preprocessor node (`comfyui_controlnet_aux`).
+- Device: MPS. Two earlier 1024x576 keyframes took 168 to 214 s each, with 28 steps.
+
+Candidate models and dependencies (sizes checked where a source gave one):
+- ControlNet, lightweight: thibaud `control-lora-openposeXL2-rank256.safetensors`, about 774 MB, a LoRA-style SDXL OpenPose model. Licence is listed as "other" and refers to OpenPose's terms, which are not yet confirmed. Placement in ComfyUI is unconfirmed (`models/controlnet`, or a `control-lora` subfolder). Source: https://huggingface.co/thibaud/controlnet-openpose-sdxl-1.0/tree/main
+- ControlNet, full alternatives: xinsir `controlnet-openpose-sdxl-1.0`, Apache-2.0, about 2.5 GB (https://huggingface.co/xinsir/controlnet-openpose-sdxl-1.0/tree/main); OpenPoseXL2 full checkpoint, about 5 GB (https://huggingface.co/ckpt/controlnet-sdxl-1.0/blob/main/OpenPoseXL2.safetensors).
+- OpenPose preprocessor (only if we use the image-extraction route): `comfyui_controlnet_aux` custom node plus `body_pose_model.pth` and `hand_pose_model.pth`. A third-party mirror lists the hand model at about 147 MB. The body model size is not verified. By default the node downloads these from the lllyasviel/ControlNet repository on first use (https://huggingface.co/lllyasviel/ControlNet). That conflicts with the rule against automatic downloads, so the files must be placed by hand, or the node must be checked first.
+- Frame interpolation, optional: ComfyUI's loader reads from `models/frame_interpolation`. It uses `film_net_fp16.safetensors` (FILM) or `rife_v4.25.safetensors` (RIFE), and the loader detects the type. Sizes are not verified; check the Comfy-Org listings (https://docs.comfy.org/built-in-nodes/FrameInterpolationModelLoader.md and https://huggingface.co/sisniha/frame_interpolation).
+
+Programmatic pose guidance (alternative to the preprocessor, no extra download): draw the OpenPose-style skeleton for each keyframe from the walk kinematics already in the codebase, and feed that image to ControlNet. This gives exact gait phase control without a preprocessor. It uses the rig's joint angles as a guide image only; no character rig is used in production. Needs your approval because it touches the rig code you asked to keep out of production.
+
+Memory and speed (measured earlier, not yet measured with ControlNet): SDXL 1024x576 keyframe with 28 steps, 168 to 214 s. Adding ControlNet and an interpolation model will add time and memory on a 16 GB machine. Systemwide free memory was about 2.9 GB while ComfyUI was idle. Measurements belong in the experiment.
+
+Proposed controlled experiment (requires authorization):
+1. Install the rank-256 ControlNet (774 MB) and place it where ComfyUI expects it.
+2. Choose the pose source: programmatic skeleton (no download) or the preprocessor (downloads listed above).
+3. Four keyframes of one walk cycle at phases 0, 0.25, 0.5 and 0.75, side view, fixed seed, one prompt, one job at a time, not during any video render. Expected cost about 20 minutes of GPU time.
+4. Judge the frames for pose accuracy, identity, background and composition continuity, and report the limits.
+5. If the keyframes pass, test one interpolation between two keyframes with the optional model, measuring time and memory.
+
 ## CR-007 option 2 (local ComfyUI keyframes): feasibility result (2026-12-10)
 
 Status: option 2 is not viable with the models installed today. Stopped after two keyframes, by choice, to avoid spending more GPU time on prompts that cannot meet the acceptance rule. No app code was changed for this option.
