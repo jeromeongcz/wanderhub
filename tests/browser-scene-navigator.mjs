@@ -17,10 +17,18 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     const navigator=page.locator('.scene-navigator');
     await navigator.waitFor({state:'attached'});
     if(viewport.width<=870){
-      assert.equal(await navigator.isVisible(),false);
+      assert.equal(await navigator.isVisible(),true);
+      const bounds=await navigator.boundingBox(),workspace=await panel.boundingBox();
+      assert.ok(workspace.y>=bounds.y+bounds.height);
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await navigator.getByRole('button',{name:'Collapse scene list'}).click();
+      await navigator.getByRole('button',{name:'Expand scene list'}).click();
       await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
       await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
     }else{
+      const bounds=await navigator.boundingBox(),workspace=await panel.boundingBox();
+      assert.ok(workspace.x>=bounds.x+bounds.width);
+      assert.ok(Math.abs(workspace.y-bounds.y)<2);
       await navigator.getByRole('button',{name:/^Open scene /}).first().click();
       await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).click();
       assert.equal(await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).getAttribute('aria-pressed'),'true');

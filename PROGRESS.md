@@ -1,3 +1,9 @@
+## Scene Production — desktop and mobile layout (2026-12-11)
+
+- The desktop workspace occupies its own column beside the scene navigator. This fixes the inherited full-width grid rule that placed the workspace underneath the navigator. The sticky navigator has a scrollable list sized to the viewport.
+- Mobile shows a collapsible scene navigator above the workspace. Production steps form a two-column grid with the preview step across the last row, and scene filters use a compact responsive grid.
+- Production build and Chrome navigation checks passed at 1280px and 390px. The checks verified separate desktop columns, mobile stacking without panel overflow, and scene and shot selection.
+
 ## Scene & Shot Planning uses approved speech directly (2026-12-11)
 
 - Each provider assigns narration word counts and dialogue line counts to shots. WanderHub copies the approved wording and speakers in order, checks that each count adds up, and validates the resulting visual and speech plan. Failed jobs identify the affected scene.
