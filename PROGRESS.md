@@ -1,3 +1,14 @@
+## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
+
+Phase 9 measures a 60-second, six-scene, twelve-shot production run locally. The publishable-story gate needs live artwork and provider runs, which are not authorized, so it is not met.
+
+- `tests/quality-60s.mjs` (opt-in, `npm run quality:60s`) runs plan, artwork preparation, approvals, composition and two native 720p/30 fps exports with local synthetic PNGs. It writes `benchmarks/quality-60s/results.json`.
+- Measured: 60.0 s, 1800 frames, 1280×720 H.264. Two real renders took 80.8 s and 80.3 s, with identical frame-content hashes on this host. Peak process-tree memory was about 1.6 GB. Failed jobs: 0. Manual UI actions: 0. Provider requests and tokens: 0.
+- Export cache: identical completed manifests are reused. Run B gives run A's history row a new fingerprint in the throwaway workspace, so it renders for real.
+- Not measured: publishable artwork (the production reuses one background, so `artworkImages` is 1), motion quality, character consistency, live generation time and tokens, cross-host reliability, and retries under load. See `benchmarks/quality-60s/README.md`.
+
+Verification: the measurement test passes. The opt-in test is skipped in `npm test`, so no unit or browser suite changed; no app code changed in this phase.
+
 ## Scene-first Phase 8: native export of the 12-second scene matches its preview (2026-12-10) — branch feature/scene-first-phase-8
 
 Phase 8 renders the 12-second four-shot scene with the existing native HyperFrames export, then checks it against the approved preview. No app code changed.
