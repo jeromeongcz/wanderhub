@@ -1,0 +1,38 @@
+{
+  "name": "press:rig",
+  "id": "press",
+  "mode": "rig",
+  "seconds": 3,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 7.84,
+  "verifier": {
+    "passed": false,
+    "error": "Black or unexpectedly static video"
+  },
+  "continuity": {
+    "frames": 90,
+    "staticFrameShare": 0.438,
+    "longestHoldSeconds": 0.6,
+    "frameDiff": {
+      "p10": 0.002,
+      "p50": 0.015,
+      "p90": 0.042
+    },
+    "perSecondMeanDiff": [
+      0.026,
+      0.02,
+      0.013
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}

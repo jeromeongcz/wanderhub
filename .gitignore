@@ -1,0 +1,9 @@
+node_modules
+dist/
+workspace/
+*.local
+
+# Personal server settings
+/.env
+/.env.*
+!/.env.example

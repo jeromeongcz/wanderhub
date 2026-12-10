@@ -1,0 +1,42 @@
+{
+  "name": "press:keys",
+  "id": "press",
+  "mode": "keys",
+  "keys": 3,
+  "seconds": 3,
+  "renderer": "HyperFrames CLI",
+  "version": "0.10.4",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "renderSeconds": 7.86,
+  "verifier": {
+    "passed": true,
+    "duration": 3,
+    "frames": 90,
+    "darkestSampleMean": 142.91,
+    "activeFrames": 6
+  },
+  "continuity": {
+    "frames": 90,
+    "staticFrameShare": 0.652,
+    "longestHoldSeconds": 0.5,
+    "frameDiff": {
+      "p10": 0,
+      "p50": 0,
+      "p90": 0.344
+    },
+    "perSecondMeanDiff": [
+      0.127,
+      0.128,
+      0
+    ]
+  },
+  "usage": {
+    "providerRequests": 0,
+    "imageRequests": 0
+  }
+}
