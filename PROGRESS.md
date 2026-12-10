@@ -1,3 +1,14 @@
+## CR-002: machine-wide heavy-job lock, WanderHub side (2026-12-10) — branch feature/scene-first-cr-002
+
+Status: implemented for WanderHub. Partly done: the original Wanderer does not read the lock file, so that combination is still not prevented. Documented as a limitation.
+
+- `app/server/heavy-lock.mjs`: the database lock is kept. A machine-wide lock file (`heavy-job.lock`) is added when `lockDir` is set. Acquisition creates the file exclusively, records owner, kind, pid, host and heartbeat, and refuses another live holder. A dead process on this Mac, a stale heartbeat or a damaged file is replaced. Heartbeat, release, releaseKind, transfer and holder keep the file in step with the database row.
+- `app/server/index.mjs`: `start({machineLock})`. Off by default, so tests keep their own locks. When on, the lock folder is `WANDERER_LOCK_DIR` or `~/Library/Application Support/WanderHub/locks`. `scripts/start.mjs` and the server's main entry turn it on.
+- Project databases stay separate. Only the lock folder is shared.
+- Tests: `tests/heavy-lock-machine.test.mjs` (6 tests). Two workspaces on one lock folder: a job in one blocks the other; release lets the other start; a stale holder is replaced after the stale interval; regular heartbeats hold the lock; a dead holder is replaced at once; a damaged file is replaced. Also `tests/imagegen.test.mjs` and `tests/image-generation-v2.test.mjs`. 80 of 80 pass in the three files.
+- Not run: the full unit suite. It includes video renders, and the Mac was still at memory warning. It should run once memory is back to normal.
+- Limitation to document: a job started by the original Wanderer app is not seen by this lock. Changing the original repository needs separate authorization.
+
 ## Stabilization batch 6: request checks, CI coverage and repository identity (2026-12-10) — branch feature/scene-first-batch-6
 
 Status: accepted by the user (2026-12-10) with the open items recorded below. CR-007, the capability browser suite (not in CI), the repair-dialog decision and the UI name remain open. Stacked on `feature/scene-first-batch-5`. Not merged.
