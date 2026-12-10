@@ -9,7 +9,10 @@ Implements the first part of the UI/UX simplicity revision (`SCENE-FIRST-PRODUCT
 
 Verification: typecheck and build pass. `npm run test:browser` 15 of 15. The CI browser suites and the 12-second, navigator and artwork scope tests pass. `npm test` 494 tests, 491 pass, 0 fail, 3 skipped (speech-voice variance).
 
-Not done from the revision: the permanent right-hand queue and statistics panel and the selection card are still on screen; prompts, identity settings, conditioning, AI reviews and history are not yet behind contextual dialogs; thumbnails do not yet show timestamps and approval status in a new layout; the bottom timeline is not moved on demand; Video Production is unchanged. Full-size preview and the generate counts are covered by existing tests, not new ones.
+Remaining revision items (approved 2026-12-10), status:
+- Done: the jobs queue sits behind a "Jobs and progress" disclosure in the right column. It opens while a job is running and stays closed otherwise. The progress bar stays visible. Covered in `browser-simple-steps`.
+- Already present, now standard: the approval pill on each artwork thumbnail, the "Frame N" label, the full-size preview, and the Generate All and Generate Missing counts. Existing tests cover them, not new ones.
+- Not done: timestamps on thumbnails. Frames carry a state index, not a time; a time needs a lookup into the sequence timing. The selection card and the statistics panel stay visible; prompts, identity settings, conditioning, AI reviews and history were not moved into dialogs; the composition timeline was not moved on demand (it was already collapsed under Multitrack timeline). Video Production is unchanged.
 
 ## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
 
