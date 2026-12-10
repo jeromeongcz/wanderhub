@@ -1100,7 +1100,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const hasScope=body?.shotId||body?.sceneId;
     // CR-SP-003: a new approval needs the scene's own shot plan approval (staged plans). Shots already approved keep their approval.
     const awaiting=rows.filter(s=>!s.approved&&!s.scenePlanApproved);
-    if(awaiting.length)throw err(409,`Approve this scene's shot plan in Scene Production before approving its shots. ${new Set(awaiting.map(s=>s.sceneId)).size} scene(s) are not approved yet.`);
+    if(awaiting.length)throw err(409,`Approve this scene's shot plan in Creative Studio before approving its shots. ${new Set(awaiting.map(s=>s.sceneId)).size} scene(s) are not approved yet.`);
     if(hasScope&&rows.some(s=>!s.ready))throw err(409,rows.find(s=>!s.ready).reason);
     const approved=rows.filter(s=>s.ready);
     if(!approved.length)throw err(409,'No shots are ready for approval.');
