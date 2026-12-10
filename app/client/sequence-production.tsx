@@ -19,8 +19,8 @@ import {ComputeConfirmDialog,localImageEstimate,localImageUsage,localImageWork} 
 import {referenceBatch,referenceCounts as batchCounts,referencesOutsideScope} from '../shared/reference-batch.ts';
 import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.ts';
 import type {FrameShot} from './frame-viewer.tsx';
-import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,ListChecks,Music} from 'lucide-react';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
@@ -185,13 +185,14 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,planVersion,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,renderPlanner,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;planVersion?:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;renderPlanner?:(sceneIndex:number,onSceneChange:(index:number)=>void)=>ReactNode;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean;seconds?:number}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,planVersion,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;planVersion?:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean;seconds?:number}[]}}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
   const [referenceFocus,setReferenceFocus]=useState<string[]>([]);
   const [sheet,setSheet]=useState<Sheet|null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[work,setWork]=useState('');
-  const [view,setView]=useState('Visuals'),[tab,setTab]=useState('Scene Assets');
+  const viewKey=project.id+(reviewOnly?'.composition':'.production');
+  const [view,setView]=useRemembered<string>(viewKey+'.view','Visuals',oneOf('Visuals','Animation')),[tab,setTab]=useRemembered<string>(viewKey+'.tab','Scene Assets',oneOf('References','Scene Assets','Generate Motion','Review & Approval','Scene Preview'));
   const [localCheck,setLocalCheck]=useState<{loading:boolean;status?:ImageGenStatus&{localProduction?:{label:string;state:string;reason:string}[]};error?:string}>({loading:false});
   const checkLocal=async()=>{setLocalCheck({loading:true});try{setLocalCheck({loading:false,status:await request<ImageGenStatus&{localProduction?:{label:string;state:string;reason:string}[]}>('/imagegen/status')});}catch(e){setLocalCheck({loading:false,error:e instanceof Error?e.message:'Could not check local generation capabilities.'});}};
   const [assetModel,setAssetModel]=useState('');
@@ -220,9 +221,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   // CR-011: the scene and shot selection is remembered per project. 'auto' means "choose the first unfinished scene" until the sheet loads.
   const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','auto',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','auto',value=>typeof value==='string'),[sequence,setSequence]=useState('');
   // Audio & Effects is the audio part of the Motion & Animation workspace. The step scrolls to the first audio element.
-  const [audioFocus,setAudioFocus]=useState(false);
-  // Scene shot planning (CR-004): per-scene approval is shown here; editing opens Creative Studio at that scene.
-  const [planningOpen,setPlanningOpen]=useState(false);
+  const [audioFocus,setAudioFocus]=useRemembered<boolean>(viewKey+'.audioFocus',false,value=>typeof value==='boolean');
+  // Planning is owned by Creative Studio. Production shows read-only scene plan context and a return link.
   // CR-013: search only this production's own root, never the whole document (other scenes or pages can hold audio too).
   const productionRoot=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(audioFocus)productionRoot.current?.querySelector<HTMLElement>('audio')?.closest<HTMLElement>('section,div')?.scrollIntoView({block:'center'});},[audioFocus,tab,view]);
@@ -337,13 +337,13 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   useEffect(()=>{
     if(!sheet||(scene!=='auto'&&shot!=='auto'))return;
     const approved=new Map((sheet.approvals?.shots??[]).map(q=>[q.id,q.approved]));
-    const sceneIds=[...new Set(sheet.shots.map(q=>q.sceneId))];
+    const sceneIds=[...new Set([...sheet.shots.map(q=>q.sceneId),...(planning?.scenes??[]).map(q=>q.id).filter(Boolean)])];
     const nextScene=scene==='auto'?(sceneIds.find(id=>sheet.shots.some(q=>q.sceneId===id&&!approved.get(q.id)))??sceneIds[0]??''):scene;
     const inScene=sheet.shots.filter(q=>q.sceneId===nextScene);
     const nextShot=shot==='auto'?(inScene.find(q=>!approved.get(q.id))?.id??inScene[0]?.id??''):shot;
     if(scene==='auto')setScene(nextScene);
     if(shot==='auto')setShot(nextShot);
-  },[sheet,scene,shot]);
+  },[sheet,scene,shot,planning]);
   const stateSeconds=(use:Use,row:Frame)=>{const s=sequenceById.get(use.sequenceId);const count=row.visualContext?.stateCount;const at=s&&count?keyframeSeconds(s,count,use.frame,fps):null;return at==null?null:+at.toFixed(2);};
   const shownAssets=assetEntries.filter(e=>(!assetModel||assetModel===e.candidate.model)&&statusMatches(e.row,e.candidate));
   const selectedAssets=[...new Map(shownAssets.filter(e=>selectedCandidates[e.row.fingerprint]===e.candidate.id).map(e=>[e.row.fingerprint,e])).values()];
@@ -473,12 +473,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         `Image model: ${typeof params.checkpoint==='string'?params.checkpoint:model?modelLabel(model):'automatic by picture type'}${own?'; frame overrides are applied where set':''}.`,
         localImageUsage,localImageWork]});
   }
-  // Six sequential steps for the selected scene. Steps 1, 5 and 6 reuse existing workspaces; no function is removed.
-  const workspaceSteps=[{id:'Planning',label:'Scene & Shot Planning',Icon:ListChecks},{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Preview & Approval',Icon:Film}] as const;
-  const stepPressed=(id:string)=>id==='Planning'?planningOpen:id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
+  // Five execution workspaces. Creative planning is available through a scoped return link.
+  const workspaceSteps=[{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Scene Preview & Approval',Icon:Film}] as const;
+  const stepPressed=(id:string)=>id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
   function openStep(id:string){
-    if(id==='Planning'){setPlanningOpen(true);setAudioFocus(false);return;}
-    setPlanningOpen(false);
     if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
     setAudioFocus(false);show(id);
   }
@@ -509,14 +507,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       onShot={id=>{setShot(id);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}/>}
   <section className="panel form seq sequence-production-panel" aria-label={reviewOnly?'Automatic composition':'Automatic sequence production'}>
     <header className="seq-head"><span className="shots-head-icon" aria-hidden="true">{reviewOnly?<Clapperboard size={20}/>:<Film size={20}/>}</span>
-      <div><h2>{reviewOnly?'Automatic composition':'Sequence Production'}</h2><p className="muted">{reviewOnly?'All approved shots are placed in Creative Studio order with their planned motion and sound.':'Make the frames your shots need, then animate them. Everything runs on this computer.'}</p></div>
+      <div><h2>{reviewOnly?'Automatic composition':'Scene Production'}</h2><p className="muted">{reviewOnly?'All approved shots are placed in Creative Studio order with their planned motion and sound.':'Make the frames your shots need, then animate them. Everything runs on this computer.'}</p></div>
       <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating action visibility','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
     </header>
     {statsSlot?createPortal(stats,statsSlot):stats}
     {!reviewOnly&&<>
       <div className="seq-tabs">
         <div className="seq-views is-steps" aria-label="Production workspaces">{workspaceSteps.map(({id,label,Icon})=>
-          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work||(id==='Planning'&&!onPlanShots&&!renderPlanner)} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
+          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
       {sheet&&workspace!=='References'&&(view==='Visuals'?null:<details className="sequence-more-tools"><summary>Advanced animation tools</summary><nav className="sequence-sections" aria-label="Workspace sections">{actions.map(name=><button type="button" key={name} aria-pressed={tab===name} disabled={!!work} onClick={()=>{setTab(name);setViewing('');setPreview(null);}}>{name}</button>)}</nav></details>)}
       </div>
     </>}
@@ -525,25 +523,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       {reviewOnly&&planning&&<SceneLibrary scenes={planning.scenes}/>}
       {reviewOnly&&<MusicPanel projectId={project.id} online={online}/>}
       {reviewOnly&&sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
-      {!reviewOnly&&planningOpen&&planning&&<section className="panel form seq-planning" aria-label="Scene shot planning">
-        <h4>Scene shot planning</h4>
-        <p className="muted">Each scene&apos;s shots are approved on their own, after the creative plan. Shots are edited in Creative Studio, with that scene selected.</p>
-        <ol className="seq-planning-list">{planning.scenes.map((s,i)=><li key={s.id}>
-          <div><strong>{i+1}. {s.title}</strong><small>{s.approved?'Shots approved':s.planned?'Shots planned, awaiting approval':'Not planned'}</small></div>
-          <div className="inline">
-            {planning.approvable&&s.planned&&!s.approved&&onApproveScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,true)}>Approve shots</button>}
-            {planning.approvable&&s.approved&&onApproveScene&&<button type="button" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,false)}>Revoke approval</button>}
-            {planning.approvable&&!s.planned&&onGenerateScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>setAsking({title:`Plan shots for ${s.title}?`,confirm:'Confirm generation',run:()=>onGenerateScene(s.id),lines:['One AI request plans this scene\'s shots. Other scenes and approved shots are kept.','Uses the AI route set in AI settings.']})}>Generate shots</button>}
-            {!renderPlanner&&onPlanShots&&<button type="button" disabled={!!work} onClick={()=>onPlanShots(i)}>{s.planned?'Edit shots in Creative Studio':'Plan shots in Creative Studio'}</button>}
-          </div>
-        </li>)}</ol>
-        {renderPlanner&&planning.scenes.length>0&&<div className="seq-planning-editor" aria-label="Selected scene shot plan">
-          {renderPlanner(Math.max(0,planning.scenes.findIndex(s=>s.id===scene)),index=>{const id=planning.scenes[index]?.id;if(id)setScene(id);})}
-        </div>}
+      {!reviewOnly&&planning&&onPlanShots&&<section className="sequence-scope-card" aria-label="Creative plan context">
+        <div className="line"><div><strong>{planning.scenes.find(s=>s.id===scene)?.title??'Creative plan'}</strong><p className="muted" role="status">{scene?(planning.scenes.find(s=>s.id===scene)?.approved?'Shot plan approved':planning.scenes.find(s=>s.id===scene)?.planned?'Shot plan awaits approval in Creative Studio':'Plan this scene in Creative Studio'):'Select a scene to view its shot plan status.'}</p></div><button type="button" disabled={!!work||!online} onClick={()=>{const index=planning.scenes.findIndex(s=>s.id===scene);onPlanShots(index>=0?index:undefined);}}> {scene?'Edit Shot Plan':'Open Scene & Shot Planning'} </button></div>
       </section>}
       <div className={reviewOnly?'direction-grid':'seq-filters sequence-scope-filters'} aria-label="Production selection">
         <label>Scene<select aria-label="Scene" disabled={!!work} value={scene} onChange={e=>{setScene(e.target.value);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}>
-          <option value="">All scenes</option>{[...new Map(sheet.shots.map(q=>[q.sceneId,q.sceneTitle]))].map(([id,title])=><option key={id} value={id}>{title}</option>)}
+          <option value="">All scenes</option>{[...new Map([...sheet.shots.map(q=>[q.sceneId,q.sceneTitle] as const),...(planning?.scenes??[]).filter(q=>!!q.id).map(q=>[q.id,q.title] as const)])].map(([id,title])=><option key={id} value={id}>{title}</option>)}
         </select></label>
         <label>Shot<select aria-label="Shot" disabled={!!work} value={shot} onChange={e=>{setShot(e.target.value);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}><option value="">All shots</option>
           {sheet.shots.filter(q=>!scene||q.sceneId===scene).map(q=><option key={q.id} value={q.id}>{q.title} ({q.seconds}s)</option>)}</select></label>
