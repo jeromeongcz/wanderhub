@@ -83,6 +83,8 @@ export function createStore(file) {
       db.exec('COMMIT');
     }catch(error){db.exec('ROLLBACK');throw error;}
   }
+  // v5: music trims (additive). The start is an offset into the file; a null end means the end of the file.
+  if(db.prepare('PRAGMA user_version').get().user_version<5){db.exec('BEGIN IMMEDIATE');try{db.exec(`ALTER TABLE project_music ADD COLUMN trim_start REAL NOT NULL DEFAULT 0; ALTER TABLE project_music ADD COLUMN trim_end REAL; PRAGMA user_version=5;`);db.exec('COMMIT');}catch(error){db.exec('ROLLBACK');throw error;}}
   const get = (sql, ...params) => db.prepare(sql).get(...params);
   const all = (sql, ...params) => db.prepare(sql).all(...params);
   const run = (sql, ...params) => db.prepare(sql).run(...params);

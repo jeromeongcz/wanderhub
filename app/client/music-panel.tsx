@@ -3,7 +3,7 @@ import {request} from './api.ts';
 
 // Background music (Phase 4, part 1): upload, replace, remove, preview and saved settings. The timeline strip and the
 // export are connected in Phase 3, after the stabilization merges (decision D2).
-type Settings={gain:number;loop:boolean;duck:boolean;fadeIn:number;fadeOut:number};
+type Settings={gain:number;loop:boolean;duck:boolean;fadeIn:number;fadeOut:number;trimStart:number;trimEnd:number|null};
 type Track={id:string;name:string;mime:string;bytes:number;duration:number;settings:Settings;updated:number};
 const accepted=['audio/wav','audio/mpeg'];
 const MAX_BYTES=128*1024*1024;
@@ -75,6 +75,10 @@ export function MusicPanel({projectId,online}:{projectId:string;online:boolean})
       <label><input type="checkbox" aria-label="Lower music under speech" checked={track.settings.duck} disabled={locked}
         onChange={e=>void save({duck:e.target.checked})}/> Lower under narration and dialogue (applies to the export once it is connected)</label>
       <div className="inline">
+        <label>Start at (seconds)<input type="number" min={0} max={600} step={0.5} aria-label="Start at seconds" disabled={locked}
+          value={track.settings.trimStart} onChange={e=>void save({trimStart:+e.target.value})}/></label>
+        <label>End at (seconds, blank for the end of the file)<input type="number" min={0} max={600} step={0.5} aria-label="End at seconds" disabled={locked}
+          value={track.settings.trimEnd??''} onChange={e=>void save({trimEnd:e.target.value===''?null:+e.target.value})}/></label>
         <label>Fade in (seconds)<input type="number" min={0} max={10} step={0.5} aria-label="Fade in seconds" disabled={locked}
           value={track.settings.fadeIn} onChange={e=>void save({fadeIn:+e.target.value})}/></label>
         <label>Fade out (seconds)<input type="number" min={0} max={10} step={0.5} aria-label="Fade out seconds" disabled={locked}

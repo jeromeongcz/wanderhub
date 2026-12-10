@@ -10,7 +10,7 @@ export const MUSIC_MIMES=['audio/wav','audio/mpeg'];
 export const MUSIC_DEFAULTS={gain:0.25,loop:true,duck:true,fadeIn:1,fadeOut:2};
 // Decision D4: speech lowers the music to this share of its configured volume. Used by the schedule in Phase 2.
 export const DUCK_LEVEL=0.36;
-const SETTING_KEYS=['gain','loop','duck','fadeIn','fadeOut'];
+const SETTING_KEYS=['gain','loop','duck','fadeIn','fadeOut','trimStart','trimEnd'];
 
 export class MusicError extends Error {
   constructor(status,message){super(message);this.status=status;}
@@ -26,7 +26,7 @@ export function sniffMusic(head){
 }
 
 export function settingsFrom(row){
-  return {gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out};
+  return {gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out,trimStart:row.trim_start??0,trimEnd:row.trim_end??null};
 }
 
 /** Validate a partial settings change. Unknown keys and out-of-range values are refused. */
@@ -45,6 +45,14 @@ export function validateSettings(body){
   for(const key of ['fadeIn','fadeOut'])if(body[key]!==undefined){
     if(typeof body[key]!=='number'||!Number.isFinite(body[key])||body[key]<0||body[key]>10)fail(400,'Fades must be from 0 to 10 seconds.');
     out[key]=body[key];
+  }
+  if(body.trimStart!==undefined){
+    if(typeof body.trimStart!=='number'||!Number.isFinite(body.trimStart)||body.trimStart<0||body.trimStart>600)fail(400,'Start must be from 0 to 600 seconds.');
+    out.trimStart=body.trimStart;
+  }
+  if(body.trimEnd!==undefined){
+    if(body.trimEnd!==null&&(typeof body.trimEnd!=='number'||!Number.isFinite(body.trimEnd)||body.trimEnd<=0||body.trimEnd>600))fail(400,'End must be from 0 to 600 seconds, or blank for the end of the file.');
+    out.trimEnd=body.trimEnd;
   }
   return out;
 }
@@ -69,8 +77,11 @@ export function createMusic({store,media,probeFile=probe,now=()=>Date.now()}){
       const row=rowFor(projectId);
       if(!row)fail(404,'Add background music before changing its settings.');
       const next={...settingsFrom(row),...changes};
-      run('UPDATE project_music SET gain=?,loop=?,duck=?,fade_in=?,fade_out=?,updated=? WHERE id=?',
-        next.gain,next.loop?1:0,next.duck?1:0,next.fadeIn,next.fadeOut,now(),row.id);
+      // The trimmed span must lie inside the file and have a positive length.
+      const end=next.trimEnd??row.duration;
+      if(end>row.duration+1e-6||end-next.trimStart<=0)fail(400,'The end must come after the start and stay inside the file.');
+      run('UPDATE project_music SET gain=?,loop=?,duck=?,fade_in=?,fade_out=?,trim_start=?,trim_end=?,updated=? WHERE id=?',
+        next.gain,next.loop?1:0,next.duck?1:0,next.fadeIn,next.fadeOut,next.trimStart,next.trimEnd,now(),row.id);
       return view(rowFor(projectId));
     },
     /** Stream the body to a temporary file, check it, then swap it in. Replacing keeps the saved settings. */

@@ -30,6 +30,8 @@ import type {SequenceShot} from '../shared/sequence-frame.ts';
 import type {Asset,Job,Project,Scene,ImageGenRequirement,ImageGenResult,ImageGenStatus} from '../shared/model.ts';
 import type {Sequence} from '../shared/sequences.ts';
 import {keyframeSeconds} from '../shared/keyframe-time.ts';
+import {drawTitleCard,titleAlpha} from '../shared/export-look.ts';
+import {readTitles} from './title-settings.ts';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
@@ -41,7 +43,7 @@ type Sheet={preflight?:{policy:'guided'|'fast';capabilities:'unverified';resourc
   adjustments:Record<string,{speed:number;intensity:number;start?:number;end?:number}>;audio:{id:string;title:string;shotId:string;hasAudio:boolean;kind:string;voice:string;language:string;engine:string|null;assetId:string|null;versions:{id:string|null;assetId:string;duration:number;created:number;compatible:boolean;source:string}[]}[];approvals:{visuals:boolean;compose:boolean;shots:Decision[]}};
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
-type Preview={seconds:number;fps?:24|30;actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
+type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
 type Scope={sceneId?:string;shotId?:string;sequenceId?:string;actionId?:string;actionFrame?:number;frame?:number};
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const modelLabel=(id:string)=>id==='sdxl'?'Stable Diffusion XL':id==='animagine'?'Animagine XL':id==='local-import'?'Imported artwork':id;
@@ -116,7 +118,14 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
       }
       last=now;time.current=next;
       const shot=shotAt(t);
-      if(shot){
+      const tl=data.titles;
+      if(tl&&(t<tl.leadSeconds-1e-7||t>=tl.sceneEnd-1e-7)){
+        // Title card: the intro before the scenes, the outro after them. No scene or scene audio plays here.
+        const intro=t<tl.leadSeconds;
+        pauseAudio();setCaption('');
+        drawTitleCard(ctx,w,h,intro?tl.intro.text:tl.outro.text,intro?titleAlpha(tl.intro.seconds,t):titleAlpha(tl.outro.seconds,t-tl.sceneEnd));
+        drawn=t;
+      }else if(shot){
         const local=t-shot.playStart;
         drawSequence(ctx,w,h,shot,pool,local);drawn=t;
         const used=new Set<string>();
@@ -943,10 +952,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             }}/></label>}
           </div>;
         })}</details>}
-        <button className="primary" type="button" disabled={busy} onClick={()=>{setTab('Scene Preview');void act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps},true);}}>Generate motion preview</button>
+        <button className="primary" type="button" disabled={busy} onClick={()=>{setTab('Scene Preview');void act('Assembling preview','/preview',{titles:readTitles(project.id),all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps},true);}}>Generate motion preview</button>
       </>}
       {(reviewOnly||view==='Animation'&&(tab==='Scene Preview'||tab==='Review & Approval'))&&<>
-        <button className="primary" type="button" disabled={busy||timelineDirty} onClick={()=>void act('Assembling preview','/preview',{composition:reviewOnly,all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps},true)}>Preview {shot?'selected shot':scene?'selected scene':'all scenes'}</button>
+        <button className="primary" type="button" disabled={busy||timelineDirty} onClick={()=>void act('Assembling preview','/preview',{titles:readTitles(project.id),composition:reviewOnly,all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps},true)}>Preview {shot?'selected shot':scene?'selected scene':'all scenes'}</button>
         {preview?.actionWarnings?.length&&<div role="alert" className="message">Some authored action states cannot be displayed at {preview.fps} fps. Adjust their timing or choose a supported frame rate before shot approval.</div>}
         {preview&&<details><summary>Read-only production timeline</summary><ol>{preview.shots.map(q=><li key={q.id}>
           <strong>{q.title}</strong> · {q.playStart.toFixed(2)}s–{q.playEnd.toFixed(2)}s

@@ -5,7 +5,9 @@ import { Progress,type Work } from './progress.tsx';
 import { defaultExport } from '../shared/export.ts';
 import type { ExportOptions,ExportRecord } from '../shared/export.ts';
 import type { Project, Scene } from '../shared/model.ts';
-import { defaultCaptionStyle, emptyTitle } from '../shared/export-look.ts';
+import { defaultCaptionStyle } from '../shared/export-look.ts';
+import { readTitles, writeTitles } from './title-settings.ts';
+import type { Titles } from './title-settings.ts';
 import type { CaptionStyle } from '../shared/export-look.ts';
 
 function ExportVideo({item}:{item:ExportRecord}){
@@ -21,6 +23,8 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
   project:Project;scenes:Scene[];exports:ExportRecord[];globalBusy:boolean;refresh:()=>void;timelineVersion?:number;previewOnly?:boolean;sequenceProduction?:boolean;onWorkChange?:(work:Work)=>void;
 }){
   const [options,setOptions]=useState(defaultExport);
+  const [titles,setTitles]=useState<Titles>(()=>readTitles(project.id));
+  const patchTitle=(which:keyof Titles,value:Titles[keyof Titles])=>{const next={...titles,[which]:value};setTitles(next);writeTitles(project.id,next);};
   const [busy,setBusy]=useState('');
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
@@ -44,7 +48,7 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
   async function exportNow(){
     setBusy('Preparing native export');setStatus('');setError('');
     try{
-      const r=await request<{id:string;reused:boolean}>('/projects/'+project.id+'/export',options);
+      const r=await request<{id:string;reused:boolean}>('/projects/'+project.id+'/export',{...options,intro:titles.intro,outro:titles.outro});
       setView(r.id);setStatus(r.reused?'Exact existing export reused.':'Native export added. See Jobs for live status.');
     }catch(e){setError(e instanceof Error?e.message:'Could not start export.');}
     finally{setBusy('');refresh();}
@@ -85,10 +89,10 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
           <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
         <label>Caption position<select aria-label="Caption position" value={(options.captionStyle??defaultCaptionStyle).position} disabled={options.captions!=='embedded'} onChange={e=>patch('captionStyle',{...(options.captionStyle??defaultCaptionStyle),position:e.target.value as CaptionStyle['position']})}>
           <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-        <label>Intro title<input aria-label="Intro title" maxLength={120} placeholder="No intro" value={(options.intro??emptyTitle).text} onChange={e=>patch('intro',{...(options.intro??emptyTitle),text:e.target.value})}/></label>
-        <label>Intro seconds<input type="number" aria-label="Intro seconds" min={1} max={6} step={0.5} value={(options.intro??emptyTitle).seconds} onChange={e=>patch('intro',{...(options.intro??emptyTitle),seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
-        <label>Outro title<input aria-label="Outro title" maxLength={120} placeholder="No outro" value={(options.outro??emptyTitle).text} onChange={e=>patch('outro',{...(options.outro??emptyTitle),text:e.target.value})}/></label>
-        <label>Outro seconds<input type="number" aria-label="Outro seconds" min={1} max={6} step={0.5} value={(options.outro??emptyTitle).seconds} onChange={e=>patch('outro',{...(options.outro??emptyTitle),seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
+        <label>Intro title<input aria-label="Intro title" maxLength={120} placeholder="No intro" value={titles.intro.text} onChange={e=>patchTitle('intro',{...titles.intro,text:e.target.value})}/></label>
+        <label>Intro seconds<input type="number" aria-label="Intro seconds" min={1} max={6} step={0.5} value={titles.intro.seconds} onChange={e=>patchTitle('intro',{...titles.intro,seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
+        <label>Outro title<input aria-label="Outro title" maxLength={120} placeholder="No outro" value={titles.outro.text} onChange={e=>patchTitle('outro',{...titles.outro,text:e.target.value})}/></label>
+        <label>Outro seconds<input type="number" aria-label="Outro seconds" min={1} max={6} step={0.5} value={titles.outro.seconds} onChange={e=>patchTitle('outro',{...titles.outro,seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
       </fieldset>
       <div className="inline"><button className="primary" disabled={!scenes.length||globalBusy||!!busy} onClick={()=>void exportNow()}><Film size={16}/> Render MP4</button>
         <small>One CPU render at a time. Additional exports wait in Jobs.</small></div>
