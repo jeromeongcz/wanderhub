@@ -228,7 +228,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       if(updates)reset(response);
       if(action==='approve'&&(body as {continue?:boolean}).continue)onApproved?.();
       setFeedback(action==='confirm-scene-plans'?scenePlanConfirmationNote(response.confirmation):response.cached?'Reused a matching validated draft. No provider request.':
-        action==='generate'?'Creative job started. See progress and Jobs.':action==='approve'?'Plan approved. Scenes are available in Visuals & Animation.':'Saved.');
+        action==='generate'?'Creative job started. See progress and Jobs.':action==='approve'?'Plan approved. Scenes are available in Scene Production.':'Saved.');
       onSaved?.();
     }catch(e){setError(e instanceof Error?e.message:'Creative Studio action failed.');}
     finally{setBusy('');refresh();}
@@ -1046,8 +1046,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         ] as [boolean,string,string][]).map(([ok,label,bad])=><li key={label} className={ok?'ok':'todo'} title={ok?label+' ready':bad}>{ok?<Check size={13}/>:<AlertTriangle size={13}/>}<span>{ok?label:bad.split(' ').slice(0,2).join(' ')}</span></li>)}</ul>
       </span></>}
       {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft · ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} · ${total}s`:'No plan yet. Generate one in Research & Ideas'}</span></>}
-      {tab==='review'&&draft&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-note" title="Review the plan above, then approve it. Approving saves it and unlocks Visuals & Animation. Edits after approval need an explicit unlock. Refine a single scene from Scene & Shot Planning to avoid resending the whole plan.">
-        <strong>Approve this plan</strong> Review the plan above, then approve it. Approving saves it and unlocks Visuals & Animation.</span></>}
+      {tab==='review'&&draft&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-note" title="Review the plan above, then approve it. Approving saves it and unlocks Scene Production. Edits after approval need an explicit unlock. Refine a single scene from Scene & Shot Planning to avoid resending the whole plan.">
+        <strong>Approve this plan</strong> Review the plan above, then approve it. Approving saves it and unlocks Scene Production.</span></>}
       <span className="plan-bar-spacer"/>
       <div className="plan-bar-actions">
       {prevTab&&<button type="button" className="plan-bar-back" aria-label={`Back to ${prevTab[1]}`} title={`Back to ${prevTab[1]}`} onClick={()=>setTab(prevTab[0])}><ArrowLeft size={15}/> Back</button>}

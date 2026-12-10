@@ -185,7 +185,7 @@ export function inspectProduction(input:Inputs){
     const changed=earlier?.some(x=>x.uses.some(u=>a.uses.some(v=>v.shotId===u.shotId)))&&!earlier?.some(x=>x.fingerprint===a.fingerprint);
     if(changed&&(a.status==='Existing'||a.status==='Reusable'||earlier?.some(x=>x.compatible.length)))a.status='Outdated';
     else if(a.status==='Existing'&&a.uses.length>1)a.status='Reusable';
-    if(a.status==='Unverified')add('Unverified','scenes',a.title+' needs a compatible prepared asset or a verified image workflow. Check generation readiness in Visuals & Animation.',a.uses[0]?.sceneId,a.uses[0]?.shotId);
+    if(a.status==='Unverified')add('Unverified','scenes',a.title+' needs a compatible prepared asset or a verified image workflow. Check generation readiness in Scene Production.',a.uses[0]?.sceneId,a.uses[0]?.shotId);
   }
   const newImages=assets.filter(x=>['Required','Variation','Outdated'].includes(x.status)).length;
   const reusable=assets.filter(x=>x.status==='Reusable').length;

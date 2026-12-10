@@ -52,7 +52,7 @@ test('four-step API: steps unlock only after the previous step is approved',asyn
     const r=await post('/projects/'+id,{step});
     assert.equal(r.status,409);assert.match((await r.json()).error,/Approve the creative plan/);
   }
-  // 1. Approve the plan -> Visuals & Animation opens.
+  // 1. Approve the plan -> Scene Production opens.
   const draft=await (await post(`/projects/${id}/creative/draft`,{version:0,draft:onePlan('Plan')})).json();
   assert.equal((await post(`/projects/${id}/creative/approve`,{version:draft.version})).status,200);
   assert.equal((await state()).gates[id].max,1);

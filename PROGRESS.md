@@ -1,3 +1,19 @@
+## Scene-first Phase 1: four-stage workflow and compatible persistence (2026-12-10) — branch feature/scene-first-phase-1
+
+Phase 1 only, branched from `feature/scene-first-phase-0`. Until PR #1 merges, the PR diff against `main` also contains the Phase 0 commits.
+
+- Stage names follow the spec: Creative Studio, Scene Production (was Visuals & Animation), Video Production (was Compose & Refine), Publish & Export (was Export & Publish). Stored project steps 0–3 are unchanged, so there is no schema migration.
+- `workflowStages` in `app/shared/model.ts` gives each stage a scope: `project`, `scene` (Scene Production) or `timeline` (Video Production). This is metadata only; the scene workspace itself is Phase 3.
+- Gate messages, the stepper, step bar copy and the current docs (`WORKFLOW.md`, `README.md`) use the new names. Test selectors were updated to match.
+- Legacy proof: `tests/fixtures/legacy-workspace/wanderer.sqlite` was written by the Phase 0 code (user_version 3). It holds a sequence-format project at step 0 and an approved one at step 1, built from `benchmarks/sequence-v3` `forestPlan()`. `tests/legacy-projects.test.mjs` opens a copy: steps, gate states and the renamed refusal message hold. `tests/browser-legacy-project.mjs` opens the same copy in the browser and checks the four stage names, the Scene Production step bar and the gated Video Production step.
+
+Verification: typecheck passes; build passes; `npm test` 490 tests, 488 pass, 0 fail, 2 skipped (the two speech-voice tests skip when no local voice is available; across runs the skip count moved between 1 and 2 with no change to those tests); `npm run test:browser` 15 of 15 pass, `tests/browser.mjs` passes; `tests/browser-legacy-project.mjs` passes.
+
+Not verified or pre-existing:
+- `tests/browser-workflow.mjs` fails on this branch and on the Phase 0 commit: it waits for "Story idea" after Create Video at 1440px and 390px. It is not in `package.json` or CI, and its cause was not investigated.
+- Projects not in the sequence format show "Archived production format" (`legacyArchived` in `studio.tsx`). That behavior is unchanged and was not reviewed here.
+- The stage scope metadata is not yet read by the UI.
+
 ## Scene-first Phase 0: import, baseline and motion feasibility (2026-12-10) — branch feature/scene-first-phase-0
 
 Phase 0 only. Imported the Wanderer application from `jeromeongcz/Wanderer` main at `852f1ab` into `feature/scene-first-phase-0` with unrelated histories preserved. No merge to `main`. Original Wanderer repository not modified.

@@ -199,11 +199,11 @@ try {
   await sceneReview.getByText('Complete forest view',{exact:true}).waitFor();
   assert.equal(providerRequests,3,'reviewing scene production details must not dispatch AI');
   await page.getByRole('button',{name:'Approve plan',exact:true}).click();
-  await page.getByText('Plan approved. Scenes are available in Visuals & Animation.').waitFor();
+  await page.getByText('Plan approved. Scenes are available in Scene Production.').waitFor();
   assert.equal(providerRequests,3);
   await page.getByRole('button',{name:'Continue to Visuals'}).click();
   await page.getByText('Sequence artwork',{exact:false}).first().waitFor().catch(()=>{});
-  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Visuals & Animation/}).waitFor();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).waitFor();
   const legacyId=await page.evaluate(async()=>{
     const state=await (await fetch('/api/state')).json();
     const config=structuredClone(Object.values(state.creative)[0].config);
