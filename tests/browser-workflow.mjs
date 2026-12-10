@@ -33,7 +33,7 @@ for(const width of [1440,390])test('four independent workflow stages at '+width+
   const saved=await f.post(`/projects/${id}/creative/draft`,{version:configured.body.version,draft});
   assert.equal(saved.status,200,JSON.stringify(saved.body).slice(0,200));
   await page.goto(f.url()+'/#project='+id);
-  await nav.getByRole('button',{name:/Scene Production/}).waitFor();
+  await nav.getByRole('button',{name:/Scene Production/}).and(page.locator(':disabled')).waitFor();
   assert.equal(await nav.getByRole('button',{name:/Scene Production/}).isDisabled(),true);
 
   // An approved, composed project for the walk-through through every stage.
@@ -42,7 +42,7 @@ for(const width of [1440,390])test('four independent workflow stages at '+width+
   assert.equal((await f.post(`/projects/${approved.id}/sequences/approve-shots`,{expectedVersions:review.body.reviewVersions,fps:30})).status,200);
   assert.equal((await f.post(`/projects/${approved.id}/compose/approve`,{fps:30})).status,200);
   await page.goto(f.url()+'/#project='+approved.id);
-  await nav.getByRole('button',{name:/Scene Production/}).waitFor();
+  await nav.getByRole('button',{name:/Scene Production/}).and(page.locator(':enabled')).waitFor();
   assert.equal(await nav.getByRole('button',{name:/Scene Production/}).isDisabled(),false);
   for(const index of [2,1,0,1,2,3]){
     await nav.getByRole('button',{name:new RegExp(labels[index])}).click();
