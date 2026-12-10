@@ -192,7 +192,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // Speech & Timing is the correction workspace: it opens after approval, or before it when a scene or shot has timing to correct.
   const timingCorrection=readiness.sceneSpeech.length>0||readiness.shotSpeech.length>0;
   // Scene & Shot Planning and Review need the approved visual specification (art direction) while the plan is in progress. Approved plans stay reachable as recorded (D1).
-  const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&!draft.artDirection?.approved?'Approve the visual specification in Visual Identity first.':undefined;
+  // Every visual specification must be approved: the art direction, each character and environment (their identity), and each prop.
+  const visualMissing=!draft?[]:[...(draft.artDirection?.approved?[]:['art direction']),...draft.characters.filter(c=>!c.identity?.approved).map(c=>c.name),...draft.environments.filter(e=>!e.identity?.approved).map(e=>e.name),...(draft.props??[]).filter(x=>!x.approved).map(x=>x.name)];
+  const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&visualMissing.length>0?`Approve the visual specifications in Visual Identity first (not approved: ${visualMissing.slice(0,3).join(', ')}${visualMissing.length>3?', …':''}).`:undefined;
   const navigationBlock=(id:Tab)=>visualBlock(id)??((id==='identity'||id==='scenes'||id==='review')
     ?speechGate?'Speech overflows a scene. Fix it in Speech & Timing first.'
       :stagePending||newVideo?'Approve the script in Script Writing first.':undefined
