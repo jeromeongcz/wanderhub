@@ -191,11 +191,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const speechGate=!scriptLocked&&readiness.sceneSpeech.length>0;
   // Speech & Timing is the correction workspace: it opens after approval, or before it when a scene or shot has timing to correct.
   const timingCorrection=readiness.sceneSpeech.length>0||readiness.shotSpeech.length>0;
-  const navigationBlock=(id:Tab)=>(id==='identity'||id==='scenes'||id==='review')
+  // Scene & Shot Planning and Review need the approved visual specification (art direction) while the plan is in progress. Approved plans stay reachable as recorded (D1).
+  const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&!draft.artDirection?.approved?'Approve the visual specification in Visual Identity first.':undefined;
+  const navigationBlock=(id:Tab)=>visualBlock(id)??((id==='identity'||id==='scenes'||id==='review')
     ?speechGate?'Speech overflows a scene. Fix it in Speech & Timing first.'
       :stagePending||newVideo?'Approve the script in Script Writing first.':undefined
     :id==='timing'&&stagePending&&!timingCorrection?'Approve the script first. Speech & Timing opens after approval, or when a scene or shot needs timing corrections.'
-    :undefined;
+    :undefined);
   const tabBlocked=(id:Tab)=>!!navigationBlock(id);
   const tab=scopedTab??(tabBlocked(rememberedTab)?'script':rememberedTab);
   const [navNotice,setNavNotice]=useState('');
