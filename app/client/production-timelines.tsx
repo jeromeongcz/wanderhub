@@ -52,7 +52,8 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
     try{
       const bytes=await readBoundedAudio(src,controller.signal);
       if(controller.signal.aborted)return;
-      ctx=new AudioContext();const buffer=await ctx.decodeAudioData(bytes);
+      // Waveforms are a compact visual summary, not a playback substitute. Decode at a low sample rate to limit memory.
+      ctx=new AudioContext({sampleRate:8000});const buffer=await ctx.decodeAudioData(bytes);
       if(controller.signal.aborted)return;
       const count=160,values=Array<number>(count).fill(0);
       for(let ch=0;ch<Math.min(buffer.numberOfChannels,2);ch++){
@@ -82,7 +83,10 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
       {!peaks&&<button type="button" disabled={loading||disabled||!length} onClick={()=>void loadWave()}>Load recording waveform</button>}
       {loading&&<Progress label="Decoding recording waveform"/>}{error&&<p role="alert" className="error">{error}</p>}
       {peaks&&<div className="v2-waveform-editor">
-        <svg viewBox="0 0 320 64" role="img" aria-label={title+' sampled audio waveform'} preserveAspectRatio="none">
+        <svg viewBox="0 0 320 64" role="img" aria-label={title+' sampled audio waveform'} preserveAspectRatio="none"
+          onPointerDown={e=>{if(disabled)return;e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();pick((e.clientX-r.left)/r.width*length);}}
+          onPointerMove={e=>{if(disabled||!e.currentTarget.hasPointerCapture(e.pointerId))return;const r=e.currentTarget.getBoundingClientRect();pick((e.clientX-r.left)/r.width*length);}}
+          style={{touchAction:disabled?'auto':'none',cursor:disabled?'default':'crosshair'}}>
           <rect width="320" height="64" fill="var(--control)"/>
           <rect x={320*start/length} width={320*Math.max(0,span)/length} height="64" fill="var(--accent)" opacity=".18"/>
           {peaks.map((v,i)=><line key={i} x1={2*i+1} x2={2*i+1} y1={32-v*29} y2={32+v*29} stroke="currentColor" strokeWidth="1.2"/>)}
@@ -90,6 +94,7 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
           {fadeOut>0&&<path d={'M '+320*(stop-fadeOut)/length+' 0 L '+320*stop/length+' 64'} stroke="var(--accent)" fill="none"/>}
           <line x1={320*Math.min(position,length)/length} x2={320*Math.min(position,length)/length} y1="0" y2="64" stroke="var(--accent)" strokeWidth="2"/>
         </svg>
+        <small>Click or drag the waveform using the selected action, or use the keyboard-accessible range below.</small>
         <label>Waveform action<select value={mode} onChange={e=>setMode(e.target.value as typeof mode)} disabled={disabled}><option value="seek">Seek source</option>{!speech&&<><option value="start">Set trim start</option><option value="end">Set trim end</option></>}</select></label>
         <label>Source position (seconds)<input type="range" min={0} max={length} step={.01} value={Math.min(length,mode==='start'?start:mode==='end'?stop:position)} disabled={disabled} onChange={e=>pick(Number(e.target.value))}/></label>
         <small>{start.toFixed(2)}–{stop.toFixed(2)}s selected · {Math.max(0,span).toFixed(2)}s plays</small>
