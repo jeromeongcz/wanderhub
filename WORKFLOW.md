@@ -23,6 +23,8 @@ One confirmed **Generate Creative Plan** request returns a versioned script, sto
 Output: approved creative plan and shot production instructions. Full-frame sequence generation, readiness, timing, preview and native rendering use the existing sequence production path. See the [V2 roadmap and evidence](ROADMAP-CREATIVE-STUDIO-V2.md) and V6 roadmap.
 
 ## 2 Scene Production
+
+A scene navigator sits on the left: every scene with its shot count and length, and the shots of the selected scene. Selecting a scene or shot sets the same selection as the Scene and Shot fields. Shot reordering, duration editing and duplication still live in Creative Studio.
 The active full-frame workspace is organized around References, Artwork, Animation and Scene Preview, with sequence/action details available as advanced production controls. The old scene-picture editor, layer Motion Editor, scene timeline and related client components have been removed. Legacy server handlers and stored formats remain under dependency review; old-format saved projects are archived from editing.
 - **References**: character, environment and object identities, approved guides and reusable artwork.
 - **Artwork**: complete still illustrations and ordered full-frame states organized by scene and shot; missing-image generation, approval, targeted replacement and version history.
