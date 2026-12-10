@@ -42,7 +42,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
   }
   const count=(n:number,max:number)=><small className={n>max?'error':'muted'}>{n}/{max}</small>;
   return <section className="panel form publish-kit" aria-label="Publishing kit">
-    <div className="line"><div><h2>Publishing kit</h2><p className="muted">Title, description, hashtags, thumbnail and platform text. Wanderer doesn’t publish for you: download the video and files, then upload them yourself.</p></div>
+    <div className="line"><div><h2>Publishing kit</h2><p className="muted">Title, description, hashtags, thumbnail and platform text. WanderHub doesn’t publish for you: download the video and files, then upload them yourself.</p></div>
       <button disabled={!!busy} onClick={fromPlan}>Fill from plan</button></div>
     {busy&&<Progress label={busy}/>}
     {status&&<p role="status">{status}</p>}{error&&<p className="error" role="alert">{error}</p>}
@@ -55,11 +55,11 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
       <label>Thumbnail<select value={kit.thumbnailAssetId??''} onChange={e=>patch({thumbnailAssetId:e.target.value||null})}>
         <option value="">None selected</option>{images.map(a=><option key={a.id} value={a.id}>{scenes.find(s=>s.id===a.scene_id)?.title??'Scene'} · {a.name}</option>)}</select></label>
       {kit.thumbnailAssetId&&<div className="inline"><img className="kit-thumb" src={'/api/assets/'+kit.thumbnailAssetId} alt="Selected thumbnail"/>
-        <a href={'/api/assets/'+kit.thumbnailAssetId} download="Wanderer-thumbnail"><Download size={15}/> Download thumbnail</a></div>}
+        <a href={'/api/assets/'+kit.thumbnailAssetId} download="WanderHub-thumbnail"><Download size={15}/> Download thumbnail</a></div>}
     </fieldset>
-    <div className="inline">{done?.result?.srt?<a href={'/api/exports/'+done.id+'/srt'} download="Wanderer-captions.srt"><Download size={15}/> Subtitle file (SRT)</a>
+    <div className="inline">{done?.result?.srt?<a href={'/api/exports/'+done.id+'/srt'} download="WanderHub-captions.srt"><Download size={15}/> Subtitle file (SRT)</a>
       :<small className="muted">No subtitle file yet. Render with Captions set to “Separate SRT”.</small>}
-      {done&&<a href={'/api/exports/'+done.id+'/mp4'} download="Wanderer-export.mp4"><Download size={15}/> Final video (MP4)</a>}</div>
+      {done&&<a href={'/api/exports/'+done.id+'/mp4'} download="WanderHub-export.mp4"><Download size={15}/> Final video (MP4)</a>}</div>
     <div className="segments studio-tabs" role="tablist" aria-label="Platform metadata">{platforms.map(p=>
       <button key={p} role="tab" aria-selected={platform===p} aria-pressed={platform===p} onClick={()=>setPlatform(p)}>{platformNames[p]}</button>)}</div>
     <fieldset className="form" disabled={!!busy||conflict}>

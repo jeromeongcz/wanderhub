@@ -17,7 +17,7 @@ const present=async path=>{try{const s=await stat(path);return s.isFile()?s:null
 export function createInstaller({files=catalog(),fetchImpl=fetch,trashDir=join(homedir(),'.Trash'),publish=()=>{}}={}){
   const downloads=new Map();
   const busy=()=>[...downloads.values()].some(d=>d.active);
-  const entry=id=>files[id]??(()=>{throw err(404,'Wanderer cannot install that item.');})();
+  const entry=id=>files[id]??(()=>{throw err(404,'WanderHub cannot install that item.');})();
   async function locate(id,lists){
     const g=entry(id);
     for(const folder of lists[g.folder]??[]){const path=join(folder,g.file);if(await present(path))return path;}
@@ -98,10 +98,10 @@ export function createInstaller({files=catalog(),fetchImpl=fetch,trashDir=join(h
   async function remove(id,lists){
     if(busy())throw err(409,'Wait for the model installation to finish.');
     const path=await locate(id,lists);
-    if(!path)throw err(404,'That file is not installed where Wanderer can manage it.');
+    if(!path)throw err(404,'That file is not installed where WanderHub can manage it.');
     const target=join(trashDir,`${entry(id).file}.${Date.now()}`);
     try{await rename(path,target);}
-    catch{throw err(500,`Wanderer could not move the file to the Trash. Delete it yourself if you want it gone: ${path}`);}
+    catch{throw err(500,`WanderHub could not move the file to the Trash. Delete it yourself if you want it gone: ${path}`);}
     downloads.delete(id);publish();return {id,trashed:target};
   }
   async function removeCheckpoint(filename,lists){

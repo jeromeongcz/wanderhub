@@ -14,7 +14,7 @@ export function sequenceReadiness(shot:{seconds:number;sequences?:Sequence[]},qu
   const issues:{text:string;sequenceId?:string;missingBackground?:true;blocking?:true;poseTiming?:true}[]=[],sequences=shot.sequences??[];
   const issue=(text:string,s?:Sequence,blocking=false)=>issues.push({text,sequenceId:s?.id,...(blocking?{blocking:true as const}:{})});
   if(!hasBackgroundCoverage(shot.seconds,sequences))
-    issues.push({text:'Add a complete shot image or background sequence covering the entire shot.',missingBackground:true});
+    issues.push({text:'Add a complete shot image or background sequence covering the entire shot. Shot approval and export stay blocked until it is covered.',missingBackground:true});
   const compositionIssue=fullFrameCompositionIssue(sequences);
   if(compositionIssue)issue(compositionIssue,sequences.find(s=>s.fullFrame));
   const cameras=sequences.filter(s=>s.kind==='camera');

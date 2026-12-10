@@ -161,7 +161,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
         const stopped=controller.signal.aborted;
         const state=stopped?(closing?'interrupted':'cancelled'):'failed';
         const title=state==='interrupted'?'Export interrupted':state==='cancelled'?'Export cancelled':'Export failed';
-        const detail=state==='interrupted'?'Wanderer closed during export. Retry this saved job to render again.':
+        const detail=state==='interrupted'?'WanderHub closed during export. Retry this saved job to render again.':
           state==='cancelled'?'Export cancelled. Prior exports were kept.':e instanceof CreativeError?e.message:'Native export failed. Prior exports were kept.';
         tx(()=>{
           run('UPDATE export_jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',state,title,detail,Date.now(),job);

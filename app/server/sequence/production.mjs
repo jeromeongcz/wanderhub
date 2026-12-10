@@ -695,7 +695,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function prepare(id,scope){
     const {plan,byKey,byVersion}=load(id,{candidateId:scope?.candidateId});
     if(scope?.candidateId&&!scope.fingerprint)throw err(400,'Select the artwork frame that matches this candidate.');
-    if(scope?.refineCutout===true||scope?.segment===true)throw err(410,'Wanderer no longer makes cutouts. Saved artwork is unchanged.');
+    if(scope?.refineCutout===true||scope?.segment===true)throw err(410,'WanderHub no longer makes cutouts. Saved artwork is unchanged.');
     let selections=null;
     if(scope?.selections!==undefined){
       if(!Array.isArray(scope.selections)||!scope.selections.length||scope.selections.length>120||scope.selections.some(x=>!x||typeof x.fingerprint!=='string'||typeof x.candidateId!=='string'))throw err(400,'Choose up to 120 exact prepared artwork candidates.');

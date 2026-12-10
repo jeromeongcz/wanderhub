@@ -152,7 +152,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
           {id:'ipadapter-model',label:'IP-Adapter model',need:'optional · character consistency',ok:!!x.ipadapterModel,detail:x.ipadapterModel??(x.ipadapterNode?'Put ip-adapter-plus_sdxl_vit-h.safetensors in ComfyUI/models/ipadapter.':'Listed once the IP-Adapter nodes are loaded.')},
           {id:'clip-vision',label:'CLIP Vision model',need:'optional · character consistency',ok:!!x.clipVision,detail:x.clipVision??'Put CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors in ComfyUI/models/clip_vision.'},
           // Cutouts are retired. An installed model is still listed so it can be removed.
-          ...(x.bgRemovalModel?[{id:'bg-removal',label:'Background-removal model',need:'not used',ok:true,detail:x.bgRemovalModel+'. Wanderer no longer makes cutouts, so you can delete it.'}]:[]),
+          ...(x.bgRemovalModel?[{id:'bg-removal',label:'Background-removal model',need:'not used',ok:true,detail:x.bgRemovalModel+'. WanderHub no longer makes cutouts, so you can delete it.'}]:[]),
         ]:[{id:'extras',label:'Optional add-ons',need:'optional',ok:false,detail:'Could not read ComfyUI’s node list.'}]),
       ];
       system=await Promise.all(system.map(async item=>({...item,setup:item.ok?null:setupFor(item.id,folders),manage:await installer.describe(item.id,lists)})));
@@ -669,7 +669,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
               run('INSERT OR REPLACE INTO imagegen_unresolved (job_id,prompt_id,since) VALUES (?,?,?)',job,task.promptId,Date.now());
               void watchUnresolved(job,task.promptId);
             }
-            detail=(stopped?'Cancelled in Wanderer. ':'Stopped in Wanderer. ')+'ComfyUI may still be finishing this image, so Wanderer keeps the image lock until it stops.';
+            detail=(stopped?'Cancelled in WanderHub. ':'Stopped in WanderHub. ')+'ComfyUI may still be finishing this image, so WanderHub keeps the image lock until it stops.';
           }
         }
         const state=stopped||e?.code==='cancelled'?'cancelled':e?.code==='unreachable'?'interrupted':'failed';
@@ -725,10 +725,10 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const finish=(reason)=>{
       tx(()=>{
         run('DELETE FROM imagegen_unresolved WHERE job_id=?',job);
-        if(reason==='unreachable')run('UPDATE jobs SET detail=detail||? WHERE id=?',` ComfyUI could not be reached within ${Math.round(unresolvedMs/1000)} seconds, so Wanderer released the image lock. Check ComfyUI before starting another job.`,job);
+        if(reason==='unreachable')run('UPDATE jobs SET detail=detail||? WHERE id=?',` ComfyUI could not be reached within ${Math.round(unresolvedMs/1000)} seconds, so WanderHub released the image lock. Check ComfyUI before starting another job.`,job);
         else run('UPDATE jobs SET detail=detail||? WHERE id=?',' ComfyUI has now stopped.',job);
       });
-      if(reason==='unreachable')notice(job,'ComfyUI could not be reached','Wanderer released the image lock. Check ComfyUI before starting another image or video job.');
+      if(reason==='unreachable')notice(job,'ComfyUI could not be reached','WanderHub released the image lock. Check ComfyUI before starting another image or video job.');
       lock.release(owner);publish();void pump();exporter?.kick?.();
     };
     for(;;){
@@ -830,7 +830,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       if(closing||get('SELECT state FROM jobs WHERE id=?',row.job_id)?.state!=='queued')return;
       let current=null;
       try{current=request.queuedRevision===waitingRevision(projectOf(request.items[0].sceneId).project.id,request.items);}catch(e){console.error('[imagegen] could not check waiting job '+row.job_id+':',e);}
-      if(current===null)endWaiting(row.job_id,'failed','Not generated','Wanderer could not check this waiting job (details are in the server log). Nothing was generated; start it again.','Waiting image not generated');
+      if(current===null)endWaiting(row.job_id,'failed','Not generated','WanderHub could not check this waiting job (details are in the server log). Nothing was generated; start it again.','Waiting image not generated');
       else if(!current)endWaiting(row.job_id,'failed','Not generated','The direction, references or image settings changed while this was waiting. Nothing was generated; start it again.','Waiting image not generated');
       else if(!health)endWaiting(row.job_id,'interrupted','Connection lost','ComfyUI was not reachable when this job reached the front of the line. Retry it from Jobs.','Image generation interrupted');
       else{
@@ -1168,7 +1168,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     }
     // Waiting jobs never start by themselves after a restart.
     for(const {job_id} of all("SELECT g.job_id FROM imagegen_jobs g JOIN jobs j ON j.id=g.job_id WHERE j.state='queued'"))
-      endWaiting(job_id,'interrupted','Interrupted','Wanderer restarted before this waiting job began. Nothing was generated; retry it from Jobs.','Image generation interrupted');
+      endWaiting(job_id,'interrupted','Interrupted','WanderHub restarted before this waiting job began. Nothing was generated; retry it from Jobs.','Image generation interrupted');
     const rows=all("SELECT j.job_id,j.request,j.current_index,j.prompt_id FROM imagegen_jobs j JOIN jobs x ON x.id=j.job_id WHERE x.state='running'");
     for(const row of rows){
       const interrupt=detail=>tx(()=>{
@@ -1177,7 +1177,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       });
       if(!row.prompt_id){
         try{const comfy=client({timeoutMs:recoverTimeoutMs}),health=await comfy.health();if(lock.acquire('imagegen',row.job_id)){void runJob(row.job_id,JSON.parse(row.request),{resume:{index:row.current_index,promptId:null},comfy:client(),version:health.version});continue;}}catch{}
-        interrupt('Wanderer stopped between images and ComfyUI is unavailable. Completed images were kept.');continue;
+        interrupt('WanderHub stopped between images and ComfyUI is unavailable. Completed images were kept.');continue;
       }
       try{
         const comfy=client({timeoutMs:recoverTimeoutMs});
@@ -1188,7 +1188,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
           continue;
         }
       }catch{/* ComfyUI is not reachable: fall through */}
-      interrupt('Wanderer restarted and could not reconnect to this image job. Generate it again.');
+      interrupt('WanderHub restarted and could not reconnect to this image job. Generate it again.');
     }
   }
 
