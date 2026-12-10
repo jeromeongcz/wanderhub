@@ -60,7 +60,7 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
         for(let i=0;i<count;i++){
           const a=Math.floor(i*samples/count),b=Math.max(a+1,Math.floor((i+1)*samples/count));
           const stride=Math.max(1,Math.floor((b-a)/512));
-          for(let j=a;j<Math.min(b,data.length);j+=stride)values[i]=Math.max(values[i],Math.abs(data[j]));
+          for(let j=a;j<Math.min(b,data.length);j+=stride)values[i]=Math.max(values[i]??0,Math.abs(data[j]??0));
         }
       }
       setPeaks(values);
