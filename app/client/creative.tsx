@@ -806,7 +806,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               </div>
             </li>;
           })}</ul></div>}
-      {draft&&sceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {sceneWarnings.length} shot {sceneWarnings.length===1?'warning':'warnings'} · not blocking approval</h4>
+      {draft&&sceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {sceneWarnings.length} shot {sceneWarnings.length===1?'warning':'warnings'} · not blocking plan approval</h4>
         <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
           {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
           {repairVisible&&hasWarningRepairs&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review all shot repairs · AI</button>}
@@ -826,7 +826,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             </div>
             <div className="inline ready-issue-actions">
               {at>=0&&<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>}
-              {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Generate background repair with AI'}</button>}
+              {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Repair'}</button>}
             </div>
           </li>;
         })}</ul></div>}

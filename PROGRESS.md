@@ -7,6 +7,17 @@ Status: implemented on a branch from `main`. Not merged. Behaviour is unchanged:
 - Docs history (`docs/`, PROGRESS.md entries from earlier batches) still names the original application where it describes that history.
 - Verification: typecheck passes; `node --check` on each edited file; heavy-lock-machine, remote-access and imagegen-fixtures tests, 11 pass.
 
+## Stabilization batch 7: repair warning and caption checks (2026-12-10) — branch feature/scene-first-review-repair-captions
+
+Status: implemented on a branch from `main`. Not merged. Browser checks pending (client build and Chrome runs were held while memory pressure was at warning).
+
+- Repair for a missing background (decision by the user). A shot with no background is now a **warning** with a **Repair** button, not an unlisted "unverified" item. Creative plan approval is not blocked; the shot's approval and export stay blocked by the sequence readiness check (CR-020 decision). Changed: `app/shared/creative-review.ts` (severity `Warning` for the missing-background issue), `app/client/creative.tsx` (the row's button is labelled Repair; the warning heading says "not blocking plan approval"). Test: `tests/missing-background-warning.test.mjs` (1 pass).
+- Browser capability suite (`tests/browser-production-capability.mjs`): its three repair tests were kept as written. They should now find the Repair button on the warning row. Not run yet; it is still not in CI and needs a rebuilt client and a browser run once memory allows.
+- Captions. Captions were already built end to end: the export offers off, embedded or SRT, sequence cues come from speech captions, and the project has a captions toggle. The open item was verification, not a missing feature. Added `tests/subtitles-timeline.test.mjs` (2 pass): cues are placed on the master timeline, blank and zero-length cues are dropped, and angle brackets are cleaned. Caption styling and placement are not built; the export has no such options.
+- UI name. The page title is already "WanderHub • AI Cinematic Studio". The remaining "Wanderer" names are inherited and unchanged (the `X-Wanderer` header, `WANDERER_*` environment names, `wanderer.sqlite`, the workspace folder).
+- Still open after this batch: CR-007 (deferred by the user), the browser runs listed above, and the narration and dialogue mixing check, which needs a render.
+- Verification: typecheck passes. Targeted tests: creative, sequence, approval and the two new files, 113 pass, 2 voice skips.
+
 ## CR-017: approved scene library (2026-12-10) — branch feature/scene-first-cr-017
 
 Status: first CR-017 feature implemented. Verification is limited to typecheck and node tests, because the browser checks were stopped for memory and the request was to proceed without them. The UI has not been viewed in a browser, and the client bundle has not been rebuilt, so the panel will not appear in the running app until the client is rebuilt.
