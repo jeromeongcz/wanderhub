@@ -1,5 +1,7 @@
 ## Stabilization batch 2: artwork generation, timing, selection and scene status (2026-12-10) — branch feature/scene-first-batch-2
 
+Status: Batch 2 accepted by the user (2026-12-10), with CR-014 partly done as recorded above. Batch 3 has not been started. The branch is not merged; merge needs separate authorization.
+
 Batch 2 is stacked on `feature/scene-first-stabilization` (batch 1).
 
 - CR-005 done. Generation now has explicit intents: `all` (every frame in scope, new candidates, approved artwork kept), `missing`, `regenerate`, and `another` (one frame). Selection is one exported function, `generationTargets`. Generate All sends `intent: 'all'`. A four-keyframe shot with two existing and two missing images yields 4, 2, 1 and 2 for all, missing, another and regenerate (`tests/generation-intent.test.mjs`). The confirmation and budget count follow the same intent.
