@@ -77,6 +77,8 @@ try {
   await page.getByRole('tab',{name:/Script Writing/}).click();
   await page.getByRole('button',{name:'Approve Script',exact:true}).click();
   await page.getByRole('tab',{name:/Visual Identity/}).and(page.locator('[aria-selected="true"]')).waitFor();
+  // The current workflow requires explicit approval of visual specifications before shot planning.
+  await page.getByRole('button',{name:'Approve all visual specifications',exact:true}).click();
   await page.getByRole('tab',{name:/Scene & Shot Planning/}).click();
   const next=page.getByRole('button',{name:'Generate missing scenes',exact:true});
   const allScenes=page.getByRole('button',{name:'Regenerate all scenes',exact:true});
