@@ -1,3 +1,18 @@
+## Stabilization batch 2: artwork generation, timing, selection and scene status (2026-12-10) — branch feature/scene-first-batch-2
+
+Status: Batch 2 accepted by the user (2026-12-10), with CR-014 partly done as recorded above. Batch 3 has not been started. The branch is not merged; merge needs separate authorization.
+
+Batch 2 is stacked on `feature/scene-first-stabilization` (batch 1).
+
+- CR-005 done. Generation now has explicit intents: `all` (every frame in scope, new candidates, approved artwork kept), `missing`, `regenerate`, and `another` (one frame). Selection is one exported function, `generationTargets`. Generate All sends `intent: 'all'`. A four-keyframe shot with two existing and two missing images yields 4, 2, 1 and 2 for all, missing, another and regenerate (`tests/generation-intent.test.mjs`). The confirmation and budget count follow the same intent.
+- CR-006 done on the client. The keyframe time comes from the shared helper `keyframeSeconds` (app/shared/keyframe-time.ts), which uses the same timing as playback: authored pose times when they exist, otherwise an even span. The time is aligned to output frame boundaries and is null when unknown (`tests/keyframe-time.test.mjs`, 24 and 30 fps, including the review's 0 / 1.33 / 2.67 / 3.96 example).
+- CR-011 done. The scene and shot selection is remembered per project. By default it is the first scene with an unapproved shot, and that scene's first unapproved shot. Two existing tests that assumed project-wide scope now choose All shots first.
+- CR-012 done for the statuses that the records support: Not planned, Planning complete, Artwork pending, Ready for review, Completed (`tests/scene-status.test.mjs`). Each scene shows its length. Reference, motion and audio readiness are not derived yet.
+- CR-014 partly done. The selected scene's title, length and shot count now head the gallery. The thumbnails, timestamps, approval pills, full-size preview and Generate counts were already present and are not re-tested here. Advanced controls were already in disclosures (Phase 10).
+- CR-015 done for failures. `tests/generation-failures.test.mjs` runs a batch with one failed frame (4 saved, 1 failed, failure named in the job detail), retries only the failed frame through image-retry, and shows that a later failed generation for an approved frame leaves the approval in place. Progressive display remains covered by the existing mobile-gallery test.
+
+Verification: typecheck and build pass. `npm test` 510 tests, 508 pass, 0 fail, 2 skipped. `npm run test:browser` 15 of 15. The CI browser suites pass.
+
 ## Stabilization: code review verification and Batch 1 (2026-12-10) — branch feature/scene-first-stabilization
 
 Status: Batch 1 accepted by the user (2026-12-10). Batch 2 has not been started. The stabilization branch is not merged; merge needs separate authorization.

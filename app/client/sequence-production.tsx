@@ -26,6 +26,7 @@ import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
 import type {SequenceShot} from '../shared/sequence-frame.ts';
 import type {Asset,Job,Project,Scene,ImageGenRequirement,ImageGenResult,ImageGenStatus} from '../shared/model.ts';
 import type {Sequence} from '../shared/sequences.ts';
+import {keyframeSeconds} from '../shared/keyframe-time.ts';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
@@ -185,7 +186,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   const setFrameModel=(key:string,value:string)=>setFrameModels(old=>{const next={...old};if(value==='sdxl'||value==='animagine')next[key]=value;else delete next[key];return next;});
   // '' lets each frame use the Settings default for its kind: places and objects one model, characters another.
   const [model,setModel]=useRemembered<''|'sdxl'|'animagine'>('sequenceModel','',oneOf('','sdxl','animagine'));
-  const [scene,setScene]=useState(''),[shot,setShot]=useState(''),[sequence,setSequence]=useState('');
+  // CR-011: the scene and shot selection is remembered per project. 'auto' means "choose the first unfinished scene" until the sheet loads.
+  const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','auto',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','auto',value=>typeof value==='string'),[sequence,setSequence]=useState('');
   // Audio & Effects is the audio part of the Motion & Animation workspace. The step scrolls to the first audio element.
   const [audioFocus,setAudioFocus]=useState(false);
   // Scene shot planning (CR-004): per-scene approval is shown here; editing opens Creative Studio at that scene.
@@ -298,7 +300,18 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   const statusMatches=(row:Frame,c:Candidate)=>assetStatus==='all'||(assetStatus==='redo'?redoVersions.has('frame:'+row.fingerprint+'|'+c.id):assetStatus==='approved'?isApprovedVersion(row,c):assetStatus==='outdated'?(!currentCandidate(c)||row.referenceOutdated):assetStatus==='prepare'?currentCandidate(c)&&!row.referenceOutdated&&!c.prepared:assetStatus==='review'?currentCandidate(c)&&!row.referenceOutdated&&!isApprovedVersion(row,c)&&(!!c.prepared||!!c.visualReviewBasis&&!c.visualReview):assetStatus==='correction'?currentCandidate(c)&&!row.referenceOutdated&&c.visualReview?.status==='needs-correction'&&!c.visualReview.override:!isApprovedVersion(row,c)&&!c.outdated);
   // A state's time inside its shot: its sequence span divided evenly across the sequence's states. Computed here, so no server data changes.
   const sequenceById=new Map((sheet?.shots??[]).flatMap(q=>q.sequences.map(s=>[s.id,s] as const)));
-  const stateSeconds=(use:Use,row:Frame)=>{const s=sequenceById.get(use.sequenceId);const count=row.visualContext?.stateCount;return s&&count?+(s.start+use.frame*(s.end-s.start)/count).toFixed(1):null;};
+  // CR-011: a scene that still has an unapproved shot is the default; its first unapproved shot is selected. A chosen scene is kept.
+  useEffect(()=>{
+    if(!sheet||(scene!=='auto'&&shot!=='auto'))return;
+    const approved=new Map((sheet.approvals?.shots??[]).map(q=>[q.id,q.approved]));
+    const sceneIds=[...new Set(sheet.shots.map(q=>q.sceneId))];
+    const nextScene=scene==='auto'?(sceneIds.find(id=>sheet.shots.some(q=>q.sceneId===id&&!approved.get(q.id)))??sceneIds[0]??''):scene;
+    const inScene=sheet.shots.filter(q=>q.sceneId===nextScene);
+    const nextShot=shot==='auto'?(inScene.find(q=>!approved.get(q.id))?.id??inScene[0]?.id??''):shot;
+    if(scene==='auto')setScene(nextScene);
+    if(shot==='auto')setShot(nextShot);
+  },[sheet,scene,shot]);
+  const stateSeconds=(use:Use,row:Frame)=>{const s=sequenceById.get(use.sequenceId);const count=row.visualContext?.stateCount;const at=s&&count?keyframeSeconds(s,count,use.frame,fps):null;return at==null?null:+at.toFixed(2);};
   const shownAssets=assetEntries.filter(e=>(!assetModel||assetModel===e.candidate.model)&&statusMatches(e.row,e.candidate));
   const selectedAssets=[...new Map(shownAssets.filter(e=>selectedCandidates[e.row.fingerprint]===e.candidate.id).map(e=>[e.row.fingerprint,e])).values()];
   const selectedNeedPreparation=selectedAssets.filter(e=>!e.candidate.prepared&&currentCandidate(e.candidate)&&!e.row.referenceOutdated);
@@ -414,12 +427,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   async function cancelProductionJob(id:string){
     try{await request('/jobs/'+id+'/cancel',{});refresh();}catch(e){setError((e as Error).message);}
   }
-  function generate(params:Scope&Record<string,unknown>,n:number,replace=false,after?:()=>void){
+  function generate(params:Scope&Record<string,unknown>,n:number,replace=false,after?:()=>void,intent?:'all'){
     const start=()=>{
       // Only the choices for frames in this project's plan are sent.
       const known=new Set(sheet?.assets.map(a=>a.fingerprint));
       const models=Object.fromEntries(Object.entries(frameModels).filter(([key])=>known.has(key)));
-      void act('Generating sequence visuals','',{...params,...(model?{model}:{}),models,replace,confirm:replace||n>3||!!params.inspectionReceipt});
+      void act('Generating sequence visuals','',{...params,...(model?{model}:{}),models,replace,...(intent?{intent}:{}),confirm:replace||n>3||!!params.inspectionReceipt});
     };
     const own=rows.filter(a=>frameModels[a.fingerprint]).length;
     const one=replace&&n===1;
@@ -459,7 +472,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     onGenerate={options=>generate({...use,...options} as Parameters<typeof generate>[0],1,true,done)}/>;
   // Scene Production: scene navigator on the left, the workspace on the right. Composition review keeps its single column.
   return <div className={reviewOnly?undefined:'scene-production'}>
-    {!reviewOnly&&sheet&&sheet.shots.length>0&&<SceneNavigator shots={sheet.shots} scene={scene} shot={shot} disabled={!!work}
+    {!reviewOnly&&sheet&&(sheet.shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={sheet.shots.map(q=>({...q,approved:!!(sheet.approvals?.shots??[]).find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals?.compose} scene={scene} shot={shot} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}
       onShot={id=>{setShot(id);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}/>}
   <section className="panel form seq sequence-production-panel" aria-label={reviewOnly?'Automatic composition':'Automatic sequence production'}>
@@ -613,7 +626,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
           }}
           frameInspector={(item,suggestion,done)=>suggestionInspector(item.use!,suggestion,done)}/>
             <button type="button" disabled={busy||!rows.some(a=>a.lifecycle.canPrepare)} onClick={()=>void act('Preparing frames','/prepare',scope)}>Prepare generated frames</button>
-            <button type="button" disabled={busy||!rows.length} title="Creates new candidates for every frame in this selection. Approved artwork is kept." onClick={()=>generate(scope,rows.length,true)}><RefreshCw size={15}/> {shot?'Generate All Keyframes':'Generate All Artwork'} ({rows.length})</button>
+            <button type="button" disabled={busy||!rows.length} title="Creates new candidates for every frame in this selection. Approved artwork is kept." onClick={()=>generate(scope,rows.length,true,undefined,'all')}><RefreshCw size={15}/> {shot?'Generate All Keyframes':'Generate All Artwork'} ({rows.length})</button>
             <button type="button" disabled={!selectedNeedPreparation.length||busy} onClick={()=>prepareSelected()}>Prepare selected ({selectedNeedPreparation.length})</button>
             <button type="button" disabled={!shownAssets.length} aria-pressed={contactSheet} onClick={()=>setContactSheet(v=>!v)}>{contactSheet?'Hide contact sheet':'Contact sheet'}</button>
             <button type="button" disabled={!shownAssets.some(e=>e.candidate.prepared)} aria-pressed={showOriginal} onClick={()=>setShowOriginal(v=>!v)}>{showOriginal?'Show prepared':'Compare original / prepared'}</button>
@@ -653,6 +666,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
           {sheet.failedPreparation.items.length} preparation item(s) failed. {sheet.failedPreparation.items[0]?.detail??'See job details.'}
         </p>}
         {!shownAssets.length&&<p className="frame-shelf-empty"><ImageIcon size={21} aria-hidden="true"/> {assetEntries.length?'No images match these filters.':'No saved artwork in this selection yet.'}</p>}
+        {scene&&sheet&&<p className="scene-gallery-head"><strong>{sheet.shots.find(q=>q.sceneId===scene)?.sceneTitle}</strong><small>{sheet.shots.filter(q=>q.sceneId===scene).reduce((n,q)=>n+q.seconds,0)}s · {sheet.shots.filter(q=>q.sceneId===scene).length} shots</small></p>}
         <div className="sequence-gallery frame-grid scene-assets-grid">{shownAssets.map(({row,candidate:c,key,use,parent,name,approved:isApproved})=><article key={key} className={'frame-card'+(isApproved?' is-approved':'')} aria-label={`${name} frame ${use.frame+1} · ${isApproved?'Approved':c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':'Draft'}`}>
           <div className={'frame-thumb'+(c.alpha?' checker':'')}>
             <button type="button" className="frame-open" aria-label={`View ${name} frame ${use.frame+1} full size`} onClick={()=>setViewing(key)}>

@@ -618,6 +618,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(['positive','negative','seed','sourceId','maskId','referenceId','poseAssetId','inspectionReceipt','frame'].some(k=>body[k]!==undefined))throw err(400,'A batch redo takes only the per-picture prompts.');
     }
     const redo=body?.replace===true||inspectOnly;
+    // CR-005: the intent names what this request covers. 'all' covers every frame in scope and adds new candidates; approved artwork is kept.
+    if(body?.intent!==undefined&&!['missing','all','regenerate','another'].includes(body.intent))throw err(400,'Choose missing, all or another frames to generate.');
+    const intent=body?.intent??(redo?(frame!==undefined?'another':'regenerate'):'missing');
+    const newVersions=intent==='regenerate'||intent==='another';
     // A frame can have its own model; it wins over the run's choice.
     const own=body?.models??{};
     if(typeof own!=='object'||Array.isArray(own)||Object.keys(own).length>300||Object.values(own).some(v=>v!=='sdxl'&&v!=='animagine'))throw err(400,'Choose Stable Diffusion XL or Animagine XL for each frame.');
@@ -630,20 +634,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(typeof strength!=='number'||!Number.isFinite(strength)||strength<.1||strength>1)throw err(400,'Use pose strength from 0.1 to 1.');
       pose={asset:guide.id,mime:guide.mime,detect:body.poseDetect===true,strength};
     }
-    if(redo&&!inspectOnly&&!confirm)throw err(409,'Confirm before making new versions.');
-    const selectable=generationScope(plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:!redo});
-    const selected=selectable.filter(x=>(!corrections||Object.hasOwn(corrections,x.fingerprint))&&(inspectOnly||redo&&frame!==undefined||(redo?lifecycle(loaded,x).hasArtwork:lifecycle(loaded,x).needsGeneration)));
+    if(intent!=='missing'&&!inspectOnly&&!confirm)throw err(409,'Confirm before making new versions.');
+    const selectable=generationScope(plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:intent==='missing'});
+    const selected=generationTargets({selectable,intent,frame,corrections,inspectOnly,lifecycle:x=>lifecycle(loaded,x)});
     // "Generate missing" must not add a second copy of a frame already running or waiting.
     const pending=imageOperations(id);
-    if(!redo&&!inspectOnly&&selected.length&&selected.every(x=>pending.get(x.fingerprint)==='generating'))throw err(409,'These frames are already being generated or waiting their turn.','busy');
-    if(!redo&&!inspectOnly)selected.splice(0,selected.length,...selected.filter(x=>pending.get(x.fingerprint)!=='generating'));
+    if(!newVersions&&!inspectOnly&&selected.length&&selected.every(x=>pending.get(x.fingerprint)==='generating'))throw err(409,'These frames are already being generated or waiting their turn.','busy');
+    if(!newVersions&&!inspectOnly)selected.splice(0,selected.length,...selected.filter(x=>pending.get(x.fingerprint)!=='generating'));
     if(corrections&&selected.length!==Object.keys(corrections).length)throw err(409,'Some of these pictures changed. Refresh the review and try again.');
     const gate=generationPrerequisites(id,loaded,selected,body??{});
     const rows=inspectOnly?selected:gate.ready;
     if(!inspectOnly&&gate.needs.length&&!gate.bypass)throw err(409,'Approve a compatible current reference before generating this selection: '+gate.needs.map(r=>r.name).join(', ')+'. Review required references first.');
     if(!inspectOnly&&!rows.length&&gate.waiting.length)throw err(409,'Prepare and approve the opening frame before generating its remaining states.');
-    if(redo&&!rows.length)throw err(409,'No frames with an image match this selection.');
-    const newCount=rows.filter(x=>lifecycle(loaded,x).needsGeneration&&pending.get(x.fingerprint)!=='generating').length;
+    if(newVersions&&!rows.length)throw err(409,intent==='another'?'No frame matches this request.':'No frames with an image match this selection.');
+    if(intent==='all'&&!inspectOnly&&!rows.length)throw err(409,'No frames in this selection can take new artwork.');
+    const newCount=rows.filter(x=>(intent==='missing'?lifecycle(loaded,x).needsGeneration:true)&&pending.get(x.fingerprint)!=='generating').length;
     if(!inspectOnly)checkGenerationBudget(loaded,newCount);
     const queuedKeys=new Set(rows.map(x=>x.fingerprint));
     const generationRows=rows.map(x=>{
@@ -1153,4 +1158,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}
   async function close(){const tasks=[...active.values()];for(const x of tasks)x.controller.abort();await Promise.allSettled(tasks.map(x=>x.promise));}
   return {load,isFullFrame,inspect,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,setVoice,compile,has,approvalStatus,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+}
+
+/**
+ * Which frames a generation request covers (CR-005). 'missing': frames without artwork. 'all': every frame in scope, adding new
+ * candidates while approved artwork is kept. 'regenerate': frames that already have artwork. 'another': the one named frame.
+ */
+export function generationTargets({selectable,intent,frame,corrections,inspectOnly=false,lifecycle}){
+  return selectable.filter(x=>(!corrections||Object.hasOwn(corrections,x.fingerprint))&&(
+    inspectOnly||intent==='all'||(intent==='another'&&frame!==undefined)||(intent==='regenerate'?lifecycle(x).hasArtwork:intent==='missing'?lifecycle(x).needsGeneration:false)));
 }
