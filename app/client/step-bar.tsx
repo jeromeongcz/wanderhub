@@ -11,11 +11,11 @@ export function StepBar({icon:Icon,step,title,status,work,back,next,actions,chil
     <span className="plan-action-icon" aria-hidden="true"><Icon size={18}/></span>
     <span className="plan-bar-titlebox"><small>Step {step}</small><strong className="plan-bar-title">{title}</strong></span>
     <span className="plan-bar-spacer"/>
-    {(work||status)&&<span className="plan-bar-status">{work?<>{work.label}{work.value!==undefined&&<strong> {work.value}%</strong>}</>:status}</span>}
+    {(work||status)&&<span className="plan-bar-status" title={work?work.label:typeof status==='string'?status:undefined}>{work?<><span className="plan-bar-status-label">{work.label}</span>{work.value!==undefined&&<strong> {work.value}%</strong>}</>:<span className="plan-bar-status-label">{status}</span>}</span>}
     <span className="plan-bar-spacer"/>
     {back&&<button type="button" className="plan-bar-back" aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.onClick}><ArrowLeft size={15}/> Back</button>}
     {actions}
     {children}
-    {next&&<button type="button" className="plan-bar-continue primary" disabled={next.disabled} title={next.title} onClick={next.onClick}>{next.label} <ArrowRight size={16}/></button>}
+    {next&&<button type="button" className="plan-bar-continue primary" disabled={next.disabled} aria-label={next.label} title={next.title??next.label} onClick={next.onClick}>{next.label} <ArrowRight size={16}/></button>}
   </div>;
 }
