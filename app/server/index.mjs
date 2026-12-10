@@ -8,6 +8,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from './store.mjs';
 import { createSeries } from './series.mjs';
@@ -79,7 +80,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, imagegenClient={}, remoteEnvironment=process.env} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, imagegenClient={}, remoteEnvironment=process.env, machineLock=false} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
@@ -114,7 +115,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   let sequences;
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
-  const heavyLock=createHeavyLock({store});
+  // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
+  const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createImageGen({store,media,publish,lock:heavyLock,requirements,exporter,clientOptions:imagegenClient});
@@ -689,7 +691,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   loadLocalEnvironment(join(mainDir,'.env'));
-  const server=await start({port:readPort(process.env.WANDERER_PORT),development:process.argv.includes('--dev'),dir:process.env.WANDERER_DATA_DIR || undefined});
+  const server=await start({port:readPort(process.env.WANDERER_PORT),development:process.argv.includes('--dev'),dir:process.env.WANDERER_DATA_DIR || undefined,machineLock:true});
   console.log(`Wanderer listening on http://127.0.0.1:${server.port}`);
   for (const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>void server.close());
 }

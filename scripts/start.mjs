@@ -50,7 +50,7 @@ async function stopOwnedServer(){
 }
 
 await stopOwnedServer();
-const server=await start({port,dir});
+const server=await start({port,dir,machineLock:true});
 const url=`http://127.0.0.1:${server.port}`;
 console.log(`Wanderer is ready at ${url}`);
 if(process.env.WANDERER_NO_BROWSER!=='1'){
