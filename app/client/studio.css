@@ -532,13 +532,12 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .plan-action-buttons{gap:10px}
 .generate-button{min-height:44px;padding:8px 22px;font-size:15px;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 35%,transparent)}
 .generate-button:disabled{box-shadow:none}
-/* floating one-line plan bar (Research & Ideas) */
+/* Creative Studio actions sit below the active workspace. */
 .creative-planner{overflow:clip}
-.plan-bar{position:sticky;bottom:12px;z-index:6;display:flex;align-items:center;flex-wrap:nowrap;gap:10px;margin:4px clamp(14px,2.2vw,22px) clamp(14px,2.2vw,22px);padding:8px 10px 8px 10px;
-  border:1px solid color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:16px;background:color-mix(in srgb,var(--surface) 88%,var(--accent));
-  box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent);backdrop-filter:blur(10px);overflow-x:auto;scrollbar-width:none}
-.plan-bar::-webkit-scrollbar{display:none}
-.plan-bar-heading,.plan-bar-actions{display:contents}
+.plan-bar{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:4px clamp(14px,2.2vw,22px) clamp(14px,2.2vw,22px);padding:12px;
+  border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.plan-bar-heading,.plan-bar-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.plan-bar-actions{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .plan-bar .plan-action-icon{width:34px;height:34px;border-radius:10px}
 .plan-bar-title{white-space:nowrap;font-size:14px}
 .plan-bar-route{white-space:nowrap;font-size:12px;color:var(--muted);padding:4px 10px;border:1px solid var(--border);border-radius:999px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
@@ -1500,7 +1499,7 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
   .creative-planner .plan-tab-text{overflow-wrap:anywhere}
   .creative-planner .ready-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
   .creative-planner .plan-bar{
-    position:relative;bottom:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+    display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
     margin:4px 10px 12px;padding:10px;overflow:visible;
     box-shadow:0 4px 16px #0003
   }
@@ -1517,7 +1516,7 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
     display:block;max-width:none;width:fit-content;border-radius:9px;white-space:normal;overflow-wrap:anywhere
   }
   .creative-planner .plan-bar-actions{
-    display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;min-width:0
+    display:flex;align-items:stretch;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0
   }
   .creative-planner .plan-bar-actions button{
     flex:1 1 min(42%,132px);min-width:0;max-width:100%;min-height:44px;

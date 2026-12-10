@@ -14,7 +14,7 @@ import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
-import { VisualIdentity, VisualControls } from './creative-identity-v2.tsx';
+import { VisualIdentity } from './creative-identity-v2.tsx';
 import { ScriptDetails, ShotEditor } from './creative-story-v2.tsx';
 import { SpeechRebalance } from './speech-rebalance.tsx';
 import { SpeechTimingWorkspace, TimingReviewSummary } from './speech-timing-workspace.tsx';
@@ -1230,10 +1230,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||!plannedUnapproved.length} title={plannedUnapproved.length?`Approve ${plannedUnapproved.length} planned scene plan${plannedUnapproved.length===1?'':'s'}`:'No planned scene plans are waiting for approval'} onClick={()=>void approveAllScenes()}><Check size={15}/> Approve all scenes</button>
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
-      {tab==='identity'&&draft&&<fieldset className="inline plan-bar-controls" aria-label="Visual guidance actions" disabled={disabled||stale||locked}>
-        <VisualControls hideApprove spec={draft.artDirection??emptyVisual()} change={patch=>setDraft({...draft,artDirection:{...(draft.artDirection??emptyVisual()),...patch}})} requestRefine={()=>refineTarget({type:'identity',kind:'style',id:'project-style',instruction:visualInstruction})}/>
-        <button type="button" disabled={visualMissing.length===0||!!disabled} title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'} onClick={approveAllVisuals}>Approve all visual specifications</button>
-      </fieldset>}
+      {tab==='identity'&&draft&&<button type="button" disabled={disabled||stale||locked||visualMissing.length===0}
+        title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'}
+        onClick={approveAllVisuals}>Approve all visual specifications</button>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
       {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
