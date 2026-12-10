@@ -237,6 +237,7 @@ export function Studio() {
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'images'>(()=>{const v=savedView().setting;return v==='ai'||v==='images'?v:'appearance';});
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
+  const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -504,7 +505,7 @@ export function Studio() {
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout production-v2-layout">
-            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined}/>
+            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} actionSlot={sceneActionSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:!!creativeDoc.approved}))}:undefined):undefined}/>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/>}
@@ -513,7 +514,7 @@ export function Studio() {
           {project.step===3&&<PublishKitPanel key={project.id} project={project} scenes={scenes} assets={state.assets} saved={state.publish[project.id]}
             plan={state.creative[project.id]} exports={state.exports} refresh={()=>refresh.current()}/>}
           {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
-            status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}
+            status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'} actions={<div className="scene-primary-action" ref={setSceneActionSlot}/>}
             back={{label:'Creative Studio',onClick:()=>jump(0)}}
             next={{label:'Continue to Video Production',onClick:()=>jump(2),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
           {project.step===2&&<StepBar icon={Layers} step={3} title="Video Production" work={sequenceWork??work}
