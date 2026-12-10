@@ -1,4 +1,5 @@
 import {SequenceComposition} from './sequence-composition.tsx';
+import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
 import type {VisualReview} from '../shared/visual-review.ts';
@@ -439,7 +440,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   const suggestionInspector=(use:object,suggestion:{positive:string;negative?:string},done:()=>void)=>sheet&&<ImagePromptInspector base={base} scope={use as Parameters<typeof generate>[0]} initial={suggestion} references={sheet.references} busy={queueBusy}
     assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))}
     onGenerate={options=>generate({...use,...options} as Parameters<typeof generate>[0],1,true,done)}/>;
-  return <section className="panel form seq sequence-production-panel" aria-label={reviewOnly?'Automatic composition':'Automatic sequence production'}>
+  // Scene Production: scene navigator on the left, the workspace on the right. Composition review keeps its single column.
+  return <div className={reviewOnly?undefined:'scene-production'}>
+    {!reviewOnly&&sheet&&sheet.shots.length>0&&<SceneNavigator shots={sheet.shots} scene={scene} shot={shot} disabled={!!work}
+      onScene={id=>{setScene(id);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}
+      onShot={id=>{setShot(id);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}/>}
+  <section className="panel form seq sequence-production-panel" aria-label={reviewOnly?'Automatic composition':'Automatic sequence production'}>
     <header className="seq-head"><span className="shots-head-icon" aria-hidden="true">{reviewOnly?<Clapperboard size={20}/>:<Film size={20}/>}</span>
       <div><h2>{reviewOnly?'Automatic composition':'Sequence Production'}</h2><p className="muted">{reviewOnly?'All approved shots are placed in Creative Studio order with their planned motion and sound.':'Make the frames your shots need, then animate them. Everything runs on this computer.'}</p></div>
       <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating action visibility','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
@@ -903,5 +909,5 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     {inspecting&&<ReferenceInspectDialog projectId={project.id} requirementIds={inspecting.requirementIds} onCancel={()=>setInspecting(null)}
       onGenerate={inspectionId=>{const {params}=inspecting;setInspecting(null);void act('Generating references','/production-assets',{...params,inspectionId,confirm:true});}}/>}
     {asking&&<ComputeConfirmDialog title={asking.title} lines={asking.lines} confirm={asking.confirm} onCancel={()=>setAsking(null)} onConfirm={()=>{const run=asking.run;setAsking(null);run();}}/>}
-  </section>;
+  </section></div>;
 }

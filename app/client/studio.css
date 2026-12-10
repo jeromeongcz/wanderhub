@@ -1931,3 +1931,23 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .version-item .artwork-thumbnail{width:100%;max-width:none;aspect-ratio:3/4;max-height:none;margin:0}
 .version-item small{color:var(--muted)}
 .version-item>button{width:100%;justify-content:center;min-height:40px;white-space:normal}
+
+/* Scene Production: scene navigator beside the workspace (phase 3) */
+.scene-production{display:grid;grid-template-columns:minmax(190px,240px) minmax(0,1fr);gap:16px;align-items:start}
+.scene-production:has(.scene-navigator.is-collapsed){grid-template-columns:44px minmax(0,1fr)}
+.scene-navigator{position:sticky;top:12px;display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-top)}
+.scene-navigator-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.scene-navigator-head strong{font-size:15px}
+.scene-navigator-head button{width:auto;min-height:auto;padding:4px;border:0;background:transparent}
+.scene-navigator.is-collapsed .scene-navigator-head{justify-content:center}
+.scene-navigator-list{display:grid;gap:6px}
+.scene-navigator-list>button,.scene-nav-scene>button,.scene-nav-shots button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;text-align:left}
+.scene-navigator-list>button[aria-pressed=true],.scene-nav-scene>button[aria-pressed=true],.scene-nav-shots button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--surface-top))}
+.scene-navigator button:disabled{opacity:.5}
+.scene-navigator button small{display:block;color:var(--muted);font-weight:400}
+.scene-nav-scene>button>span:last-child{display:grid;min-width:0}
+.scene-nav-number{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface-top);font-size:12px}
+.scene-nav-shots{list-style:none;display:grid;gap:4px;margin:4px 0 0 14px;padding:0 0 0 10px;border-left:2px solid var(--border)}
+.scene-nav-shots button{min-height:36px;font-size:13px}
+.scene-nav-shots button>span{flex:1;min-width:0}
+@media(max-width:870px){.scene-production,.scene-production:has(.scene-navigator.is-collapsed){grid-template-columns:1fr}.scene-navigator{position:static}}

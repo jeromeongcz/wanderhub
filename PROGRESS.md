@@ -1,3 +1,20 @@
+## Scene-first Phase 3: Scene Production navigator (2026-12-10) — branch feature/scene-first-phase-3
+
+Phase 3 started from the existing Scene Production workspace (`sequence-production.tsx`) and reused its state. It is partial against the spec's layout.
+
+- New `app/client/scene-navigator.tsx`: a left navigator with every scene (shot count, total seconds), an "All scenes" choice, and the shots of the selected scene. It is collapsible. Selecting a scene or shot sets the same selection the Scene and Shot fields use. It does not edit the plan.
+- The Scene Production render is wrapped in a two-column `.scene-production` grid (`studio.css`). Review-only composition keeps its single column. Under 870px the navigator stacks above the workspace.
+- New test: `tests/browser-scene-navigator.mjs` (desktop and mobile widths).
+
+Verification: typecheck and build pass. `npm run test:browser` 15 of 15. CI browser suites pass, including `browser-speech-approval`. The new navigator test passes at both widths. `npm test` 491 tests, 490 pass, 0 fail, 1 skipped (speech-voice variance).
+
+Not built yet (spec Phase 3):
+- Shot tabs Direction, Artwork & Keyframes, Motion, Audio and Preview. The existing workspaces (References, Artwork, Animation, Scene Preview) are unchanged.
+- The bottom multitrack timeline of shots, dialogue, narration and sound effects.
+- A separate right-hand inspector and resizable panels.
+- Scene and shot management (reorder, duration, duplicate) remains in Creative Studio. Moving it changes plan invalidation and approval, so it needs a decision first.
+- Per-scene completion status. Shot-level approval state is not mapped to the navigator yet.
+
 ## Scene-first Phase 2: creative approval no longer waits for every scene's shots (2026-12-10) — branch feature/scene-first-phase-2
 
 Phase 2 only, branched from `feature/scene-first-phase-1` (stacked: PR #2 carries Phases 0–1 until merged).
