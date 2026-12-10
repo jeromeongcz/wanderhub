@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { CreativeError } from '../creative/providers.mjs';
 import { qcArgs, qualityReport } from './quality.mjs';
 import { nativeAudio } from '../audio/native-track.mjs';
+import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=join(root,'node_modules','hyperframes','dist','cli.js');
@@ -115,7 +116,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   for(let i=0;i<snapshot.scenes.length;i++){
     signal.throwIfAborted();
     const s=snapshot.scenes[i],prefix='s'+i;
-    const shot={seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
+    const shot={sceneId:s.sceneId,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
       mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.seconds},sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
       shot.kind='sequence';shot.sequence=structuredClone(s.sequence);
@@ -161,6 +162,17 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     scenes.push(shot);
   }
   const timed=makeTimeline(scenes,fps);
+  // Master audio (Phase 3): scene sound and background music, from the plan the browser preview also uses.
+  let masterAudio='';
+  if(snapshot.masterSound){
+    const plan=masterAudioPlan({timeline:timed.timeline,masterSound:snapshot.masterSound,videoSeconds:timed.duration});
+    const staged=new Map();
+    for(const cue of plan.sceneCues)if(!staged.has(cue.asset.id))staged.set(cue.asset.id,await stage(cue.asset,'m-scene-'+staged.size));
+    const sceneCues=plan.sceneCues.map(c=>({...c,src:staged.get(c.asset.id)}));
+    const musicSrc=plan.musicAsset?await stage(plan.musicAsset,'m-music'):null;
+    const musicSegments=plan.music.map(s=>({...s,src:musicSrc}));
+    masterAudio=masterAudioMarkup({sceneCues,musicSegments});
+  }
   if(timed.duration>600)throw fail('Export up to 10 minutes at a time.');
   const subtitles=snapshot.options.captions!=='off'?subtitleFile(timed.timeline):'';
   const captionCount=(subtitles.match(/ --> /g)||[]).length;
@@ -235,6 +247,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       for(const t of s.sound.tracks)mediaMarkup+=nativeAudio({...t,voiceDuration:voice?.duration},s.sound.spec,s.seconds,s.start,'s'+i);
     }
   }
+  mediaMarkup+=masterAudio;
   await writeFile(join(dir,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>body{margin:0;background:#101019}#root{position:relative;width:${w}px;height:${h}px;overflow:hidden}.picture,#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#preview{z-index:2;pointer-events:none}</style><title>Wanderer export</title></head>
 <body><div id="root" data-composition-id="wanderer" data-start="0" data-duration="${sec(timed.duration)}" data-width="${w}" data-height="${h}">

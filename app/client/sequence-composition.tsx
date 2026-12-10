@@ -5,8 +5,28 @@ import {masterSegments} from '../shared/master-timeline.ts';
 
 type Edit={id:string;start:number;end:number;hidden:string[];audio:Record<string,number>;transition?:'Dip to black'};
 type Shot={id:string;title:string;seconds:number;layers:{id:string;kind:string;start:number;end:number}[];audio:{id:string;kind:string;start:number;end:number}[]};
-type Timeline={version:number;stale:boolean;pending?:string[];edits:Edit[]|null;shots:Shot[]};
+type AudioView={seconds:number;cues:{kind:string;start:number;duration:number}[];sceneCues:{slot:string;start:number;duration:number}[];music:{start:number;duration:number;volume:number}[];hasMusic:boolean;speech:{start:number;end:number}[]};
+type Timeline={version:number;stale:boolean;pending?:string[];edits:Edit[]|null;shots:Shot[];audio?:AudioView};
 const defaults=(shots:Shot[]):Edit[]=>shots.map(q=>({id:q.id,start:0,end:q.seconds,hidden:[],audio:{}}));
+
+// Audio lanes of the master video (read-only): narration, dialogue, sound effects, scene sound and background music.
+function AudioLanes({view}:{view:AudioView}){
+  if(!view.seconds)return null;
+  const share=(start:number,duration:number)=>({left:`${100*start/view.seconds}%`,width:`${Math.max(0.4,100*duration/view.seconds)}%`});
+  const lanes:{label:string;items:{key:string;start:number;duration:number;opacity:number}[]}[]=[
+    {label:'Narration',items:view.cues.filter(c=>c.kind==='narration').map((c,i)=>({key:'n'+i,start:c.start,duration:c.duration,opacity:1}))},
+    {label:'Dialogue',items:view.cues.filter(c=>c.kind==='dialogue').map((c,i)=>({key:'d'+i,start:c.start,duration:c.duration,opacity:1}))},
+    {label:'Sound effects',items:view.cues.filter(c=>c.kind==='sound').map((c,i)=>({key:'s'+i,start:c.start,duration:c.duration,opacity:1}))},
+    {label:'Scene sound',items:view.sceneCues.map((c,i)=>({key:'c'+i,start:c.start,duration:c.duration,opacity:1}))},
+    {label:'Background music',items:view.music.map((m,i)=>({key:'m'+i,start:m.start,duration:m.duration,opacity:Math.max(.2,m.volume*4)}))},
+  ];
+  return <div className="audio-lanes" role="group" aria-label={`Audio timeline, ${view.seconds.toFixed(2)} seconds`}>
+    {lanes.map(lane=><div className="audio-lane" key={lane.label}>
+      <small>{lane.label}{lane.label==='Background music'&&!view.hasMusic?' (none)':''}</small>
+      <div className="audio-lane-track">{lane.items.map(item=><span key={item.key} style={{...share(item.start,item.duration),opacity:item.opacity}}/>)}</div>
+    </div>)}
+  </div>;
+}
 
 export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:string;fps:24|30;disabled:boolean;onSaved:()=>void;onDirty:(dirty:boolean)=>void}){
   const [loaded,setLoaded]=useState<Timeline|null>(null),[rows,setRows]=useState<Edit[]>([]),[undo,setUndo]=useState<Edit[][]>([]),[redo,setRedo]=useState<Edit[][]>([]);
@@ -50,6 +70,7 @@ export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:st
         <div className="master-strip">{segments.map(s=><span key={s.id} className="master-segment" data-shot={s.id} title={`${s.title} · ${s.seconds.toFixed(2)} s`} style={{left:s.leftPct+'%',width:s.widthPct+'%'}}>{s.title}</span>)}</div>
         <small>0 s · {total.toFixed(2)} s</small>
       </div>;})()}
+      {loaded.audio&&<AudioLanes view={loaded.audio}/>}
       <ol className="form" aria-label="Shot timeline">{rows.map((row,i)=>{
         const q=loaded.shots.find(x=>x.id===row.id);if(!q)return <li key={row.id}>A removed shot is in this timeline. Reset to automatic composition.</li>;
         const tracks=[...new Map(q.audio.map(t=>[t.id,t])).values()];
