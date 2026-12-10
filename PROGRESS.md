@@ -1,3 +1,7 @@
+## Migration report: approved projects with speech overflow (2026-12-10) — branch docs/migration-speech-overflow-report
+
+Read-only check of the local workspace: 0 approved creative plans, so 0 projects need timing correction. Recorded in `docs/MIGRATION-SPEECH-OVERFLOW-REPORT.md`.
+
 ## Titles in the preview, music trims, scene-audio ducking (2026-12-10) — branch feature/music-mixing-titles
 
 Status: built; draft; not merged. Browser checks and renders not run. Record: `docs/FEATURES-TITLES-TRIMS-MIXING.md`.
