@@ -66,7 +66,7 @@ export function ScriptDetails({draft,change,disabled,dialogueOn,sequenceMode=fal
     <small>{wordCount(counts)} words · about {speakingSeconds(counts)}s spoken (145 words/minute)</small>
     {(()=>{const warnings=speechWarnings(draft.scenes);return warnings.length?<div className="speech-warnings" role="status" aria-live="polite">
       <strong>Speech duration warnings</strong>
-      <small>These are estimates at 145 words per minute. Shorten the speech yourself or continue; approval is not blocked.</small>
+      <small>These are estimates at 145 words per minute. Shorten the speech or fix the timing; approval stays blocked until every scene fits.</small>
       <ul>{warnings.map(w=><li key={w.index}>{w.title} — {w.speech}s estimated speech / {w.seconds}s scene — exceeds by {w.excess}s.</li>)}</ul>
     </div>:null;})()}
     <details className="soft-details"><summary>Story progression</summary><Fields keys={scriptFields} value={draft.script??{}} onChange={script=>change({...draft,script})}/></details>

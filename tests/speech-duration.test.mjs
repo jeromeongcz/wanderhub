@@ -1,4 +1,4 @@
-// Script speech warnings: estimates only, no AI, never blocking.
+// Script speech warnings: estimates only, no AI. Whether they block is decided by the readiness evaluator (creative-readiness.ts).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {sceneSpeechSeconds,speechWarnings} from '../app/shared/speech-duration.ts';

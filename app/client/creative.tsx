@@ -5,6 +5,7 @@ import { TabBlockers } from './creative-blockers.tsx';
 import {TimingRepairDialog,type TimingRepairPreview} from './timing-repair-dialog.tsx';
 import { oneOf, useRemembered } from './remember.ts';
 import { runLifecycle } from './action-lifecycle.ts';
+import { evaluateCreativeReadiness } from '../shared/creative-readiness.ts';
 import { countsByScene, scopedIssues } from '../shared/scene-banner.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { planStash } from './plan-stash.ts';
@@ -181,6 +182,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const scenePlanningRoute=routes.overrides['scene-shots']??routes.default;
   const staging=persisted.staging;
   const scriptLocked=!!staging?.scriptApproved;
+  // Phase 2: one readiness result for the stepper, the gate and the completion labels. Recalculated on every render from the draft.
+  const readiness=evaluateCreativeReadiness({scenes:draft?.scenes??[],scriptApproved:scriptLocked});
   // Approval needs the approved script and scene outlines. Each scene's shots are planned per scene and may stay open.
   const stagePending=!!staging&&!staging.scriptApproved;
   const plannedCount=staging?.scenes.filter(x=>x.planned).length??0;
@@ -636,7 +639,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <li key={label} className={done?'done':''}><span aria-hidden="true">{done?<Check size={13}/>:i+1}</span>{label}</li>)}</ol>
     </header>
     <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections" hidden={!!scopedTab}>{tabs.map(([id,label,Icon],i)=>
-      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)} title={id==='review'&&stagePending?'Approve the script first.':undefined} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?'Approved':persisted.draft?'Review script':'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
+      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)} title={id==='review'&&stagePending?'Approve the script first.':undefined} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}
     {feedback&&<p role="status">{feedback}</p>}
@@ -1088,7 +1091,18 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       <div className="plan-bar-actions">
       {prevTab&&<button type="button" className="plan-bar-back" aria-label={`Back to ${prevTab[1]}`} title={`Back to ${prevTab[1]}`} onClick={()=>setTab(prevTab[0])}><ArrowLeft size={15}/> Back</button>}
       {tab==='script'&&draft&&!locked&&scriptLocked&&<button type="button" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes} onClick={()=>void send('unlock-script','Unlocking script',{version:seenVersion,confirm:true})}>Unlock script for editing</button>}
-      {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||total!==config.duration||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>setTab('identity'))}>Approve Script</button>}</>}
+      {tab==='script'&&draft&&!scriptLocked&&readiness.sceneSpeech.length>0&&<section className="ready-block speech-gate" role="status" aria-label="Speech timing gate">
+        <strong>Speech timing needs correction before approval</strong>
+        <p>{readiness.sceneSpeech.length} {readiness.sceneSpeech.length===1?'scene needs':'scenes need'} {readiness.totalDeficit}s more speech time (estimated at 145 words per minute). Approve Script and Next stay disabled until every scene fits. Nothing is changed automatically.</p>
+        <ul>{readiness.sceneSpeech.map(x=><li key={x.sceneIndex}>Scene {x.sceneIndex+1} · {x.sceneTitle}: {x.speech}s speech for {x.allocated}s of screen time, short by {x.deficit}s.</li>)}</ul>
+        <div className="inline">
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} label="Preview rebalance · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} params={{scope:'lengthen'}} label="Lengthen video · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <button type="button" disabled={disabled} onClick={()=>setTab('timing')}>Manual timing</button>
+        </div>
+        <small className="muted">Edit the scene text above and save it first. Rebalancing and lengthening always show a preview and apply only when you confirm.</small>
+      </section>}
+      {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||total!==config.duration||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>setTab('identity'))}>Approve Script</button>}</>}
       {tab==='scenes'&&draft&&locked&&<button type="button" className="plan-bar-save" disabled={disabled||stale||configDirty||!draftDirty} title="Saves production edits to scenes. The approved narrative, brief and other scenes are checked by the server." onClick={doSaveDraft}><Check size={15}/> Save scene edits</button>}
       {tab==='scenes'&&draft&&!locked&&<>
         {!scriptLocked&&<button type="button" className="plan-bar-refine" title="Open the refine form. Nothing is sent to AI until you confirm." aria-expanded={refineOpen} onClick={()=>setRefineOpen(o=>!o)}>Refine this Scene</button>}
@@ -1113,7 +1127,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         :<button className="primary generate-button ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={genDisabled||!route||!!routeLimited} onClick={()=>confirmAi(route,persisted.draft?'Regenerate the plan with AI?':'Generate the plan with AI?',[newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief and story notes (and checked sources) in one request.',...(currentProduction?[`Current saved plan: ${currentProduction.scenes} scenes, ${currentProduction.shots} shots, ${currentProduction.sequences} sequences and ${currentProduction.actions} structured actions.`,`Existing artwork history: ${images?.length??0} generated image candidates currently listed.`,`Regeneration creates a new draft and preserves the saved plan version, project media and artwork history. Compatible artwork may be reused; changed shot requirements may need review or new images.`]:[]),'Returns the complete narrative and script only. Scenes & shots are generated separately after script approval.'],persisted.draft?'Regenerate Script':'Generate Script',()=>newVideo?newVideo.generate(config):void send('generate',persisted.draft?'Regenerating creative plan':'Starting creative job',{version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{})},false),persisted.draft?'This replaces the script with a new draft. Changed scenes require planning again; prior versions and media are kept.':undefined)}><Sparkles size={16}/> {persisted.draft?'Regenerate Script':'Generate Creative Plan'}</button>}
       </>}
       {locked?(onContinue&&<button type="button" className="plan-bar-continue primary" disabled={!online||!!busy} onClick={onContinue}>Continue to Scene Production <ArrowRight size={16}/></button>)
-        :nextTab&&<button type="button" className="plan-bar-continue primary" onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>}
+        :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0} title={tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>{tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0&&<small className="muted">Next stays disabled until speech fits its scenes.</small>}</>}
       </div>
     </div>
   </section>;
