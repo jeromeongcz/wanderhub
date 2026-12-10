@@ -79,7 +79,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4317, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, imagegenClient={}, remoteEnvironment=process.env} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, imagegenClient={}, remoteEnvironment=process.env} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});

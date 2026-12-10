@@ -779,7 +779,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[]){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
-    if(c.approved)throw error(409,'Unlock the approved plan before making a new draft.');
+    // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
+    const openSceneRequest=(body.stage??null)==='scene-shots'&&!!c.staging?.scriptApproved&&Array.isArray(body.sceneIds)&&body.sceneIds.length>0&&body.sceneIds.every(sid=>!c.staging.scenes.find(s=>s.id===sid)?.planned);
+    if(c.approved&&!openSceneRequest)throw error(409,'Unlock the approved plan before making a new draft.');
     if(c.config.mode==='Manual'&&body.reuseSaved!==true)throw error(409,'Manual mode does not call an AI provider. Edit or import a draft locally.');
     const sourcesMode=body.sources===true;
     const stage=body.stage??null;
@@ -974,7 +976,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         const draft=stage?compileStage(parsed,c,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         const latest=read(id),current=projectBy(id);
-        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||latest.approved||seriesContext(current)!==continuity)
+        // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
+        const openSceneWrite=stage==='scene-shots'&&(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned);
+        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite)||seriesContext(current)!==continuity)
           throw error(409,'Project changed while the provider was working. The current plan was preserved.');
         tx(()=>{
           persist(id,{...c,draft,version:c.version+1});

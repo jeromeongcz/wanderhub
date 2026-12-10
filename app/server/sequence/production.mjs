@@ -132,7 +132,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const project=get('SELECT id,format FROM projects WHERE id=?',id);
     if(!project)throw err(404,'Project not found.');
     const {draft:savedDraft,approved,config}=creative.read(id);
-    if(!approved||!wantsSequences(config.details?.fields)||!isSequencePlan(savedDraft))throw err(409,'Approve a Creative Studio plan with shot sequences first.');
+    // CR-003: an approved plan with its scene outline opens Scene Production even before any shot is planned.
+    if(!approved||!wantsSequences(config.details?.fields)||!(isSequencePlan(savedDraft)||savedDraft?.scenes?.length>0))throw err(409,'Approve a Creative Studio plan first.');
     const {draft,recovered}=recoverArtwork(savedDraft);
     const budgetText=config.details?.fields['Asset generation budget'];
     const budget=budgetText?.trim()?Number(budgetText):Infinity;

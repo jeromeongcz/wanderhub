@@ -22,7 +22,7 @@ test('remote configuration requires exact, paired HTTPS entries and a valid opti
     assert.throws(()=>readRemoteAccess({WANDERER_ALLOWED_HOSTS:h,WANDERER_ALLOWED_ORIGINS:o}),/WANDERER_ALLOWED/);
   }
   assert.deepEqual([...readRemoteAccess({...remote,WANDERER_ALLOWED_HOSTS:host+', second.example.net',WANDERER_ALLOWED_ORIGINS:origin+', https://second.example.net'}).hosts],[host,'second.example.net']);
-  assert.equal(readPort(undefined),4317);assert.equal(readPort('4317'),4317);assert.throws(()=>readPort('65536'));
+  assert.equal(readPort(undefined),4318);assert.equal(readPort('4317'),4317);assert.throws(()=>readPort('65536'));
 });
 
 test('server dotenv loader preserves explicitly exported process settings',async t=>{
