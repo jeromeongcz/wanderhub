@@ -9,7 +9,7 @@ import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-p
 import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
 import {planSpeechRebalance,planLengthen,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
-import {renewPlanningReceipts,onlyTimingChanged} from './staged.mjs';
+import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint} from './staged.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {planAssets} from '../sequence/assets.mjs';
 import {generateLongSequencePlan} from './continuation.mjs';
@@ -628,6 +628,20 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(confirmed.length){tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();}
     return {...read(id),confirmation:{confirmed,needsAttention}};
   }
+  // Per-scene shot approval (CR-004): approves one planned scene; the approval lapses when that scene's plan changes.
+  function approveScene(id,body){
+    const p=projectBy(id),c=read(id);requireVersion(body,c);
+    if(!c.draft?.stagedPlanning)throw error(409,'Plan the scene before approving its shots.');
+    const scene=c.draft.scenes.find(s=>s.production?.id===body.sceneId);
+    if(!scene)throw error(404,'Scene not found.');
+    const status=stagedStatus(c.draft,p,c.config).scenes.find(s=>s.id===body.sceneId);
+    if(!status?.planned)throw error(409,'Plan this scene before approving its shots.');
+    const next=structuredClone(c.draft),stage=next.stagedPlanning;
+    stage.approvedScenes={...(stage.approvedScenes??{})};
+    if(body.approved===false)delete stage.approvedScenes[body.sceneId];
+    else stage.approvedScenes[body.sceneId]=scenePlanFingerprint(scene);
+    tx(()=>{persist(id,{...c,draft:next,version:c.version+1});});publish();return read(id);
+  }
   function approve(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     if(c.approved)return c;
@@ -779,7 +793,10 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[]){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
-    if(c.approved)throw error(409,'Unlock the approved plan before making a new draft.');
+    // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
+    const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
+    const openSceneRequest=(body.stage??null)==='scene-shots'&&!!c.staging?.scriptApproved&&requestedScenes.length>0&&requestedScenes.every(sid=>!c.staging.scenes.find(s=>s.id===sid)?.planned);
+    if(c.approved&&!openSceneRequest)throw error(409,'Unlock the approved plan before making a new draft.');
     if(c.config.mode==='Manual'&&body.reuseSaved!==true)throw error(409,'Manual mode does not call an AI provider. Edit or import a draft locally.');
     const sourcesMode=body.sources===true;
     const stage=body.stage??null;
@@ -974,7 +991,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         const draft=stage?compileStage(parsed,c,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         const latest=read(id),current=projectBy(id);
-        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||latest.approved||seriesContext(current)!==continuity)
+        // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
+        const openSceneWrite=stage==='scene-shots'&&(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned);
+        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite)||seriesContext(current)!==continuity)
           throw error(409,'Project changed while the provider was working. The current plan was preserved.');
         tx(()=>{
           persist(id,{...c,draft,version:c.version+1});
@@ -1095,7 +1114,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {confirmScenePlans,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

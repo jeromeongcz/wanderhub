@@ -10,7 +10,7 @@ export function loadLocalEnvironment(path){
   catch(e){if(e?.code!=='ENOENT')throw e;}
 }
 export function readPort(value){
-  if(value===undefined)return 4317;
+  if(value===undefined)return 4318;
   if(!/^[1-9][0-9]{0,4}$/.test(value)||Number(value)>65535)throw new Error('WANDERER_PORT must be an integer from 1 to 65535.');
   return Number(value);
 }

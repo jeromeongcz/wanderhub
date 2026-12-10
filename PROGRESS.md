@@ -1,3 +1,18 @@
+## Stabilization: code review verification and Batch 1 (2026-12-10) — branch feature/scene-first-stabilization
+
+Status: Batch 1 accepted by the user (2026-12-10). Batch 2 has not been started. The stabilization branch is not merged; merge needs separate authorization.
+
+Review verified against main `7c85897`. Status per finding: Confirmed (21 of 21 confirmed or confirmed as a gap; none already fixed or not reproducible).
+
+Batch 1 (authorized; decisions taken as defaults and listed below for redirection):
+- CR-001 done. Startup no longer discovers `../Wanderer/workspace` or stops another app's launchd service. The default port is 4318. Another workspace is used only through `WANDERER_DATA_DIR`. Covered by `tests/workspace-isolation.test.mjs`. Docs and `.env.example` updated to 4318.
+- CR-003 done. Reproduced first at runtime: after creative approval, scene-shot planning returned 409 "Unlock the approved plan before making a new draft", and an approved plan with no shot plans returned 409 from Scene Production. Fixed: planning an unplanned scene no longer requires unlocking, and the job result may land while the plan stays approved; the planned scenes' content still needs a repeat approval; an approved plan with a scene outline opens Scene Production. Covered by `tests/scene-planning-after-approval.test.mjs` (2 tests).
+- CR-004 partly done (decision taken: per-scene approval). Scene Production now has a shot planning panel: each scene shows Not planned, Planned or Approved, with Approve shots, Revoke approval, and Plan or Edit shots in Creative Studio. Approval is stored per scene with a fingerprint of its plan, so re-planning lapses it (covered by `tests/scene-shot-approval.test.mjs`). Generation: an unplanned scene shows Generate shots in Scene Production, behind a confirmation. It runs the same creative generation for that one scene (the planner-free path; the server accepts a single scene id while the plan is approved, and only for unplanned scenes). Editing still happens in Creative Studio's scenes tab, which opens with that scene selected. Not browser-tested: the Generate button only appears for staged plans, and the browser fixture is not staged (the server path is tested in scene-shot-approval.test.mjs).
+
+Decisions taken as defaults (redirect if wrong): CR-002 documented as a limitation until Wanderer participates; CR-009 deletion of assets used by approved versions to be blocked, not archived; CR-021 `engines` stays `>=24`; CR-007 deferred until the production motion method is chosen.
+
+Verification: `npm test` 500 tests, 497 pass; one macOS narrator test timed out in the full run and passed alone twice (timing under load). `npm run test:browser` 15 of 15; CI browser suites and the Phase 10 browser suites pass.
+
 ## Scene-first Phase 10: six sequential Scene Production steps (2026-12-10) — branch feature/scene-first-phase-10
 
 Status: accepted by the user at the phase boundary (2026-12-10). Not merged; merge needs separate authorization.
