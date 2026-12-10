@@ -247,6 +247,11 @@ try {
   const warningDraft=structuredClone(recovered.draft);
   delete warningDraft.stagedPlanning;
   warningDraft.title='Warning-only motion repair';
+  // The fixture is intentionally ready for motion review, including visual identity approval.
+  if(warningDraft.artDirection)warningDraft.artDirection.approved=true;
+  for(const c of warningDraft.characters??[])if(c.identity)c.identity.approved=true;
+  for(const e of warningDraft.environments??[])if(e.identity)e.identity.approved=true;
+  for(const p of warningDraft.props??[])p.approved=true;
   const envId=warningDraft.environments[0].identity.id;
   for(const s of warningDraft.scenes){
     const q=s.production.shots[0],seq=q.sequences.find(x=>x.fullFrame);
