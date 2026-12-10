@@ -380,6 +380,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const id=deleteAsset[1];expect(get('SELECT id FROM assets WHERE id=?',id),'Asset');
       // CR-009: artwork that an approved composition still holds cannot be deleted; the snapshot is JSON, so foreign keys do not see it.
       if(all('SELECT snapshot FROM sequence_compose_approvals WHERE snapshot IS NOT NULL').some(row=>row.snapshot.includes(id)))throw new Fault(409,'This artwork is part of an approved composition. Revoke or replace that composition before deleting it.');
+      if(get('SELECT 1 FROM sequence_scene_versions WHERE instr(snapshot,?)>0 LIMIT 1',JSON.stringify(id)))throw new Fault(409,'This media is retained by an approved scene version. Keep the historical version or delete the owning project explicitly.');
       const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(row=>row.name);
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       tx(()=>{
