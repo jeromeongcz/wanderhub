@@ -15,7 +15,7 @@ import { sceneTiming } from './speech-timing.ts';
 
 export type Area='research'|'script'|'scenes'|'identity'|'review';
 export type Repairability='local'|'review'|'creative'|'dependency';
-export type Issue={id?:string;repairability?:Repairability;repairId?:string;severity:'Blocking'|'Warning'|'Info'|'Unsupported'|'Unverified';area:Area;text:string;sceneId?:string;shotId?:string;sequenceId?:string;repair?:'background'|'motion';poseTiming?:true};
+export type Issue={id?:string;repairability?:Repairability;repairId?:string;severity:'Blocking'|'Warning'|'Info'|'Unsupported'|'Unverified';area:Area;text:string;sceneId?:string;shotId?:string;sequenceId?:string;repair?:'background'|'motion';poseTiming?:true;kind?:'speech'};
 export type RequirementStatus='Existing'|'Reusable'|'Required'|'Variation'|'Outdated'|'Unverified';
 type Usage={sceneId:string;shotId:string};
 export type Requirement={id:string;category:string;title:string;uses:Usage[];compatible:string[];status:RequirementStatus;fingerprint:string};
@@ -165,7 +165,8 @@ export function inspectProduction(input:Inputs){
       }
       if(q.reuseIds.some(x=>brokenLink(x,library)))add('Unverified','scenes','Artwork readiness: '+tag+q.title+' links to an unavailable or unapproved library image.',id,q.id);
       if(!config.dialogue&&q.dialogue.length)block('dialogue-disabled','review','script',tag+'remove shot dialogue or enable dialogue in the brief.',id,q.id);
-      if(speakingSeconds([q.fields.Narration??'',...q.dialogue.map(x=>x.line)].join(' '))>q.seconds)add('Warning','scenes',tag+q.title+' has more estimated speech than screen time.',id);
+      const spokenSeconds=speakingSeconds([q.fields.Narration??'',...q.dialogue.map(x=>x.line)].join(' '));
+      if(spokenSeconds>q.seconds)issues.push({severity:'Warning',area:'scenes',text:tag+q.title+': estimated speech '+spokenSeconds+'s, available screen time '+q.seconds+'s.',sceneId:id,shotId:q.id,kind:'speech'});
       if(wantsSequences(config.details?.fields)){
         const camera=sequenceCameraCapability(q.camera);
         if(camera.state==='unsupported')add('Unverified','scenes','Animation readiness: '+tag+q.title+' requests '+q.camera+'; renderer support must be resolved before production.',id,q.id);
