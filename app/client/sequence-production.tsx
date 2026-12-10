@@ -192,7 +192,9 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   const [audioFocus,setAudioFocus]=useState(false);
   // Scene shot planning (CR-004): per-scene approval is shown here; editing opens Creative Studio at that scene.
   const [planningOpen,setPlanningOpen]=useState(false);
-  useEffect(()=>{if(audioFocus)document.querySelector<HTMLElement>('audio')?.closest<HTMLElement>('section,div')?.scrollIntoView({block:'center'});},[audioFocus,tab,view]);
+  // CR-013: search only this production's own root, never the whole document (other scenes or pages can hold audio too).
+  const productionRoot=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(audioFocus)productionRoot.current?.querySelector<HTMLElement>('audio')?.closest<HTMLElement>('section,div')?.scrollIntoView({block:'center'});},[audioFocus,tab,view]);
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   const sceneIds=new Set(scenes.map(s=>s.id));
@@ -471,7 +473,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))}
     onGenerate={options=>generate({...use,...options} as Parameters<typeof generate>[0],1,true,done)}/>;
   // Scene Production: scene navigator on the left, the workspace on the right. Composition review keeps its single column.
-  return <div className={reviewOnly?undefined:'scene-production'}>
+  return <div ref={productionRoot} className={reviewOnly?undefined:'scene-production'}>
     {!reviewOnly&&sheet&&(sheet.shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={sheet.shots.map(q=>({...q,approved:!!(sheet.approvals?.shots??[]).find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals?.compose} scene={scene} shot={shot} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}
       onShot={id=>{setShot(id);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}/>}
