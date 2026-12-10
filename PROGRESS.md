@@ -1,3 +1,16 @@
+## CR-004: scene and shot planning inside Scene Production (2026-12-10) — branch feature/scene-first-cr-004
+
+Status: code complete and typechecked. Browser verification not yet run: the Mac is at memory warning level, and the browser suites need a rebuilt client. Stacked on `feature/scene-first-cr-002`. Not merged.
+
+- Before: the Scene & Shot Planning step in Scene Production had a button that sent the user back to Creative Studio (`jump(0)`).
+- After: `CreativePlanner` takes `scopedTab`, `sceneIndex` and `onSceneChange`. With `scopedTab="scenes"`, the planner shows only the scene and shot plan, and its header and tab bar are hidden. The selected scene comes from Scene Production. Story, script and brief stay in Creative Studio.
+- `studio.tsx`: the planner element is built once in `renderPlanner(scope?)`. Creative Studio calls it without a scope, as before. Scene Production receives `renderPlanner` and calls it with the selected scene.
+- `sequence-production.tsx`: when `renderPlanner` is provided, the Planning step shows the embedded planner under the scene list (`.seq-planning-editor`) and no longer shows the redirect button. The per-scene approval controls are unchanged.
+- No planning engine was duplicated: generation, editing, review and approval all use the existing planner code.
+- Test updated: `tests/browser-simple-steps.mjs` expects the embedded editor and no redirect button. It has not been run yet.
+- Verification so far: typecheck passes.
+- Still to do when memory allows: rebuild the client, run `browser-simple-steps`, `browser-scene-navigator`, `browser-sequence-controls` and the Creative Studio browser suites, and check the planning actions in the browser. Also run the full unit suite.
+
 ## CR-002: machine-wide heavy-job lock, WanderHub side (2026-12-10) — branch feature/scene-first-cr-002
 
 Status: implemented for WanderHub. Partly done: the original Wanderer does not read the lock file, so that combination is still not prevented. Documented as a limitation.
