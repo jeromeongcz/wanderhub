@@ -16,7 +16,7 @@ export function loopbackUrl(value){
   let url;
   try{url=new URL(String(value));}catch{throw new ImageGenError(400,'Enter the ComfyUI address, for example http://127.0.0.1:8188.','bad_url');}
   if(url.protocol!=='http:')throw new ImageGenError(400,'The ComfyUI address must start with http://.','bad_url');
-  if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname))throw new ImageGenError(400,'Wanderer only connects to ComfyUI on this computer (127.0.0.1 or localhost).','bad_url');
+  if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname))throw new ImageGenError(400,'WanderHub only connects to ComfyUI on this computer (127.0.0.1 or localhost).','bad_url');
   if(url.username||url.password)throw new ImageGenError(400,'The ComfyUI address cannot contain a user name or password.','bad_url');
   return url.origin;
 }

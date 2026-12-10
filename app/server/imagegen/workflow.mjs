@@ -41,7 +41,7 @@ export function buildWorkflow({checkpoint,positive,negative,width,height,seed,st
   };
   if(reference){
     const {filename,adapter,clip,weight}=reference;
-    if(typeof filename!=='string'||!/^wanderer-ref-[0-9a-f-]{36}\.(png|jpg|webp) \[temp\]$/.test(filename))throw new Error('Reference is not a Wanderer temporary image.');
+    if(typeof filename!=='string'||!/^wanderer-ref-[0-9a-f-]{36}\.(png|jpg|webp) \[temp\]$/.test(filename))throw new Error('Reference is not a WanderHub temporary image.');
     if(typeof adapter!=='string'||!/(^|[\\/])ip-adapter-plus_sdxl_vit-h\.safetensors$/i.test(adapter))throw new Error('Use the SDXL Plus ViT-H adapter.');
     if(typeof clip!=='string'||!/(^|[\\/])CLIP-ViT-H-14-laion2B-s32B-b79K\.safetensors$/i.test(clip))throw new Error('Use the matching CLIP Vision ViT-H encoder.');
     limit(weight,.05,1.25,'Reference strength');

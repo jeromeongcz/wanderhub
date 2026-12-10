@@ -183,7 +183,7 @@ export function createArtwork({store,media,publish}){
         p.premise?`Project brief: ${p.premise.slice(0,1400)}`:'Use a clear subject, a distinct foreground, midground and background, and intentional framing.',
       setting?`Environment: ${setting.description}`:'',
       ...cast.map(c=>`Character ${c.name}: ${c.description}`),
-      'Keep major subjects comfortably in frame and use consistent lighting. Import the returned picture in Wanderer.',
+      'Keep major subjects comfortably in frame and use consistent lighting. Import the returned picture in WanderHub.',
     ].filter(Boolean).join('\n\n')};
   }
   return {list,layers,jobIds,detach(sceneId,itemId){scene(sceneId);run('DELETE FROM artwork_layers WHERE scene_id=? AND item_id=?',sceneId,itemId);publish();return {};},promote,approve,attach,generate,prompt,

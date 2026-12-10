@@ -32,7 +32,7 @@ export async function discoverRegistry(names,folders=[],customStyles={}){
 }
 export function routeCheckpoint({registry,override,overrideScope='Asset',project,style,global}){
  const exact=value=>registry.find(r=>(r.filename===value)&&r.compatible)??registry.find(r=>r.id===value&&r.compatible);
- for(const [value,reason] of [[override,overrideScope+' override'],[project,'Project override']])if(value){const row=exact(value);if(!row)throw new Error(reason+' checkpoint is not installed or incompatible. Wanderer never downloads models automatically.');if(!row.styles.includes(style))throw new Error(reason+' checkpoint does not declare support for '+style+'. Choose a compatible checkpoint.');return {...row,reason};}
+ for(const [value,reason] of [[override,overrideScope+' override'],[project,'Project override']])if(value){const row=exact(value);if(!row)throw new Error(reason+' checkpoint is not installed or incompatible. WanderHub never downloads models automatically.');if(!row.styles.includes(style))throw new Error(reason+' checkpoint does not declare support for '+style+'. Choose a compatible checkpoint.');return {...row,reason};}
  const preferred=renderingStyleByName(style)?.recommendedModels.includes('animagine')?['animagine','sdxl']:['Photorealistic','Documentary'].includes(style)?['juggernaut','realvis','sdxl']:['dreamshaper','sdxl'];
  const def=exact(global);if(def&&def.styles.includes(style))return {...def,reason:'Compatible global default'};
  const warning=global?'Global checkpoint preference '+global+(def?' does not support '+style:' is not installed or verified')+'. A compatible automatic checkpoint was selected.':null;

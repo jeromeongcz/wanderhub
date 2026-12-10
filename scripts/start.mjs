@@ -32,27 +32,27 @@ async function stopOwnedServer(){
   const command=(await exec('ps',['-p',String(pid),'-o','command='])).stdout.trim();
   const files=(await lsof(['-nP','-Fn','-p',String(pid)])).split('\n');
   if(!files.includes('n'+database)&&!files.includes('n'+database+'-wal')&&!files.includes('n'+database+'-shm'))
-    throw new Error(`Port ${port} belongs to another app or Wanderer workspace. Stop it manually before starting this one.`);
+    throw new Error(`Port ${port} belongs to another app or WanderHub workspace. Stop it manually before starting this one.`);
   const expected=resolve(root,'app/server/index.mjs');
   if(command.includes('/app/server/index.mjs')&&!command.includes(expected))
-    throw new Error(`Port ${port} is running a different Wanderer checkout. Start that checkout instead; this one will not stop it.`);
+    throw new Error(`Port ${port} is running a different WanderHub checkout. Start that checkout instead; this one will not stop it.`);
   const livePage=await fetch(`http://127.0.0.1:${port}`,{signal:AbortSignal.timeout(3000)});
   const localPage=await readFile(join(root,'dist','index.html'),'utf8');
   if(!livePage.ok||(await livePage.text()).trim()!==localPage.trim())
-    throw new Error(`Port ${port} is serving a different Wanderer checkout. Start that checkout instead; this one will not stop it.`);
-  console.log(`Stopping this Wanderer server (${pid})…`);
+    throw new Error(`Port ${port} is serving a different WanderHub checkout. Start that checkout instead; this one will not stop it.`);
+  console.log(`Stopping this WanderHub server (${pid})…`);
   process.kill(pid,'SIGTERM');
   for(let attempt=0;attempt<60;attempt++){
     if(!await listener())return;
     await delay(250);
   }
-  throw new Error(`Wanderer did not release port ${port}. Stop process ${pid} manually and try again.`);
+  throw new Error(`WanderHub did not release port ${port}. Stop process ${pid} manually and try again.`);
 }
 
 await stopOwnedServer();
 const server=await start({port,dir,machineLock:true});
 const url=`http://127.0.0.1:${server.port}`;
-console.log(`Wanderer is ready at ${url}`);
+console.log(`WanderHub is ready at ${url}`);
 if(process.env.WANDERER_NO_BROWSER!=='1'){
   try{await exec('open',[url]);}
   catch(error){console.warn(`Could not open the browser automatically: ${error.message}`);}

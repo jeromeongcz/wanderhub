@@ -289,8 +289,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   async function dispatch(req,res) {
     if (!ready || closing) throw new Fault(503,'Studio is shutting down.');
     const access=requestAccess(req,addr.port,development,remoteAccess);
-    if(access==='host')throw new Fault(403,'Use the local Wanderer address or a configured private HTTPS address.');
-    if(access==='origin')throw new Fault(403,'Request is not from Wanderer.');
+    if(access==='host')throw new Fault(403,'Use the local WanderHub address or a configured private HTTPS address.');
+    if(access==='origin')throw new Fault(403,'Request is not from WanderHub.');
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
@@ -585,7 +585,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       return reply(res,200,match[2]==='update'?requirements.update(match[1],body):match[2]==='delete'?requirements.remove(match[1]):match[2]==='adopt'?requirements.adopt(match[1],body):await requirements.approve(match[1],body));
     }
     if(method==='POST'&&idRoute('imagegen/results','/(edit-cutout|remove-background|refine-cutout)').test(p))
-      throw new Fault(410,'Wanderer no longer makes cutouts. Saved artwork is unchanged.');
+      throw new Fault(410,'WanderHub no longer makes cutouts. Saved artwork is unchanged.');
     match=idRoute('imagegen/results','/(use|unuse|discard|restore)').exec(p);
     if(method==='POST'&&match)return reply(res,200,match[2]==='use'?imagegen.use(match[1]):match[2]==='unuse'?imagegen.unuse(match[1]):match[2]==='restore'?imagegen.restore(match[1]):imagegen.discard(match[1]));
     match=idRoute('jobs','/image-retry').exec(p);
@@ -641,8 +641,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     dispatch(req,res).catch(err=>{
       if (res.destroyed) return;
       if (res.headersSent) { res.destroy(); return; }
-      if (!err.status) console.error('[Wanderer]',err.code ?? err.name);
-      reply(res,err.status ?? 500,{error: err.status?err.message:'Wanderer could not complete the request.'});
+      if (!err.status) console.error('[WanderHub]',err.code ?? err.name);
+      reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.'});
     });
   });
   server.requestTimeout=5*60_000;
@@ -655,9 +655,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     tx(() => {
       // Image-generation jobs are recovered by their own engine, which can reattach to ComfyUI.
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running' AND j.id NOT IN (SELECT job_id FROM imagegen_jobs)")) {
-        const detail=job.sequence_operation?'Wanderer stopped during this sequence operation. Completed work was kept; retry the saved operation.':
-          job.scene_import?'Wanderer stopped before the file was saved. Select the same file to retry this import.':
-          'Wanderer stopped during this operation. Open the affected workspace to start it again.';
+        const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':
+          job.scene_import?'WanderHub stopped before the file was saved. Select the same file to retry this import.':
+          'WanderHub stopped during this operation. Open the affected workspace to start it again.';
         run("UPDATE jobs SET state='interrupted', stage='Interrupted', detail=?, updated=? WHERE id=?",detail,Date.now(),job.id);
         notice(job.id,job.scene_import?'Import interrupted':'Local operation interrupted',detail);
       }
@@ -692,6 +692,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   loadLocalEnvironment(join(mainDir,'.env'));
   const server=await start({port:readPort(process.env.WANDERER_PORT),development:process.argv.includes('--dev'),dir:process.env.WANDERER_DATA_DIR || undefined,machineLock:true});
-  console.log(`Wanderer listening on http://127.0.0.1:${server.port}`);
+  console.log(`WanderHub listening on http://127.0.0.1:${server.port}`);
   for (const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>void server.close());
 }

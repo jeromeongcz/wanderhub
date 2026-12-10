@@ -98,7 +98,7 @@ async function inScratch(fn){
 // good runs off, so a generation now gets twenty. It can be cancelled from Jobs at any time.
 export const generationMinutes=20;
 const generationMs=generationMinutes*60_000;
-const tooSlow=name=>new CreativeError(504,`${name} was still writing after ${generationMinutes} minutes, so Wanderer stopped it. Nothing was saved. Ask for fewer shots per scene or a lower reasoning level, then try again.`,'timeout');
+const tooSlow=name=>new CreativeError(504,`${name} was still writing after ${generationMinutes} minutes, so WanderHub stopped it. Nothing was saved. Ask for fewer shots per scene or a lower reasoning level, then try again.`,'timeout');
 
 export function command(bin,args,{cwd,env,input='',signal,timeoutMs=generationMs,name='The provider',failure}){
   return new Promise((resolve,reject)=>{
@@ -145,7 +145,7 @@ async function readCodexCatalog(){
         send({id:2,method:'account/read',params:{refreshToken:false}});
       }else if(v.id===2){
         if(!['chatgpt','chatgptAuthTokens'].includes(v.result?.account?.type))
-          return done(unavailable('Use Codex signed in with ChatGPT. Wanderer does not use Codex API-key billing.'));
+          return done(unavailable('Use Codex signed in with ChatGPT. WanderHub does not use Codex API-key billing.'));
         next();
       }else if(v.id===3){
         const rows=v.result?.data;
@@ -160,7 +160,7 @@ async function readCodexCatalog(){
         if(cursor&&++page<8)next();else done();
       }
     });
-    send({id:1,method:'initialize',params:{clientInfo:{name:'wanderer',title:'Wanderer',version:'0.2.0'}}});
+    send({id:1,method:'initialize',params:{clientInfo:{name:'wanderer',title:'WanderHub',version:'0.2.0'}}});
   }));
 }
 const extensions={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
@@ -191,7 +191,7 @@ async function codexGenerate(route,prompt,schema,maxOutput,signal,images=[]){
 const claudeOptions=(cwd,signal)=>({
   cwd,env:{...envBase(),DISABLE_TELEMETRY:'1',DISABLE_NONESSENTIAL_MODEL_CALLS:'1'},
   tools:[],settingSources:[],mcpServers:{},strictMcpConfig:true,persistSession:false,maxTurns:1,
-  canUseTool:async()=>({behavior:'deny',message:'Wanderer planning is text-only.'}),abortController:signal,
+  canUseTool:async()=>({behavior:'deny',message:'WanderHub planning is text-only.'}),abortController:signal,
 });
 async function sdk(){
   try{return await import('@anthropic-ai/claude-agent-sdk');}
@@ -300,7 +300,7 @@ async function routerGenerate(fetcher,getKey,route,prompt,schema,maxOutput,signa
   if(images.length)throw invalid('OpenRouter Free cannot review pictures yet. Choose Codex or Claude Code for Quality review.');
   if(!slugPattern.test(route.model)||route.reasoning!=='default')throw invalid('Select a verified OpenRouter Free model and provider-default reasoning.');
   const key=getKey();
-  if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local Wanderer server.');
+  if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local WanderHub server.');
   const list=await routerCatalog(fetcher);
   if(!list.some(m=>m.id===route.model))throw unavailable('The selected model is no longer listed as free.');
   const path=route.model.split('/').map(encodeURIComponent).join('/');
@@ -343,7 +343,7 @@ export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER
       catalog:()=>routerCatalog(fetcher),
       connect:async(candidate)=>{
         const key=candidate??getKey();
-        if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local Wanderer server.');
+        if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local WanderHub server.');
         const result=await routerRequest(fetcher,'/key',{key});
         if(!result?.data||typeof result.data!=='object')throw unavailable('OpenRouter did not confirm this API key.');
         if(result.data.is_management_key===true||result.data.is_provisioning_key===true)
