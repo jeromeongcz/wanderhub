@@ -7,7 +7,7 @@ export type StepStatus='Not started'|'In progress'|'Needs attention'|'Ready'|'Ap
 export type CorrectionAction='rebalance'|'manual-timing'|'lengthen'|'edit-script';
 
 export type TimedScene={title:string;seconds:number;narration:string;dialogue:{line:string}[];production?:{shots:TimedShot[]}|null};
-export type TimedShot={title:string;seconds:number;narration?:string;dialogue?:{line:string}[]};
+export type TimedShot={id?:string;title:string;seconds:number;narration?:string;dialogue?:{line:string}[]};
 
 export type SpeechDeficit={sceneIndex:number;sceneTitle:string;allocated:number;speech:number;deficit:number};
 export type ShotDeficit={sceneIndex:number;shotIndex:number;shotTitle:string;allocated:number;speech:number;deficit:number};
@@ -43,6 +43,28 @@ export type CreativeReadiness={
 
 const seconds=(n:number)=>`${n}s`;
 
+/** One shot's speech against its own duration, or null when it fits (exact fit included). The single shot-level check. */
+export function shotSpeechDeficit(shot:TimedShot){
+  const speech=estimateSeconds([shot.narration??'',...(shot.dialogue??[]).map(x=>x.line)].join(' '));
+  const d=compareTiming(shot.seconds,speech);
+  return d.deficit>0?{speech,deficit:d.deficit}:null;
+}
+
+/** Production shot IDs whose speech overflows their duration. Such a shot cannot be newly approved, and composition and export exclude it. */
+export function timingBlockedShotIds(scenes:TimedScene[]){
+  const ids=new Set<string>();
+  for(const scene of scenes)for(const shot of scene.production?.shots??[])if(shot.id&&shotSpeechDeficit(shot))ids.add(shot.id);
+  return ids;
+}
+
+/** The script-level block shared by the client and the server, or null when no scene overflows. */
+export function scriptSpeechMessage(scenes:TimedScene[]){
+  const r=evaluateCreativeReadiness({scenes,scriptApproved:false});
+  if(!r.sceneSpeech.length)return null;
+  const n=r.sceneSpeech.length;
+  return `${n} scene${n===1?'':'s'} ${n===1?'needs':'need'} ${r.totalDeficit}s more speech time (estimated). Fix the timing in Speech & Timing (preview rebalance, manual timing or lengthen the video) or edit the script, then approve again. Nothing was changed.`;
+}
+
 export function evaluateCreativeReadiness(input:ReadinessInput):CreativeReadiness{
   const sceneSpeech:SpeechDeficit[]=[];
   const shotSpeech:ShotDeficit[]=[];
@@ -50,9 +72,8 @@ export function evaluateCreativeReadiness(input:ReadinessInput):CreativeReadines
     const t=sceneTiming(scene);
     if(t.deficit>0)sceneSpeech.push({sceneIndex,sceneTitle:scene.title,allocated:t.allocated,speech:t.speech,deficit:t.deficit});
     (scene.production?.shots??[]).forEach((shot,shotIndex)=>{
-      const speech=estimateSeconds([shot.narration??'',...(shot.dialogue??[]).map(x=>x.line)].join(' '));
-      const d=compareTiming(shot.seconds,speech);
-      if(d.deficit>0)shotSpeech.push({sceneIndex,shotIndex,shotTitle:shot.title,allocated:shot.seconds,speech,deficit:d.deficit});
+      const d=shotSpeechDeficit(shot);
+      if(d)shotSpeech.push({sceneIndex,shotIndex,shotTitle:shot.title,allocated:shot.seconds,speech:d.speech,deficit:d.deficit});
     });
   });
   const totalDeficit=sceneSpeech.reduce((n,x)=>n+x.deficit,0);

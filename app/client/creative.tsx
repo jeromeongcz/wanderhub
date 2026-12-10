@@ -159,7 +159,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
   const [confirmed,setConfirmed]=useState(false);
-  const [rememberedTab,setTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
+  const [rememberedTab,setRememberedTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
   const tab=scopedTab??rememberedTab;
   const [refineOpen,setRefineOpen]=useState(false);
   const [allRenderingStyles,setAllRenderingStyles]=useState(false);
@@ -184,6 +184,14 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const scriptLocked=!!staging?.scriptApproved;
   // Phase 2: one readiness result for the stepper, the gate and the completion labels. Recalculated on every render from the draft.
   const readiness=evaluateCreativeReadiness({scenes:draft?.scenes??[],scriptApproved:scriptLocked});
+  // Phase 3: while the script's speech overflows, the forward workspaces stay closed. Speech & Timing, Script Writing and Research stay open for corrections.
+  const speechGate=!scriptLocked&&readiness.sceneSpeech.length>0;
+  const tabBlocked=(id:Tab)=>speechGate&&(id==='identity'||id==='scenes'||id==='review');
+  const [navNotice,setNavNotice]=useState('');
+  // Every tab change goes through the gate: the top stepper, Next, and the shortcuts that call setTab.
+  const setTab=(next:Tab)=>{if(tabBlocked(next)){setNavNotice('Visual Identity, Scene & Shot Planning and Review open once the script’s speech fits its scenes. Use Speech & Timing or Script Writing to correct it.');return;}setNavNotice('');setRememberedTab(next);};
+  // A restored tab that the gate closes is replaced by the script, so a remembered view cannot bypass the gate.
+  useEffect(()=>{if(!scopedTab&&tabBlocked(rememberedTab))setRememberedTab('script');},[rememberedTab,speechGate]);
   // Approval needs the approved script and scene outlines. Each scene's shots are planned per scene and may stay open.
   const stagePending=!!staging&&!staging.scriptApproved;
   const plannedCount=staging?.scenes.filter(x=>x.planned).length??0;
@@ -639,7 +647,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <li key={label} className={done?'done':''}><span aria-hidden="true">{done?<Check size={13}/>:i+1}</span>{label}</li>)}</ol>
     </header>
     <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections" hidden={!!scopedTab}>{tabs.map(([id,label,Icon],i)=>
-      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)} title={id==='review'&&stagePending?'Approve the script first.':undefined} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
+      <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)||tabBlocked(id)} title={id==='review'&&stagePending?'Approve the script first.':tabBlocked(id)?'Speech overflows a scene. Fix the timing in Speech & Timing first.':undefined} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?(readiness.script.correctionNeeded?'Approved · Timing needs correction':'Approved'):persisted.draft?(readiness.sceneSpeech.length?'Timing needs correction':'Review script'):'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
+    {speechGate&&<p className="message" role="status">Speech overflows a scene’s duration, so Visual Identity, Scene & Shot Planning and Review are locked. Speech & Timing and Script Writing stay open for corrections.</p>}
+    {navNotice&&<p className="muted" role="status">{navNotice}</p>}
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}
     {feedback&&<p role="status">{feedback}</p>}
@@ -1112,7 +1122,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
         ?<button type="button" className="plan-bar-save" disabled={disabled||stale} onClick={()=>void send('unlock','Unlocking draft',{version:seenVersion})}>Unlock draft for editing</button>
-        :<button type="button" className="primary approve-button plan-bar-approve" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)}
+        :<button type="button" className="primary approve-button plan-bar-approve" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows a scene’s duration. Fix the timing first.':undefined}
           onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed})}><Check size={16}/> Approve plan</button>)}
       {tab==='review'&&draft&&!locked&&pendingScenePlans>0&&<button type="button" className="plan-bar-save" disabled={disabled||stale} title="Re-checks saved scene plans locally. Scenes that still fail are listed; nothing is regenerated or approved." onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes · No AI</button>}
       {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)}
@@ -1127,7 +1137,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         :<button className="primary generate-button ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={genDisabled||!route||!!routeLimited} onClick={()=>confirmAi(route,persisted.draft?'Regenerate the plan with AI?':'Generate the plan with AI?',[newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief and story notes (and checked sources) in one request.',...(currentProduction?[`Current saved plan: ${currentProduction.scenes} scenes, ${currentProduction.shots} shots, ${currentProduction.sequences} sequences and ${currentProduction.actions} structured actions.`,`Existing artwork history: ${images?.length??0} generated image candidates currently listed.`,`Regeneration creates a new draft and preserves the saved plan version, project media and artwork history. Compatible artwork may be reused; changed shot requirements may need review or new images.`]:[]),'Returns the complete narrative and script only. Scenes & shots are generated separately after script approval.'],persisted.draft?'Regenerate Script':'Generate Script',()=>newVideo?newVideo.generate(config):void send('generate',persisted.draft?'Regenerating creative plan':'Starting creative job',{version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{})},false),persisted.draft?'This replaces the script with a new draft. Changed scenes require planning again; prior versions and media are kept.':undefined)}><Sparkles size={16}/> {persisted.draft?'Regenerate Script':'Generate Creative Plan'}</button>}
       </>}
       {locked?(onContinue&&<button type="button" className="plan-bar-continue primary" disabled={!online||!!busy} onClick={onContinue}>Continue to Scene Production <ArrowRight size={16}/></button>)
-        :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0} title={tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>{tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0&&<small className="muted">Next stays disabled until speech fits its scenes.</small>}</>}
+        :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={tabBlocked(nextTab[0])} title={tabBlocked(nextTab[0])?'Speech overflows a scene’s duration. Fix the timing first.':undefined} onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>{tab==='script'&&!scriptLocked&&readiness.sceneSpeech.length>0&&<small className="muted">Next stays disabled until speech fits its scenes.</small>}</>}
       </div>
     </div>
   </section>;
