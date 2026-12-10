@@ -153,7 +153,7 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning,onApproveScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
@@ -486,6 +486,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
           <div className="inline">
             {planning.approvable&&s.planned&&!s.approved&&onApproveScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,true)}>Approve shots</button>}
             {planning.approvable&&s.approved&&onApproveScene&&<button type="button" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,false)}>Revoke approval</button>}
+            {planning.approvable&&!s.planned&&onGenerateScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>setAsking({title:`Plan shots for ${s.title}?`,confirm:'Confirm generation',run:()=>onGenerateScene(s.id),lines:['One AI request plans this scene\'s shots. Other scenes and approved shots are kept.','Uses the AI route set in AI settings.']})}>Generate shots</button>}
             {onPlanShots&&<button type="button" disabled={!!work} onClick={()=>onPlanShots(i)}>{s.planned?'Edit shots in Creative Studio':'Plan shots in Creative Studio'}</button>}
           </div>
         </li>)}</ol>

@@ -794,7 +794,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[]){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
-    const openSceneRequest=(body.stage??null)==='scene-shots'&&!!c.staging?.scriptApproved&&Array.isArray(body.sceneIds)&&body.sceneIds.length>0&&body.sceneIds.every(sid=>!c.staging.scenes.find(s=>s.id===sid)?.planned);
+    const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
+    const openSceneRequest=(body.stage??null)==='scene-shots'&&!!c.staging?.scriptApproved&&requestedScenes.length>0&&requestedScenes.every(sid=>!c.staging.scenes.find(s=>s.id===sid)?.planned);
     if(c.approved&&!openSceneRequest)throw error(409,'Unlock the approved plan before making a new draft.');
     if(c.config.mode==='Manual'&&body.reuseSaved!==true)throw error(409,'Manual mode does not call an AI provider. Edit or import a draft locally.');
     const sourcesMode=body.sources===true;
