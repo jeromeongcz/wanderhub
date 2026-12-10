@@ -1,4 +1,9 @@
 # Four-step production workflow
+
+## Scene Production V2 — approved target (2026-12-10)
+
+The [V2 specification](docs/SCENE-PRODUCTION-REDESIGN.md) supersedes conflicting target workflows below. Creative Studio exclusively owns scene/shot planning and speech timing, including individual scene planning. Scene Production executes approved plans through Reference Artwork → Artwork & Keyframes → Motion & Animation → Audio & Effects → Scene Preview & Approval. Scenes remain independently producible; blocked dependencies affect only relevant actions. Video Production assembles pinned approved scene versions and project-wide music; Publish & Export owns final delivery. Existing implementation descriptions below are historical/current-state evidence, not V2 completion claims. Application migration and tests are pending.
+
 Creative Studio → Scene Production → Video Production → Publish & Export. The stepper shows exactly these four steps. Internal tabs are separate from the stepper and keep their unsaved state while you switch between them.
 
 ## V6 target and current transition
