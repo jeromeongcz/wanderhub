@@ -78,3 +78,28 @@ Status: implemented; stopped at the Phase 2 review gate. Browser checks not run.
 - **Copy.** The warnings-only wording is replaced in the rebalance dialog, the timing workspace and the script warning panel.
 - **Tests.** `creative-readiness` 7, `speech-duration` and `speech-timing` pass (17 in total). Typecheck passes.
 - **Not done here.** The server does not reject approval yet (Phase 4). Gate and navigation browser tests (Phase 5).
+
+## Phases 3 and 4 record: navigation and server enforcement
+
+Status: implemented on `feature/stepper-enforcement-navigation`; stopped at the review gate. Not merged. Browser checks not run.
+
+**Server (Phase 4)**
+- Script approval (`approveScript`) and final creative approval (`approve`) refuse speech overflow with the shared message (`scriptSpeechMessage`): the scene count, the seconds needed, and the correction options. Nothing is changed.
+- Shot production approval refuses a timing-blocked shot (`timingBlockedShotIds`). Its historical approval is kept and reported as unready, with its reason. Other shots in the scene are unaffected (D2).
+- Composition approval and full-project export treat a timing-blocked shot as not visually approved, so it cannot be included.
+- Scene export refuses a scene with a timing-blocked shot.
+- Approved projects with overflow are not revoked (D1). The rules apply when the affected content is approved again.
+
+**Navigation (Phase 3)**
+- While the script's speech overflows, Visual Identity, Scene & Shot Planning and Review are disabled on the top stepper. Speech & Timing, Script Writing and Research stay open.
+- Every tab change goes through one gate (`setTab`), so Next, the shortcuts, and the restored remembered tab all follow it. A restored blocked tab falls back to the script.
+- Next, Approve plan and the tabs show their reasons, and the gate message is shown above the stepper.
+- Unsaved edits survive switching between allowed workspaces, because the tabs keep their state.
+
+**Tests**
+- `tests/stepper-speech-gate.test.mjs` (new, 3 pass): the shared messages and shot checks, and a server script approval refused while speech overflows and allowed once it fits.
+- `creative-readiness` 7 pass. Regression set (creative, sequence, approval and speech suites): 86 pass, 2 voice skips. Typecheck passes.
+
+**Not verified**
+- The stepper, the gate messages and the mobile layout in a browser (Phase 5).
+- Export and composition on a real project with a timing-blocked shot.

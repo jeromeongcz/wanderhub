@@ -1,3 +1,12 @@
+## Creative Studio stepper validation, Phases 3 and 4: navigation and server enforcement (2026-12-10) — branch feature/stepper-enforcement-navigation
+
+Status: implemented; stopped at the review gate. Not merged. Browser checks not run.
+
+- Server: script approval and final creative approval refuse speech overflow with the shared message. A timing-blocked shot cannot be newly approved; composition and scene export exclude it. Approved projects are not revoked.
+- Navigation: one gate on every tab change (top stepper, Next, shortcuts, restored tab). Visual Identity, Scenes and Review are locked while the script's speech overflows; Speech & Timing and earlier steps stay open. Reasons shown.
+- Tests: `stepper-speech-gate` 3 pass; regression set 86 pass, 2 voice skips. Typecheck passes.
+- Open: browser checks; Phase 5.
+
 ## Creative Studio stepper and approval validation, Phase 1: shared readiness evaluator (2026-12-10) — branch feature/creative-step-readiness
 
 Status: implemented; stopped at the Phase 1 review gate. Not merged.

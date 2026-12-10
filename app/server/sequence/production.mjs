@@ -19,6 +19,7 @@ import {openingGate} from './opening-gate.mjs';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
+import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
@@ -972,6 +973,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     const creativeState=creative.read(id);
     if(!creativeState.approved||!has(id)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
+    const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
     const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id)]);
     const cached=approvalCache.get(id);
     if(cached?.version===creativeState.version&&cached.refs===refs&&cached.fps===fps)return cached.value;
@@ -980,6 +982,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       try{
         const compiled=compile(id,{shotId:q.id},loaded,fps)[0];
         const fingerprint=shotSignature(compiled);
+        // Phase 4 (D2): a shot whose speech overflows its duration cannot be newly approved. Its historical approval is kept as recorded.
+        if(timingBlocked.has(q.id))return {id:q.id,sceneId:q.sceneId,approved:prior.get(q.id)===fingerprint,ready:false,timingBlocked:true,fingerprint,
+          reason:'Speech overflows this shot’s duration. Fix the shot timing in Speech & Timing before approving it.',scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
         if(loaded.plan.assets.some(a=>loaded.visualRejected.has(a.fingerprint)&&a.uses.some(u=>u.shotId===q.id)))throw err(409,'This shot has artwork marked Needs correction. Resolve or explicitly acknowledge the visual issue before approving the shot.');
         if(loaded.config.generation?.productionMode==='guided'&&loaded.plan.assets.some(a=>a.fullFrame&&a.uses.some(u=>u.shotId===q.id)&&!loaded.visualReviewed.has(a.fingerprint)))throw err(409,'Guided production requires a visual assessment for each active complete-shot artwork. Review or explicitly acknowledge the outstanding visual issue before approving the shot.');
         if(compiled.actionWarnings?.length)throw new CreativeError(409,compiled.actionWarnings[0].detail+' Adjust the action timing or select a frame rate where every state is visible.');
@@ -989,7 +994,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         return {id:q.id,sceneId:q.sceneId,approved:false,ready:false,reason:e.message,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
       }
     });
-    const visuals=!!status.length&&status.every(s=>s.approved);
+    // A timing-blocked shot keeps its historical approval but keeps the composition and export from including it.
+    const visuals=!!status.length&&status.every(s=>s.approved&&!s.timingBlocked);
     const composedVersion=visuals?compositionSignature(id,status):null;
     const compose=!!composedVersion&&get('SELECT fingerprint FROM sequence_compose_approvals WHERE project_id=?',id)?.fingerprint===composedVersion;
     const value={visuals,compose:!!compose,shots:status};
@@ -1198,6 +1204,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(opts.sceneId){
       sceneId=get('SELECT plan_id FROM creative_scene_keys WHERE project_id=? AND scene_id=? AND present=1',id,opts.sceneId)?.plan_id;
       if(!sceneId||status.shots.filter(s=>s.sceneId===sceneId).some(s=>!s.approved))throw err(409,'Approve this scene’s shots before rendering.');
+      if(status.shots.some(s=>s.sceneId===sceneId&&s.timingBlocked))throw err(409,'Fix the speech timing of this scene’s shots before rendering.');
     }else if(!status.compose)throw err(409,'Approve the automatic composition before exporting the complete project.');
     const asset=id=>{
       const a=get('SELECT id,mime FROM assets WHERE id=?',id);

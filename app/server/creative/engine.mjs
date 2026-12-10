@@ -5,6 +5,7 @@ import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults} from './scoped-repair.mjs';
 import { proposeSafeBackgrounds } from '../../shared/scene-plan-repair.ts';
+import { scriptSpeechMessage } from '../../shared/creative-readiness.ts';
 import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-plan-repair.ts';
 import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
@@ -611,6 +612,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function approveScript(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     if(c.approved)throw error(409,'Unlock the approved plan before editing its script.');
+    // Phase 4: speech that overflows its scene blocks script approval, whatever the client shows.
+    const speechBlock=scriptSpeechMessage(c.draft?.scenes??[]);
+    if(speechBlock)throw error(409,speechBlock);
     if(factualKinds.has(p.kind)&&body.confirmSources!==true)throw error(400,'Confirm the reviewed sources support this script.');
     const draft=approveNarrative(c.draft,p,c.config,id);
     tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return read(id);
@@ -650,6 +654,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!c.draft)throw error(400,'Save a valid draft before approval.');
     // Creative approval needs the approved script and scene outlines. Shot plans are per scene and may stay open until Scene Production.
     if(c.staging&&!c.staging.scriptApproved)throw error(409,'Approve the script before approving the creative plan.');
+    // Phase 4: final creative approval also refuses speech overflow; approved projects are flagged, not revoked (D1).
+    const speechBlock=scriptSpeechMessage(c.draft?.scenes??[]);
+    if(speechBlock)throw error(409,speechBlock);
     const openScenes=new Set((c.staging?.scenes??[]).flatMap((scene,i)=>scene.planned?[]:[i]));
     const draft=retainStaging(c.draft,validatePlan(c.draft,c.config,p.kind,false,validation(id,{requireSequences:wantsSequences(c.config.details?.fields),openScenes})));
     if(c.staging)for(const [i,scene] of draft.scenes.entries())if(!openScenes.has(i))assertSceneSpeech(draft,scene);
