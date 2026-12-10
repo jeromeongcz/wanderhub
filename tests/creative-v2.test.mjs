@@ -713,7 +713,11 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
       result={title:raw.title,logline:raw.logline,storyArc:raw.storyArc,script:[],characters:raw.characters.map(({name,description})=>({name,description})),environments:raw.environments.map(({name,description})=>({name,description})),props:[],scenes:scenes.map(({title,seconds,beat,narration,dialogue,characters,environment,sourceIds})=>({title,seconds,beat,narration,dialogue,characters,environment,sourceIds}))};
     }else{
       const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1)),s=brief.scene;
-      requests.push(s.title);
+        const shotSchema=schema.properties.shots.items.properties;
+      assert.deepEqual(shotSchema.characterIds.items.enum,brief.characters.map(x=>x.id));
+      assert.deepEqual(shotSchema.states.items.properties.visibleSubjectIds.items.enum,
+        [...brief.characters,...brief.props,...brief.environment].map(x=>x.id));
+    requests.push(s.title);
       const invalid=failThird&&s.title==='Scene 3';
       if(invalid)failThird=false;
       result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(invalid?4:0),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narration:s.narration,dialogue:[],states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
