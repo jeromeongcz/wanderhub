@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until,job} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job,mockComfy,generateReferences} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('V2 execution workspace layout, real missing frames and sticky primary action at six widths',async t=>{
@@ -82,4 +82,68 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   await cue.getByRole('button',{name:'Save cue mix',exact:true}).click();
   await until(async()=>(await f.get(setup.scope)).body.audio.some(a=>a.shotId===setup.shot.id&&a.mix.fadeIn===.2&&a.mix.fadeOut===.3));
   assert.deepEqual(errors,[]);
+});
+
+test('mobile reference headings stay readable and production dock stays compact during local generation',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const sheet=await f.get(setup.scope);
+  assert.equal(sheet.status,200,JSON.stringify(sheet.body));
+  const reference=sheet.body.references.find(r=>r.kind==='environment');
+  assert.ok(reference,'fixture must contain an environment reference');
+  const request={scope:'selected',requirementIds:[reference.id],count:1,confirm:true};
+  const first=await generateReferences(f,setup.id,request);
+  assert.equal(first.status,202,JSON.stringify(first.body));
+  await until(async()=>(await job(f,first.body.id))?.state==='completed','reference fixture did not finish',20000);
+  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
+  assert.ok(result);
+  assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:430,height:760},isMobile:true,hasTouch:true});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  const card=panel.locator('.reference-review-card').filter({has:page.getByRole('heading',{name:reference.name,exact:true})});
+  if(!await card.count())await panel.getByRole('button',{name:'Show all references',exact:true}).click();
+  await card.getByText('Approved and reusable',{exact:true}).waitFor();
+  const dock=page.getByRole('region',{name:'Scene Production actions'});
+  const check=async(width)=>{
+    await page.setViewportSize({width,height:760});
+    await dock.locator('.v2-primary-action').waitFor();
+    const m=await dock.evaluate(el=>{
+      const box=el.getBoundingClientRect(),rect=selector=>el.querySelector(selector).getBoundingClientRect();
+      const back=rect('.plan-bar-back'),primary=rect('.v2-primary-action'),next=rect('.plan-bar-continue'),status=rect('.plan-bar-status');
+      return {height:box.height,width:box.width,left:box.left,right:box.right,back:back.width,next:next.width,
+        primary:primary.width,primaryHeight:primary.height,statusHeight:status.height,
+        viewport:document.documentElement.clientWidth,pageWidth:document.documentElement.scrollWidth};
+    });
+    assert.ok(m.height<=120,'dock exceeds 120 CSS px at '+width+': '+JSON.stringify(m));
+    assert.equal(m.back,0,'mobile dock must not show redundant Back navigation');
+    assert.equal(m.next,0,'mobile dock must not show redundant Next navigation');
+    assert.ok(m.primary>=m.width-65&&m.primaryHeight>=44,'primary action must fill the compact dock and remain tappable');
+    assert.ok(m.statusHeight<=36,'long progress status must not grow the dock');
+    assert.ok(m.left>=-1&&m.right<=m.viewport+1&&m.pageWidth<=m.viewport+2,'no horizontal overflow');
+    const ref=await card.evaluate(el=>{
+      const role=el.querySelector('header small'),title=el.querySelector('header h4'),grid=el.parentElement;
+      const range=document.createRange();range.selectNodeContents(role);
+      return {columns:getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length,roleLines:range.getClientRects().length,titleWrap:getComputedStyle(title).whiteSpace,cardWidth:el.getBoundingClientRect().width,gridWidth:grid.getBoundingClientRect().width};
+    });
+    assert.equal(ref.columns,1,'phone reference cards must be single column');
+    assert.ok(ref.roleLines<=2,'reference role wraps into individual letters');
+    assert.equal(ref.titleWrap,'normal','long reference names must be allowed to wrap');
+    assert.ok(ref.cardWidth>=ref.gridWidth-2,'card does not use available phone width');
+  };
+  for(const width of [320,375,390,430,480,620])await check(width);
+  // Hold a mocked local job to reproduce the long, measured sampling status from the report.
+  mock.hold();
+  const second=await generateReferences(f,setup.id,request);
+  assert.equal(second.status,202,JSON.stringify(second.body));
+  await until(async()=>mock.state.submissions===2,'mock generation not submitted',10000);
+  await dock.locator('.plan-bar-status strong').waitFor({timeout:15000});
+  assert.match(await dock.locator('.plan-bar-status strong').innerText(),/\d+%/);
+  for(const width of [375,390,430])await check(width);
+  mock.release();
+  await until(async()=>(await job(f,second.body.id))?.state==='completed','held reference did not finish',20000);
 });
