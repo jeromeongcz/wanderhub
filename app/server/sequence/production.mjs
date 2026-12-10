@@ -117,6 +117,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   if(!all('PRAGMA table_info(sequence_compose_approvals)').some(column=>column.name==='snapshot'))store.exec('ALTER TABLE sequence_compose_approvals ADD COLUMN snapshot TEXT');
   // Additive and idempotent for databases created before cue fades.
   for(const name of ['fade_in','fade_out'])if(!all('PRAGMA table_info(sequence_audio_mix)').some(c=>c.name===name))store.exec('ALTER TABLE sequence_audio_mix ADD COLUMN '+name+' REAL NOT NULL DEFAULT 0');
+  if(!all('PRAGMA table_info(sequence_motion_adjustments)').some(c=>c.name==='camera'))store.exec('ALTER TABLE sequence_motion_adjustments ADD COLUMN camera TEXT');
   const rememberJob=(job,id,kind,scope)=>run('INSERT INTO sequence_job_requests VALUES (?,?,?,?,?)',job,id,kind,creative.read(id).version,JSON.stringify(scope??{}));
   const outputRate=id=>get('SELECT fps FROM sequence_output_settings WHERE project_id=?',id)?.fps??30;
   function setOutputRate(id,body){
@@ -238,7 +239,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const adjustments=new Map(shots.flatMap(q=>q.sequences.flatMap(seq=>{
       const a=allAdjustments.get(seq.id+':'+hash(seq));
       const t=savedTiming.get(seq.id+':'+hash(seq));
-      return a||t?[[seq.id,{speed:a?.speed??1,intensity:a?.intensity??1,...(t?{start:t.start,end:t.end}:{})}]]:[];
+      return a||t?[[seq.id,{speed:a?.speed??1,intensity:a?.intensity??1,...(a?.camera?{camera:JSON.parse(a.camera)}:{}),...(t?{start:t.start,end:t.end}:{})}]]:[];
     })));
     const layerKeys=q=>new Map(q.sequences.map(seq=>[seq.id,seq]));
     const savedAttachments=new Map(savedAttachmentRows.map(a=>[a.sequence_id,a]));
@@ -1056,7 +1057,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function adjustMotion(id,body){
     const {shots,adjustments,attachments}=load(id), shot=shots.find(q=>q.sequences.some(s=>s.id===body?.sequenceId)), seq=shot?.sequences.find(q=>q.id===body?.sequenceId);
     if(!seq||!['frames','procedural'].includes(seq.method))throw err(400,'Choose an animation or camera sequence.');
+    if(lock.holder())throw err(409,'Wait for the active media job before changing motion.');
     const {speed,intensity}=body;
+    let camera=adjustments.get(seq.id)?.camera??null;
+    if(Object.hasOwn(body,'camera')){
+      if(seq.kind!=='camera'||seq.method!=='procedural'){
+        if(body.camera!==null)throw err(400,'Manual camera controls require a procedural camera sequence.');
+      }else if(body.camera===null)camera=null;
+      else{
+        const c=body.camera,within=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+        if(!c||typeof c!=='object'||Array.isArray(c)||!within(c.pan,-.18,.18)||!within(c.tilt,-.13,.13)||
+          !within(c.zoom,-.16,.24)||!within(c.shake,0,.01)||!['smooth','linear','ease-in','ease-out','ease-in-out'].includes(c.easing))
+          throw err(400,'Choose supported camera amounts and easing.');
+        camera={pan:c.pan,tilt:c.tilt,zoom:c.zoom,shake:c.shake,easing:c.easing};
+      }
+    }
     if(typeof speed!=='number'||!Number.isFinite(speed)||speed<.5||speed>2||typeof intensity!=='number'||!Number.isFinite(intensity)||intensity<0||intensity>2)
       throw err(400,'Use speed 0.5–2 and intensity 0–2.');
     const {start=seq.start,end=seq.end}=body,timingChanged=start!==seq.start||end!==seq.end;
@@ -1078,8 +1093,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     tx(()=>{
       if(!timingChanged)run('DELETE FROM sequence_timing_overrides WHERE project_id=? AND sequence_id=? AND fingerprint=?',id,seq.id,hash(seq));
       else run(`INSERT INTO sequence_timing_overrides VALUES (?,?,?,?,?) ON CONFLICT(project_id,sequence_id,fingerprint) DO UPDATE SET start=excluded.start,end=excluded.end`,id,seq.id,hash(seq),start,end);
-      if(speed===1&&intensity===1)run('DELETE FROM sequence_motion_adjustments WHERE project_id=? AND sequence_id=? AND fingerprint=?',id,seq.id,hash(seq));
-      else run(`INSERT INTO sequence_motion_adjustments VALUES (?,?,?,?,?) ON CONFLICT(project_id,sequence_id,fingerprint) DO UPDATE SET speed=excluded.speed,intensity=excluded.intensity`,id,seq.id,hash(seq),speed,intensity);
+      if(speed===1&&intensity===1&&!camera)run('DELETE FROM sequence_motion_adjustments WHERE project_id=? AND sequence_id=? AND fingerprint=?',id,seq.id,hash(seq));
+      else run(`INSERT INTO sequence_motion_adjustments(project_id,sequence_id,fingerprint,speed,intensity,camera) VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,fingerprint) DO UPDATE SET speed=excluded.speed,intensity=excluded.intensity,camera=excluded.camera`,id,seq.id,hash(seq),speed,intensity,camera?JSON.stringify(camera):null);
     });
     invalidate(id);publish();return {sequenceId:seq.id,speed,intensity};
   }
