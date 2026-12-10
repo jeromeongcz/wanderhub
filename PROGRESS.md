@@ -1,3 +1,19 @@
+## Scene-first Phase 6: a 12-second four-shot scene plays, reviews and composes (2026-12-10) — branch feature/scene-first-phase-6
+
+Phase 6 builds one complete 12-second scene with four shots (4, 3, 3 and 2 seconds) through the existing pipeline. Artwork comes from local PNG uploads and is prepared locally. No live generation and no provider calls.
+
+- `tests/scene-12s.test.mjs`: the sheet lists the four shots at 4, 3, 3 and 2 seconds (12 in total). The 30 fps preview spans 0–12 seconds in four ranges, and every shot boundary falls on a whole frame. Shot approvals and composition approval both succeed. A local ambience bed for the scene synthesizes as a 12-second track. A second request reuses it instead of generating it again.
+- `tests/browser-scene-12s.mjs`: from the scene navigator, the scene's "Preview selected scene" opens the player. Its position range maximum is 12, with no page errors.
+- Test support: `forestPlan({shotLengths})` and `sequenceControlFixture({shotLengths, duration})`. Defaults are unchanged.
+
+Verification: typecheck and build pass. `npm test`: 492 tests, 489 pass, 0 fail, 3 skipped (speech-voice variance). `npm run test:browser`: 15 of 15 pass. The CI browser suites pass, and so do the navigator and artwork scope tests.
+
+Not verified in this phase:
+- Narration, dialogue and sound effects in the 12-second scene. The fixture removes them, and only the ambience bed was added.
+- The native export (MP4) of this scene and its parity with the preview. That is Phase 8.
+- Authored action states with a 24 fps preview. The tests use 30 fps throughout.
+- The master video timeline, which is Phase 7.
+
 ## Scene-first Phase 5: motion gate evaluated, not passed (2026-12-10) — branch feature/scene-first-phase-5
 
 Phase 5 asked whether an automatic pixel check can reject crossfades used for required subject movement and accept real movement. It cannot, and no gate was added.
