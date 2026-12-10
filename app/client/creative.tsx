@@ -9,6 +9,7 @@ import { evaluateCreativeReadiness } from '../shared/creative-readiness.ts';
 import { countsByScene, scopedIssues } from '../shared/scene-banner.ts';
 import { splitRepairBatches } from '../shared/repair-batches.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
+import { creativeGenerationBlockers } from './creative-generation.ts';
 import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
@@ -21,7 +22,7 @@ import { speechWarnings } from '../shared/speech-duration.ts';
 import type { RefineTarget } from './creative-story-v2.tsx';
 import { emptyVisual, newScene } from '../shared/creative-v2.ts';
 import { EnhancedBrief } from './creative-brief-v2.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { SampleGrid, genreArt, styleArt } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
@@ -170,9 +171,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [allRenderingStyles,setAllRenderingStyles]=useState(false);
   const featuredStyles:RenderingStyle[]=['Photorealistic','Semi-realistic','Graphic Novel','Anime','Stylized 3D','Illustrated'];
   const visibleRenderingStyles=[...new Set([...featuredStyles,...(visual.requiresStyleConfirmation?[]:[visual.renderingStyle])])];
-  const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void;opener?:HTMLElement|null}|null>(null);
+  const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void;opener?:HTMLElement|null;generationKey?:string}|null>(null);
+  const generationBlockersId=useId();
+  const [replacement,setReplacement]=useState<{id:string;version:number;draft:Draft|null}|null>(null);
+  const replacementJob=replacement&&jobs.find(j=>j.id===replacement.id);
+  const waitingForReplacement=!!replacement&&(!replacementJob||replacementJob.state==='running');
   const stale=seenVersion<persisted.version;
-  const disabled=!online||!!busy||!!active;
+  const disabled=!online||!!busy||!!active||waitingForReplacement;
   const locked=!!persisted.approved;
   const configDirty=!newVideo&&JSON.stringify(config)!==JSON.stringify(baseline.config);
   const draftDirty=JSON.stringify(draft)!==JSON.stringify(baseline.draft)||editJson!==null;
@@ -219,12 +224,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   useEffect(()=>{if(!onSceneChange&&sceneIndex===undefined&&draft?.scenes.length&&rememberedKey&&indexOfSceneKey(draft.scenes,rememberedKey)<0)setRememberedKey(sceneKey(draft.scenes[0]!));},[draft,rememberedKey,sceneIndex,onSceneChange]);
   const shot=draft?.scenes[selected];
   const showRoute=(r:typeof route)=>r?`${r.provider} · ${r.model} · ${r.reasoning==='default'?'provider default':r.reasoning}`:'No route configured';
-  const currentProduction=draft?draft.scenes.reduce((tot,scene)=>{
-    const shots=scene.production?.shots??[];
-    return {scenes:tot.scenes+1,shots:tot.shots+shots.length,
-      sequences:tot.sequences+shots.reduce((n,shot)=>n+(shot.sequences?.length??0),0),
-      actions:tot.actions+shots.reduce((n,shot)=>n+(shot.sequences??[]).reduce((m,seq)=>m+(seq.actions?.length??0),0),0)};
-  },{scenes:0,shots:0,sequences:0,actions:0}):null;
   // Every action that sends a request to an AI provider asks first, so the user always decides.
   const confirmAi=(r:typeof route,title:string,lines:string[],confirm:string,run:()=>void,warn?:string,opener?:HTMLElement|null)=>{
     if(!r)return;
@@ -252,6 +251,20 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   useEffect(()=>{
     if(stale&&!configDirty&&!draftDirty)reset(persisted);
   },[persisted,stale,configDirty,draftDirty]);
+  useEffect(()=>{
+    if(!replacement||!replacementJob||replacementJob.state==='running')return;
+    if(replacementJob.state==='completed'){
+      if(persisted.version<=replacement.version)return;
+      // Adopt only the confirmed replacement. Keep any edits made after confirmation.
+      if(persisted.version===replacement.version+1&&draft===replacement.draft&&!configDirty&&editJson===null){
+        reset(persisted);
+        setFeedback('New script saved. Review it in Script Writing.');
+      }
+    }else{
+      setFeedback('Your unsaved draft is still available in Script Writing.');
+    }
+    setReplacement(null);
+  },[replacement,replacementJob,persisted,draft,configDirty,editJson]);
   // The receipt belongs to a saved revision, not to the presence of blockers.
   // Terminal job updates can arrive without changing the creative draft/version.
   const repairJobSignal=jobs.filter(j=>j.project_id===project.id&&j.process==='shot').map(j=>[j.id,j.state,j.updated].join(':')).sort().join('|');
@@ -358,7 +371,44 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const manualMotion=motionConcerns.filter(i=>i.repairability!=='local'&&(!i.repair||(i.repair==='motion'&&!!viewRepair&&!viewRepair.candidates.some(q=>q.id===i.shotId))));
   const bulkTitle=bulkRepair==='repair'?'Repair all':'Approve all';
   const genDisabled=disabled||locked||configDirty||draftDirty||stale||dirtyNotes||config.mode==='Manual';
-  const routeLimited=route&&limits.includes(route.provider);
+  const generationBlockers=creativeGenerationBlockers({
+    offline:!online,starting:!!busy,running:!!active||waitingForReplacement||jobs.some(j=>j.state==='running'&&!!j.route),
+    locked,scriptLocked,stale,configDirty,dirtyNotes,manual:config.mode==='Manual',
+    structuredEdit:editJson!==null,routeMissing:!route,routeLimited:!!route&&limits.includes(route.provider),
+  });
+  const generationKey=JSON.stringify([seenVersion,route,draft,draftDirty,config,project.title,project.premise,project.kind,project.format]);
+  function askToGenerateScript(){
+    if(!route||generationBlockers.length)return;
+    const replacing=!!persisted.draft||draftDirty;
+    setAsking({
+      generationKey,
+      ask:{
+        title:draftDirty?'Replace your unsaved draft with an AI-generated script?':replacing?'Regenerate the plan with AI?':'Generate the plan with AI?',
+        route:showRoute(route),provider:route.provider,confirm:draftDirty?'Replace draft with AI':replacing?'Regenerate Script':'Generate Script',
+        lines:[
+          newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief, story notes and checked sources.',
+          ...(persisted.draft?['The saved script can be included as context.']:[]),
+          'Generates the narrative and script. Scene and shot planning happens separately after script approval.',
+          ...(replacing?['Saved plan versions, project media and artwork history are kept. Changed scenes may need new planning and artwork review.']:[]),
+        ],
+        warn:draftDirty?'Your unsaved edits are kept while generation runs. They are replaced only when a new script is successfully saved. Cancel to keep editing.':replacing?'This replaces the current script with a new draft.':undefined,
+      },
+      run:()=>newVideo?newVideo.generate(config):void generateScript(),
+    });
+  }
+  async function generateScript(){
+    await runLifecycle({begin:()=>{setBusy('Starting creative job');setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
+      const job=await request<{id:string}>(`/projects/${project.id}/creative/generate`,{
+        version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{}),
+      });
+      if(draftDirty)setReplacement({id:job.id,version:seenVersion,draft});
+      setFeedback('Creative job started. See progress and Jobs.');
+    },'Creative Studio action failed.');
+  }
+  const generateScriptButton=(label:string)=><button type="button" className="primary generate-button ai-button"
+    title={generationBlockers.join(' ')||"Uses AI tokens. You'll be asked to confirm first."}
+    aria-describedby={generationBlockers.length?generationBlockersId:undefined}
+    disabled={generationBlockers.length>0} onClick={askToGenerateScript}><Sparkles size={16}/> {label}</button>;
   const suggestOff=!!newVideo||(config.details!==undefined&&config.details.research!=='automatic')||disabled||locked||stale||configDirty||dirtyNotes||!researchRoute||limits.includes(researchRoute.provider)||!project.premise.trim()||persisted.config.mode==='Manual'||config.sources.length>=8;
   function refineTarget(target:RefineTarget){
     const process=target.type==='text'?'script':target.type==='shot'||target.type==='action'?'shot':target.kind==='style'?'direction':'identity';
@@ -570,7 +620,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     if(!asking)return;
     setAsking(null);
     if(asking.opener!==undefined)restoreRepairFocus(asking.opener);
-    if(confirmed)asking.run();
+    if(!confirmed)return;
+    if(asking.generationKey!==undefined&&(generationBlockers.length||asking.generationKey!==generationKey)){
+      setError(generationBlockers.join(' ')||'The generation request changed. Review it and confirm again.');
+      return;
+    }
+    asking.run();
   }
   async function applyAiRepair(jobId:string,sequenceId?:string){
     setBusy('Applying reviewed motion proposal');setError('');setFeedback('');
@@ -655,7 +710,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     })();
   };
   const saveDraftOff=disabled||locked||stale||configDirty||!draftDirty;
-  const needDraft=<p className="muted">No script yet. Generate a creative plan in Research & Ideas or start a manual draft there.</p>;
+  const needDraft=<p className="muted">No script yet. Generate a creative plan in Research & Ideas or start a manual draft in Script Writing.</p>;
   // An approved creative plan still allows the server-supported single-scene planning path.
   const selectedPlanningOff=disabled||stale||dirtyNotes||!scriptLocked||!scenePlanningRoute||limits.includes(scenePlanningRoute.provider)||config.mode==='Manual'||(locked&&(configDirty||draftDirty));
   const planningOff=selectedPlanningOff||locked;
@@ -817,6 +872,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     <div hidden={tab!=='script'} className="form"><TabBlockers issues={report?.issues??[]} area="script" tab="Script Writing"/>
       {staging&&<div className="message"><strong>{scriptLocked?'Script approved':'Script awaiting approval'}</strong><p>{scriptLocked?'Scene planning uses this approved narrative. Unlock the script before editing its narrative; saved scene plans and media are kept.':'Review the complete narrative, narration and dialogue, then approve the script before generating any production shots.'}</p>{fact&&!scriptLocked&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the reviewed sources support the script.</label>}</div>}
       {staging&&missingSeconds>0&&<div className="form message"><strong>Incomplete narrative · {missingSeconds}s remaining</strong><p>{total}s of the requested {config.duration}s are saved. Complete the missing story scenes before approval.</p><button type="button" className="primary" disabled={!canCompleteScript||disabled||locked||stale||configDirty||draftDirty||dirtyNotes||!route||limits.includes(route.provider)||config.mode==='Manual'} onClick={completeScript}><AiMark/>Generate missing script scenes</button>{!canCompleteScript&&<small>Adjust the scene count or complete the missing duration manually first.</small>}</div>}
+      {!newVideo&&!draft&&!locked&&<div className="inline"><button type="button" disabled={disabled||stale||configDirty}
+        onClick={()=>setDraft(starter(project,config))}>Manual draft</button></div>}
       {!draft?needDraft:<fieldset className="script-view" disabled={disabled||locked||stale||scriptLocked}>
         <div className="section-head"><span className="section-icon"><BookOpen size={18}/></span><div><h3>Script</h3><small>{draft.scenes.length} scene{draft.scenes.length===1?'':'s'} · {total}s · {config.language}</small></div></div>
         <div className="story-hero">
@@ -1130,7 +1187,11 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </>}
         </ShotRepairDialog>}
     {timingPreview&&<TimingRepairDialog key={timingPreview.proposal} preview={timingPreview} busy={!!busy} stale={stale||draftDirty||configDirty||timingPreview.version!==seenVersion} onCancel={()=>setTimingPreview(null)} onApply={ids=>void applyTimingRepair(ids)}/>}
-    {asking&&<AiConfirmDialog ask={asking.ask} onCancel={()=>finishAiConfirm(false)} onConfirm={()=>finishAiConfirm(true)}/>}
+    {asking&&<AiConfirmDialog confirmLabel={asking.generationKey!==undefined&&draftDirty?asking.ask.confirm:undefined} ask={asking.ask} onCancel={()=>finishAiConfirm(false)} onConfirm={()=>finishAiConfirm(true)}/>}
+    {(tab==='research'||(tab==='script'&&!newVideo))&&generationBlockers.length>0&&
+      <ul id={generationBlockersId} className="message" aria-label="Why script generation is unavailable">
+        {generationBlockers.map(reason=><li key={reason}>{reason}</li>)}
+      </ul>}
     <div className={'plan-bar'+workProps(barWork).className} style={workProps(barWork).style} role="region" aria-label="Creative plan actions"
       title="Generate the script first. After script approval, plan scenes separately. Each scene request is saved independently. AI usage depends on the selected provider.">
       <div className="plan-bar-heading"><span className="plan-action-icon" aria-hidden="true">{tab==='research'?<Wand2 size={18}/>:(()=>{const Icon=tabs[tabIndex]?.[2]??Wand2;return <Icon size={18}/>;})()}</span>
@@ -1139,11 +1200,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='research'&&locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">Plan approved and locked</span></>}
       {tab==='research'&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-center">
         <span className={'plan-bar-route'+(route?'':' warn')} title="Provider · model · reasoning">{route?`${route.provider} · ${route.model} · ${route.reasoning==='default'?'default':route.reasoning}`:'No route configured'}</span>
-        <ul className="plan-bar-ready" aria-label="Before you generate">{([
-          [!configDirty,'Brief','Save your brief first'],
-          [!dirtyNotes,'Notes','Save your story notes first'],
-          [!routeLimited,'Provider','Provider paused after a usage limit. Review it in AI settings'],
-        ] as [boolean,string,string][]).map(([ok,label,bad])=><li key={label} className={ok?'ok':'todo'} title={ok?label+' ready':bad}>{ok?<Check size={13}/>:<AlertTriangle size={13}/>}<span>{ok?label:bad.split(' ').slice(0,2).join(' ')}</span></li>)}</ul>
       </span></>}
       {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft · ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} · ${total}s`:'No plan yet. Generate one in Research & Ideas'}</span></>}
       {tab==='review'&&draft&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-note" title="Review the plan above, then approve it. Approving saves it and unlocks Scene Production. Edits after approval need an explicit unlock. Refine a single scene from Scene & Shot Planning to avoid resending the whole plan.">
@@ -1163,7 +1219,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
         <small className="muted">Edit the scene text above and save it first. Rebalancing and lengthening always show a preview and apply only when you confirm.</small>
       </section>}
-      {tab==='script'&&draft&&!locked&&!scriptLocked&&!!persisted.draft&&<button className="primary generate-button ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={genDisabled||!route||!!routeLimited} onClick={()=>confirmAi(route,persisted.draft?'Regenerate the plan with AI?':'Generate the plan with AI?',[newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief and story notes (and checked sources) in one request.',...(currentProduction?[`Current saved plan: ${currentProduction.scenes} scenes, ${currentProduction.shots} shots, ${currentProduction.sequences} sequences and ${currentProduction.actions} structured actions.`,`Existing artwork history: ${images?.length??0} generated image candidates currently listed.`,`Regeneration creates a new draft and preserves the saved plan version, project media and artwork history. Compatible artwork may be reused; changed shot requirements may need review or new images.`]:[]),'Returns the complete narrative and script only. Scenes & shots are generated separately after script approval.'],persisted.draft?'Regenerate Script':'Generate Script',()=>newVideo?newVideo.generate(config):void send('generate',persisted.draft?'Regenerating creative plan':'Starting creative job',{version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{})},false),persisted.draft?'This replaces the script with a new draft. Changed scenes require planning again; prior versions and media are kept.':undefined)}><Sparkles size={16}/> Regenerate Script</button>}
+      {tab==='script'&&!newVideo&&!locked&&!scriptLocked&&generateScriptButton(persisted.draft?'Regenerate Script':'Generate Creative Plan')}
       {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||total!==config.duration||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>{setNavNotice('');setRememberedTab('identity');})}>Approve Script</button>}</>}
       {tab==='scenes'&&draft&&locked&&<button type="button" className="plan-bar-save" disabled={disabled||stale||configDirty||!draftDirty} title="Saves production edits to scenes. The approved narrative, brief and other scenes are checked by the server." onClick={doSaveDraft}><Check size={15}/> Save scene edits</button>}
       {tab==='scenes'&&draft&&!locked&&<>
@@ -1187,11 +1243,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='research'&&<>
         <button type="button" className="plan-bar-icon" aria-label="AI settings" title="AI settings" onClick={openAI}><Settings2 size={16}/></button>
         {!locked&&(newVideo?<button type="button" className="plan-bar-save" disabled={disabled||!online} onClick={newVideo.save}><Check size={15}/> Save Brief</button>:<button type="submit" form="brief-form" className="plan-bar-save" disabled={disabled||stale||!configDirty}><Check size={15}/> Save Brief</button>)}
-        {!newVideo&&!draft&&!locked&&<button type="button" className="plan-bar-manual" disabled={disabled||stale||configDirty} onClick={()=>setDraft(starter(project,config))}>Manual draft</button>}
         {locked?<button type="button" className="primary generate-button" disabled={disabled||stale}
           title="This plan is approved, so it is locked. Unlocking withdraws the approval and locks the later steps until you approve again. The approved version is kept under Saved plan versions. No AI request is sent."
           onClick={()=>void send('unlock','Unlocking draft',{version:seenVersion})}><LockOpen size={16}/> Unlock to Regenerate</button>
-        :<button className="primary generate-button ai-button" title="Uses AI tokens. You'll be asked to confirm first." disabled={genDisabled||!route||!!routeLimited} onClick={()=>confirmAi(route,persisted.draft?'Regenerate the plan with AI?':'Generate the plan with AI?',[newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief and story notes (and checked sources) in one request.',...(currentProduction?[`Current saved plan: ${currentProduction.scenes} scenes, ${currentProduction.shots} shots, ${currentProduction.sequences} sequences and ${currentProduction.actions} structured actions.`,`Existing artwork history: ${images?.length??0} generated image candidates currently listed.`,`Regeneration creates a new draft and preserves the saved plan version, project media and artwork history. Compatible artwork may be reused; changed shot requirements may need review or new images.`]:[]),'Returns the complete narrative and script only. Scenes & shots are generated separately after script approval.'],persisted.draft?'Regenerate Script':'Generate Script',()=>newVideo?newVideo.generate(config):void send('generate',persisted.draft?'Regenerating creative plan':'Starting creative job',{version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{})},false),persisted.draft?'This replaces the script with a new draft. Changed scenes require planning again; prior versions and media are kept.':undefined)}><Sparkles size={16}/> {persisted.draft?'Regenerate Creative Plan':'Generate Creative Plan'}</button>}
+        :generateScriptButton(persisted.draft?'Regenerate Creative Plan':'Generate Creative Plan')}
       </>}
       {locked?(onContinue&&<button type="button" className="plan-bar-continue primary" disabled={!online||!!busy} onClick={onContinue}>Continue to Scene Production <ArrowRight size={16}/></button>)
         :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={tabBlocked(nextTab[0])} title={navigationBlock(nextTab[0])} onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>{tab==='script'&&nextTab&&navigationBlock(nextTab[0])&&<small className="muted">{navigationBlock(nextTab[0])}</small>}</>}

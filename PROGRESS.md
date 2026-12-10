@@ -1,3 +1,9 @@
+## Creative Studio — confirm replacement of an unsaved script draft (2026-12-11)
+
+- **Manual draft** now starts in Script Writing for saved projects. Full script generation can replace a working draft after explicit confirmation. The Research & Ideas and Script Writing generation actions use the same visible reasons for disabled states.
+- Cancelling the confirmation, failing to start, or an unsuccessful generation keeps the working draft. A successful job replaces the confirmed working copy once the server saves its new version. If the editor was closed or the working copy changed, its unsaved edits remain available through existing draft recovery. Saved plan versions and artwork records use their existing storage.
+- Typecheck, production build, 35 focused unit tests and the Chrome replacement regression passed. The existing Speech & Timing browser test timed out waiting for its tab to enable on both this branch and the unchanged main baseline. The replacement test used a simulated provider and a temporary database. No live generation, video render or deployment was performed.
+
 ## Scene Production — exclusive Reference Artwork and mandatory scene reference approval (2026-12-11)
 
 - Reference batch tools, status counts and gallery render only in Reference Artwork. Artwork actions and visual-production preflight render only in Artwork & Keyframes. Reference scope buttons stack names and counts to prevent letter-by-letter wrapping on phones.
