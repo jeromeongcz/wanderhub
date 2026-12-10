@@ -1,0 +1,55 @@
+{
+  "measured": "2026-12-10T04:10:01.399Z",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memoryMiB": 16384
+  },
+  "production": {
+    "scenes": 6,
+    "shots": 12,
+    "seconds": 60,
+    "artworkImages": 1,
+    "artworkSource": "local synthetic PNG; no generation, no provider"
+  },
+  "stageSeconds": {
+    "create": 0.02,
+    "plan": 0.05,
+    "artwork_upload": 0.02,
+    "prepare": 0.03,
+    "review_preview": 0,
+    "approve_shots": 0.01,
+    "composition_preview": 0,
+    "approve_composition": 0.01,
+    "export_a": 80.84,
+    "export_b": 80.32
+  },
+  "memory": {
+    "peakProcessTreeMiB": 1569,
+    "note": "Peak resident memory of this process plus its child processes, sampled every 500 ms."
+  },
+  "export": {
+    "resolution": "720p",
+    "fps": 30,
+    "quality": "draft",
+    "runs": 2,
+    "durationSeconds": 60,
+    "frames": 1800,
+    "sameFrameContent": true,
+    "durationB": 60
+  },
+  "retries": {
+    "failedJobs": 0,
+    "exportAttempts": 2
+  },
+  "manual": {
+    "uiActions": 0,
+    "apiCalls": 14,
+    "note": "Every step is scripted through the local API. No interactive correction was needed."
+  },
+  "tokens": {
+    "providerRequests": 0,
+    "note": "No creative or image provider was called. Token usage is not measured because no provider ran."
+  }
+}
