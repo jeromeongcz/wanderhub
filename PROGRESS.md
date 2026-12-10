@@ -1,3 +1,7 @@
+## Scene Production stabilization, Phase 5: end-to-end validation (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: blocked on memory; not run. Memory pressure at warning (level 2), about 346 MB free, 6.8 GB of 7.2 GB swap. The runbook is in `docs/SCENE-PRODUCTION-STABILIZATION.md`.
+
 ## Scene Production stabilization, Phase 4: scene-scoped UX and the shared action lifecycle (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: implemented; stopped at the Phase 4 review gate. Not merged. Browser checks not run (memory at warning).

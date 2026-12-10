@@ -254,3 +254,34 @@ Status: implemented; stopped at the Phase 4 review gate. Not merged. Browser che
 ### Remaining
 
 - Phase 5 (end-to-end validation) is not started. Browser runs and the full suite wait for memory.
+
+## Phase 5 record: end-to-end production validation
+
+Status: **blocked on memory; not run.** Memory pressure is at warning (level 2), with about 346 MB free and 6.8 GB of 7.2 GB swap in use. The validation needs a client build, the browser suites and the full unit suite. Those would push swap further and risk the 512 MB stop rule, so they wait. No live AI generation or rendering is part of this phase.
+
+### Runbook (run when pressure is normal and swap is well below its limit)
+
+```bash
+export PATH=/opt/homebrew/opt/node@25/bin:$PATH
+sysctl -n kern.memorystatus_vm_pressure_level && sysctl -n vm.swapusage
+npm run build
+npm test
+```
+
+```bash
+export WANDERER_BROWSER="/Users/jerome/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+npm run test:browser
+```
+
+Check these results specifically:
+
+- **F6 walk at 1440 and 390 px**: the embedded editor on an approved plan (CR-SP-001), the planning buttons (CR-SP-002), the scoped banner and the project-wide summary (CR-SP-007), and the shot approval gate (CR-SP-003).
+- **`tests/browser-production-capability.mjs`**: the Repair button on the missing-background row, the bulk actions inside the summary, and the approval flow. This suite is not in CI yet.
+- **`tests/browser-workflow.mjs`** at 390 px: the readiness fix from the earlier branch, and no horizontal overflow.
+- **`tests/browser-export-parity.mjs`**: the parity test fails on the Linux CI runner (about 5.6 greyscale difference). Record whether it passes on this Mac.
+
+### Exit criteria for Phase 5
+
+- `npm test` and `npm run test:browser` results are recorded with counts, and every failure is named with its cause.
+- The F6 walk passes at both widths, or each failure is recorded with its cause.
+- The review gate is then reached. Nothing is merged without explicit approval.
