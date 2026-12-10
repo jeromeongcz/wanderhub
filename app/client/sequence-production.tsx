@@ -1,4 +1,5 @@
 import {cueEnvelopeGain,type CueFade} from '../shared/cue-envelope.ts';
+import {MotionTimeline,CueMixEditor} from './production-timelines.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
 import {MusicPanel} from './music-panel.tsx';
 import {SceneNavigator} from './scene-navigator.tsx';
@@ -68,12 +69,14 @@ function CompareArtworkVersions({row,candidates}:{row:Frame;candidates:Candidate
   </details>;
 }
 
-function SequencePlayer({data,format}:{data:Preview;format:string}){
+function SequencePlayer({data,format,seek,onPosition}:{data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const time=useRef(0), playing=useRef(false);
   const audio=useRef(new Map<string,HTMLAudioElement>());
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
   const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0);
+  useEffect(()=>{if(!seek)return;time.current=Math.max(0,Math.min(data.seconds,seek.at));setAt(time.current);},[seek,data]);
+  useEffect(()=>{onPosition?.(at);},[at,onPosition]);
   const [w,h]=format==='9:16'?[360,640]:format==='1:1'?[540,540]:[768,432];
   useEffect(()=>{
     time.current=0;playing.current=false;setAt(0);setPlaying(false);setCaption('');
@@ -223,6 +226,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   // CR-011: the scene and shot selection is remembered per project. 'auto' means "choose the first unfinished scene" until the sheet loads.
   const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','auto',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','auto',value=>typeof value==='string'),[sequence,setSequence]=useState('');
   // Audio & Effects presents the existing audio handlers in a focused workspace.
+  const [motionEditId,setMotionEditId]=useState('');
+  const [timelinePosition,setTimelinePosition]=useState(0);
+  const [timelineSeek,setTimelineSeek]=useState<{at:number;serial:number}>();
+  const seekPreview=(at:number)=>setTimelineSeek(old=>({at,serial:(old?.serial??0)+1}));
   const [audioFocus,setAudioFocus]=useRemembered<boolean>(viewKey+'.audioFocus',false,value=>typeof value==='boolean');
   // Planning is owned by Creative Studio. Production shows read-only scene plan context and a return link.
   const productionRoot=useRef<HTMLDivElement>(null);
@@ -302,7 +309,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const scopedShots=sheet?.shots.filter(s=>(!scene||s.sceneId===scene)&&(!shot||s.id===shot))??[];
   const rows=sheet?.assets.filter(frame=>frame.uses.some(u=>(!scene||u.sceneId===scene)&&(!shot||u.shotId===shot)&&(!sequence||u.sequenceId===sequence)&&(!actionId||u.actionId===actionId)&&(actionFrame===''||u.actionFrame===actionFrame)))??[];
   const displayAudio=sheet?.audio.filter(a=>scopedShots.some(q=>q.id===a.shotId)&&(!sequence||sequence===a.id))??[];
-  const selectedMotion=scopedShots.flatMap(q=>q.sequences).find(s=>s.id===sequence&&['frames','procedural'].includes(s.method));
+  const selectedMotion=scopedShots.flatMap(q=>q.sequences).find(s=>s.id===(motionEditId||sequence)&&['frames','procedural'].includes(s.method))??scopedShots.flatMap(q=>q.sequences).find(s=>s.id===sequence&&['frames','procedural'].includes(s.method));
+  const motionShot=scopedShots.find(q=>q.sequences.some(s=>s.id===selectedMotion?.id));
   const chosenShot=scopedShots.find(q=>q.sequences.some(s=>s.id===sequence));
   const selectedAction=chosenShot?.sequences.find(s=>s.id===sequence)?.actions?.find(a=>a.id===actionId);
   const selectedActionStatus=sheet?.sequences.find(s=>s.sequenceId===sequence)?.actionRequirements.find(a=>a.actionId===actionId);
@@ -430,7 +438,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     !rows.length?'No images are required for this selection. Motion and audio sequences do not generate still artwork.':
     missing?missing+' missing '+(missing===1?'image':'images')+'. Already generated or approved artwork is kept.':
     unprepared||prepared?'No missing images. Prepare or review your existing artwork.':'All artwork in this selection is approved.';
-  function resetScopeFeedback(){setPreview(null);setError('');setStatus('');setReferenceFocus([]);setShowAllReferences(false);setRefBatch(null);}
+  function resetScopeFeedback(){setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setPreview(null);setError('');setStatus('');setReferenceFocus([]);setShowAllReferences(false);setRefBatch(null);}
 
   // The estimate follows the Scene, Shot and Sequence filters: the server's time per image times what is still missing here.
   const perImage=sheet?.summary.missing?sheet.summary.estimatedSeconds/sheet.summary.missing:180;
@@ -506,7 +514,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const stepPressed=(id:string)=>id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
   function openStep(id:string){
     // Keep scene and shot selection, but clear filters belonging to a different production workspace.
-    if(id!==activeWorkspace){setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});setRefBatch(null);setError('');setStatus('');}
+    if(id!==activeWorkspace){setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});setRefBatch(null);setError('');setStatus('');}
     if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
     setAudioFocus(false);show(id);
   }
@@ -931,27 +939,36 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       {!reviewOnly&&view==='Animation'&&tab==='Generate Motion'&&<>
         <h3>{audioFocus?'Audio & Effects':'Motion & Animation'}</h3>
         {!audioFocus&&<><p className="muted">Motion is assembled from approved artwork and saved timing. Camera motion is not proof of subject movement.</p>
-        {preview?<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format}/>:<div className="v2-preview-placeholder" style={{aspectRatio:project.format==='9:16'?'9/16':project.format==='1:1'?'1':'16/9'}}><Film size={36}/><strong>Shot motion preview</strong><small>Prepare a preview to inspect actual playback.</small></div>}
+        {preview?<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>:<div className="v2-preview-placeholder" style={{aspectRatio:project.format==='9:16'?'9/16':project.format==='1:1'?'1':'16/9'}}><Film size={36}/><strong>Shot motion preview</strong><small>Prepare a preview to inspect actual playback.</small></div>}
         <button className={actionSlot?'':'primary'} type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Generate motion preview</button>
-        <div className="v2-motion-strip" aria-label="Planned keyframes">{rows.map(row=>{const use=row.uses.find(u=>scopedShots.some(q=>q.id===u.shotId)&&(!sequence||sequence===u.sequenceId));if(!use)return null;const candidate=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate);const at=stateSeconds(use,row);return <div className="v2-motion-keyframe" key={row.fingerprint}>{candidate?<img src={media(candidate.prepared?.asset_id??candidate.id)} alt="" loading="lazy"/>:<div className="v2-missing-picture"><ImageIcon size={18}/></div>}<small>Frame {use.frame+1}{at!=null?' · '+at+'s':''}</small></div>;})}</div>
-        <details className="v2-motion-settings"><summary>Motion settings and advanced adjustments</summary>
+        <MotionTimeline shots={scopedShots} adjustments={sheet.adjustments} selected={selectedMotion?.id??''} position={timelinePosition} disabled={busy} onSelect={setMotionEditId} onSeek={preview?seekPreview:undefined}/>
+        <div className="v2-motion-strip" aria-label="Planned keyframes">{scopedShots.flatMap(q=>rows.flatMap(row=>row.uses.filter(u=>u.shotId===q.id&&(!sequence||sequence===u.sequenceId)).map(use=>{
+          const candidate=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate),at=stateSeconds(use,row);
+          const play=preview?.shots.find(p=>p.id===q.id),key=[q.id,use.sequenceId,use.actionId??'',use.actionFrame??use.frame,row.fingerprint].join(':');
+          return <button type="button" className="v2-motion-keyframe" key={key} disabled={busy||!play||at==null||!!use.actionId||!!sheet.adjustments[use.sequenceId]} title={q.title+' · planned frame '+(use.frame+1)} onClick={()=>{if(play&&at!=null)seekPreview(play.playStart+at);}}>
+            {candidate?<img src={media(candidate.prepared?.asset_id??candidate.id)} alt="" loading="lazy"/>:<div className="v2-missing-picture"><ImageIcon size={18}/></div>}<small>{q.title} · frame {use.frame+1}{at!=null?' · '+at+'s':''}</small><small>{row.lifecycle.approved?'Approved':'Not approved'}</small>
+          </button>;
+        })))}</div>
+        <details className="v2-motion-settings" open={!!selectedMotion||undefined}><summary>Motion settings and advanced adjustments</summary>
         {selectedMotion&&<form className="form" key={selectedMotion.id+':'+JSON.stringify(sheet.adjustments[selectedMotion.id]??{})} onSubmit={e=>{
           e.preventDefault();const form=new FormData(e.currentTarget);
           void act('Saving motion adjustment','/adjust-motion',{sequenceId:selectedMotion.id,speed:Number(form.get('speed')??1),intensity:Number(form.get('intensity')),...(form.has('start')?{start:Number(form.get('start')),end:Number(form.get('end'))}:{})});
         }}><p>{selectedMotion.name} · local corrections keep approved artwork.</p>
-          {selectedMotion.method==='frames'&&<label>Playback speed <input name="speed" aria-label="Motion speed" type="number" min={.5} max={2} step={.05} defaultValue={sheet.adjustments[selectedMotion.id]?.speed??1}/></label>}
+          {selectedMotion.method==='frames'&&!selectedMotion.fullFrame&&<label>Playback speed <input name="speed" aria-label="Motion speed" type="number" min={.5} max={2} step={.05} defaultValue={sheet.adjustments[selectedMotion.id]?.speed??1}/></label>}
           {selectedMotion.kind!=='background'&&<div className="direction-grid">
-            <label>Clip start (s)<input name="start" type="number" min={0} max={chosenShot?.seconds} step="any" required defaultValue={sheet.adjustments[selectedMotion.id]?.start??selectedMotion.start}/></label>
-            <label>Clip end (s)<input name="end" type="number" min={0} max={chosenShot?.seconds} step="any" required defaultValue={sheet.adjustments[selectedMotion.id]?.end??selectedMotion.end}/></label>
+            <label>Clip start (s)<input name="start" type="number" min={0} max={motionShot?.seconds} step="any" required defaultValue={sheet.adjustments[selectedMotion.id]?.start??selectedMotion.start}/></label>
+            <label>Clip end (s)<input name="end" type="number" min={0} max={motionShot?.seconds} step="any" required defaultValue={sheet.adjustments[selectedMotion.id]?.end??selectedMotion.end}/></label>
           </div>}
           <label>Motion intensity <input name="intensity" type="number" min={0} max={2} step={.05} defaultValue={sheet.adjustments[selectedMotion.id]?.intensity??1}/></label>
           <div className="inline"><button type="submit" disabled={busy}>Save motion adjustment</button>
             <button type="button" disabled={busy} onClick={()=>void act('Resetting motion adjustment','/adjust-motion',{sequenceId:selectedMotion.id,speed:1,intensity:1})}>Reset</button></div>
         </form>}
 
-        <p className="muted">Frame timing follows your shot plan. Frame interpolation is not available. Select a motion sequence above to edit supported timing and intensity.</p></details>
+        <p className="muted">Frame timing follows your approved shot plan. Full-frame keyframe cadence is authored in Creative Studio; action-frame seeking and adjusted-frame timing use the actual player scrubber. Frame interpolation is not available. Select a motion clip above to edit supported timing and intensity.</p></details>
         <button type="button" onClick={()=>openStep('Audio')}>Open Audio &amp; Effects</button></>}
         {audioFocus&&<><p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
+        {preview&&<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format}/>}
+        <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
         <div className="v2-audio-timeline" aria-label="Planned audio timeline">
           {(['narration','dialogue','ambience','sound','music'] as const).map(kind=>{let offset=0;const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);const clips=scopedShots.flatMap(q=>{const start=offset;offset+=q.seconds;return q.sequences.filter(s=>s.kind===kind&&(!sequence||sequence===s.id)).map(s=>({id:s.id,title:s.name,start:start+s.start,end:start+s.end,ready:displayAudio.find(a=>a.id===s.id)?.hasAudio}));});return <div className="v2-audio-lane" key={kind}><strong>{({narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'})[kind]}</strong><div className="v2-audio-track">{clips.map(c=><span className={c.ready?'is-ready':''} key={c.id} title={c.title+' · '+c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s · '+(c.ready?'Ready':'Not prepared')} style={{left:duration?100*c.start/duration+'%':'0%',width:duration?100*Math.max(0,c.end-c.start)/duration+'%':'0%'}}>{c.title}</span>)}</div></div>;})}
           <small>Planned cue timing · {scopedShots.reduce((n,q)=>n+q.seconds,0)}s · actual audio length is verified by the existing production engine.</small>
@@ -962,15 +979,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           const planShot=sheet.shots.find(q=>q.id===a.shotId);
           const localScene=scenes.find(s=>s.id===planShot?.localSceneId);
           return <div className="form" key={a.id}><strong>{a.title} · {a.hasAudio?'Ready':'Not prepared'}</strong>
-            {a.assetId&&<><audio controls preload="none" src={media(a.assetId)} aria-label={a.title+' current recording'}/>
-              <details className="soft-details"><summary>Volume, source trim &amp; fades</summary>
-                <form className="form" key={a.assetId+':'+a.mix.revision} onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);const end=String(data.get('trimEnd')??'');void act('Saving cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,gain:Number(data.get('gain'))/100,trimStart:Number(data.get('trimStart')??0),trimEnd:end===''?null:Number(end),fadeIn:Number(data.get('fadeIn')??0),fadeOut:Number(data.get('fadeOut')??0)});}}>
-                  <label>Cue volume (% of automatic mix)<input aria-label={a.title+' cue volume'} name="gain" type="number" min={['dialogue','narration'].includes(a.kind)?5:0} max={100} step={1} required defaultValue={Math.round(a.mix.gain*100)} disabled={busy}/></label>
-                  {!['dialogue','narration'].includes(a.kind)&&<div className="direction-grid"><label>Source trim start (s)<input name="trimStart" type="number" step="any" min={0} max={a.duration??undefined} defaultValue={a.mix.trimStart} required disabled={busy}/></label><label>Source trim end (s)<input name="trimEnd" type="number" step="any" min={0} max={a.duration??undefined} defaultValue={a.mix.trimEnd??''} placeholder="Full recording" disabled={busy}/></label></div>}
-                  {!['dialogue','narration'].includes(a.kind)&&<div className="direction-grid"><label>Fade in (s)<input name="fadeIn" type="number" min={0} max={a.duration??undefined} step="any" defaultValue={a.mix.fadeIn??0} required disabled={busy}/></label><label>Fade out (s)<input name="fadeOut" type="number" min={0} max={a.duration??undefined} step="any" defaultValue={a.mix.fadeOut??0} required disabled={busy}/></label></div>}
-                  <small className="muted">{['dialogue','narration'].includes(a.kind)?'Speech trim and mute are disabled to preserve the approved script.':'Set volume to 0% to mute. Trim selects a source range starting at the planned cue time.'} The original recording is unchanged. The mixed result is heard in the scene preview and export.</small>
-                  <div className="inline"><button type="submit" disabled={busy}>Save cue mix</button><button type="button" disabled={busy} onClick={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}>Reset</button></div>
-                </form></details></>}
+            {a.assetId&&<CueMixEditor key={a.id+':'+a.assetId+':'+a.mix.revision} src={media(a.assetId)} title={a.title} duration={a.duration} mix={a.mix} speech={['dialogue','narration'].includes(a.kind)} disabled={busy} onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}
             {!!a.versions.length&&<details><summary>Recording history ({a.versions.length})</summary>{a.versions.map((v,i)=><div key={v.id??v.assetId+i} className="form">
               <small>{v.source} · {v.duration.toFixed(2)}s · {v.compatible?'Matches current cue':'Earlier script, voice or timing'}</small>
               <audio controls preload="none" src={media(v.assetId)} aria-label={a.title+' earlier recording'}/>
