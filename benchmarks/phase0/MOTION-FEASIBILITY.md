@@ -52,3 +52,32 @@ Render speed is about 2.4× realtime for the walk and about 2.7× for the press 
 4. Review the three rig MP4s at full resolution on the Mac mini before approving Phase 1.
 
 Phase 1 is not started. Waiting for your approval.
+
+## Phase 5 addendum: can pixels gate motion? (2026-12-10)
+
+Question: can an automatic pixel check reject crossfades used for required subject movement, and accept real movement?
+
+Method: `src/motion-diagnostic.mjs` compares each 192×108 proxy frame (6 fps) with the previous one, per 4×4 tile, unshifted and shifted by up to ±6 px. A transition is `displaced` when a changed tile matches a shifted copy clearly better than no shift, and `blend` when it changes without displacement. Run on the six existing renders (`motion/results` MP4s, no re-render):
+
+| Render | displaced | blend | none |
+|---|---:|---:|---:|
+| walk rig | 1.00 | 0.00 | 0.00 |
+| walk keys (crossfade) | 0.00 | 0.52 | 0.48 |
+| press rig | 0.00 | 0.35 | 0.65 |
+| press keys (crossfade) | 0.00 | 0.47 | 0.53 |
+| doors rig | 0.00 | 0.59 | 0.41 |
+| doors keys (crossfade) | 0.00 | 0.47 | 0.53 |
+
+Threshold sweep (displacement ratio 0.5, 0.7, 0.85) changed nothing for press and doors.
+
+Findings:
+- The walk "displaced" result comes from the scrolling ground and hedges (pure translation), not from the figure's legs. The check measures background translation.
+- Press (a rotating arm) and doors (occlusion, revealed light, gradient panels) produce no block match. Their real motion is classified as `blend`, the same as a crossfade.
+- So no automatic pixel rule here can reject crossfades without also rejecting real articulated motion. A pixel gate would be wrong in both directions. The tool stays a diagnostic with tests (`motion-diagnostic.test.mjs`), and it must not be used to accept or reject shots.
+
+Phase 5 gate: not passed. Options for the next decision:
+1. For procedural rigs (this repository's own renderer), export joint and state values per frame and verify the articulated action from data, not pixels. Feasible here, and it covers the walk, press and doors prototypes.
+2. For imported clips or generated frames, a sub-pixel motion method would be needed, which means a new dependency. Justification required first.
+3. Human review of each required-action clip at full resolution, with the crossfade and continuity metrics as supporting evidence.
+
+Not done in Phase 5: continuous-movement improvements in the production renderer, motion editing, and changes to clip import. Scene import already accepts MP4 and WebM (README). It was not re-tested in this phase.
