@@ -53,7 +53,7 @@ export function stagedStatus(draft,p,config){
  const stage=draft?.stagedPlanning;
  if(!stage)return null;
  const approved=stage.approvedScript===scriptFingerprint(draft,p,config);
- const scenes=draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.id&&compatibleSceneBasis(stage.planned?.[s.production.id],draft,s,p,config)}));
+ const scenes=draft.scenes.map(s=>{const id=s.production?.id??'',planned=!!id&&compatibleSceneBasis(stage.planned?.[id],draft,s,p,config);return {id,title:s.title,planned,approved:planned&&stage.approvedScenes?.[id]===scenePlanFingerprint(s)};});
  return {scriptApproved:approved,scenes,complete:approved&&scenes.length>0&&scenes.every(s=>s.planned)};
 }
 export function retainStaging(previous,next){
@@ -417,4 +417,9 @@ export function onlyTimingChanged(earlier,current,p,config){
   if(!earlier?.stagedPlanning||earlier.scenes.length!==current.scenes.length||planContent(earlier)!==planContent(current))return false;
   const restored={...current,scenes:current.scenes.map((s,i)=>({...s,seconds:earlier.scenes[i].seconds}))};
   return restored.scenes.every(s=>compatibleSceneBasis(earlier.stagedPlanning.planned?.[s.production?.id],restored,s,p,config));
+}
+
+/** Fingerprint of one scene's shot plan. A per-scene approval is valid only while the plan it approved is unchanged (CR-004). */
+export function scenePlanFingerprint(scene){
+  return createHash('sha256').update(JSON.stringify(['scene-plan-approval-v1',scene.production??null])).digest('hex');
 }

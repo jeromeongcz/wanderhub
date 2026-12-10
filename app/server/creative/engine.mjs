@@ -9,7 +9,7 @@ import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-p
 import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
 import {planSpeechRebalance,planLengthen,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
-import {renewPlanningReceipts,onlyTimingChanged} from './staged.mjs';
+import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint} from './staged.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {planAssets} from '../sequence/assets.mjs';
 import {generateLongSequencePlan} from './continuation.mjs';
@@ -628,6 +628,20 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(confirmed.length){tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();}
     return {...read(id),confirmation:{confirmed,needsAttention}};
   }
+  // Per-scene shot approval (CR-004): approves one planned scene; the approval lapses when that scene's plan changes.
+  function approveScene(id,body){
+    const p=projectBy(id),c=read(id);requireVersion(body,c);
+    if(!c.draft?.stagedPlanning)throw error(409,'Plan the scene before approving its shots.');
+    const scene=c.draft.scenes.find(s=>s.production?.id===body.sceneId);
+    if(!scene)throw error(404,'Scene not found.');
+    const status=stagedStatus(c.draft,p,c.config).scenes.find(s=>s.id===body.sceneId);
+    if(!status?.planned)throw error(409,'Plan this scene before approving its shots.');
+    const next=structuredClone(c.draft),stage=next.stagedPlanning;
+    stage.approvedScenes={...(stage.approvedScenes??{})};
+    if(body.approved===false)delete stage.approvedScenes[body.sceneId];
+    else stage.approvedScenes[body.sceneId]=scenePlanFingerprint(scene);
+    tx(()=>{persist(id,{...c,draft:next,version:c.version+1});});publish();return read(id);
+  }
   function approve(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     if(c.approved)return c;
@@ -1099,7 +1113,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {confirmScenePlans,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

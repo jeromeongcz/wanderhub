@@ -312,6 +312,10 @@ export function Studio() {
     state.exports.some(e=>e.project_id===project.id&&e.state==='completed'&&!e.options.sceneId&&!e.sequenceStale)]:[false,false,false,false];
   // A step opens only when every earlier step is approved; going back is always allowed.
   const canOpen=(i:number)=>!!project&&i<=gate.max;
+  // Scene shot planning for Scene Production (CR-004). Editing happens in Creative Studio, with its scene selection set first.
+  const creativeDoc=state.creative[project?.id??''];
+  const openCreativeScene=(index?:number)=>{if(project&&typeof index==='number'){try{localStorage.setItem('wanderer.view.'+project.id+'.planScene',JSON.stringify(index));localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{/* storage unavailable: the planner opens on its default scene */}}jump(0);};
+  const approveScene=(sceneId:string,approved:boolean)=>{if(!project||!creativeDoc)return;void request(`/projects/${project.id}/creative/approve-scene`,{version:creativeDoc.version,sceneId,approved}).then(()=>refresh.current()).catch(error=>setError(error instanceof Error?error.message:'Could not change the shot approval.'));};
   const sequenceWorkspace=wantsSequences(state.creative[project?.id??'']?.config.details?.fields);
   const legacyArchived=!!project&&!isNew&&!sequenceWorkspace;
   const composeApprove=(on:boolean)=>{if(project)void action(on?'Approving composition':'Withdrawing approval',()=>request('/projects/'+project.id+'/compose/'+(on?'approve':'revoke'),{version:state.timelines[project.id]?.version??0}));};
@@ -494,7 +498,7 @@ export function Studio() {
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout">
-            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={()=>jump(0)}/>
+            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined} onApproveScene={approveScene}/>
             <div className="production-side"><div ref={setStatsSlot}/><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online}/>}

@@ -153,7 +153,7 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:()=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning,onApproveScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
@@ -188,6 +188,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   const [scene,setScene]=useState(''),[shot,setShot]=useState(''),[sequence,setSequence]=useState('');
   // Audio & Effects is the audio part of the Motion & Animation workspace. The step scrolls to the first audio element.
   const [audioFocus,setAudioFocus]=useState(false);
+  // Scene shot planning (CR-004): per-scene approval is shown here; editing opens Creative Studio at that scene.
+  const [planningOpen,setPlanningOpen]=useState(false);
   useEffect(()=>{if(audioFocus)document.querySelector<HTMLElement>('audio')?.closest<HTMLElement>('section,div')?.scrollIntoView({block:'center'});},[audioFocus,tab,view]);
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
@@ -428,9 +430,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   }
   // Six sequential steps for the selected scene. Steps 1, 5 and 6 reuse existing workspaces; no function is removed.
   const workspaceSteps=[{id:'Planning',label:'Scene & Shot Planning',Icon:ListChecks},{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Preview & Approval',Icon:Film}] as const;
-  const stepPressed=(id:string)=>id==='Planning'?false:id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
+  const stepPressed=(id:string)=>id==='Planning'?planningOpen:id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
   function openStep(id:string){
-    if(id==='Planning'){onPlanShots?.();return;}
+    if(id==='Planning'){setPlanningOpen(true);setAudioFocus(false);return;}
+    setPlanningOpen(false);
     if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
     setAudioFocus(false);show(id);
   }
@@ -475,6 +478,18 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
     {sheet&&<>
       {reviewOnly&&sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
+      {!reviewOnly&&planningOpen&&planning&&<section className="panel form seq-planning" aria-label="Scene shot planning">
+        <h4>Scene shot planning</h4>
+        <p className="muted">Each scene&apos;s shots are approved on their own, after the creative plan. Shots are edited in Creative Studio, with that scene selected.</p>
+        <ol className="seq-planning-list">{planning.scenes.map((s,i)=><li key={s.id}>
+          <div><strong>{i+1}. {s.title}</strong><small>{s.approved?'Shots approved':s.planned?'Shots planned, awaiting approval':'Not planned'}</small></div>
+          <div className="inline">
+            {planning.approvable&&s.planned&&!s.approved&&onApproveScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,true)}>Approve shots</button>}
+            {planning.approvable&&s.approved&&onApproveScene&&<button type="button" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,false)}>Revoke approval</button>}
+            {onPlanShots&&<button type="button" disabled={!!work} onClick={()=>onPlanShots(i)}>{s.planned?'Edit shots in Creative Studio':'Plan shots in Creative Studio'}</button>}
+          </div>
+        </li>)}</ol>
+      </section>}
       <div className={reviewOnly?'direction-grid':'seq-filters sequence-scope-filters'} aria-label="Production selection">
         <label>Scene<select aria-label="Scene" disabled={!!work} value={scene} onChange={e=>{setScene(e.target.value);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}>
           <option value="">All scenes</option>{[...new Map(sheet.shots.map(q=>[q.sceneId,q.sceneTitle]))].map(([id,title])=><option key={id} value={id}>{title}</option>)}

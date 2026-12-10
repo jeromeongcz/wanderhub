@@ -42,7 +42,11 @@ test('scene production shows six sequential steps and each step opens its worksp
   await jobs.waitFor({state:'attached'});
   assert.equal(await jobs.evaluate(el=>el.open),false);
   // Planning is not duplicated here: the step opens Creative Studio, where the shots are planned.
+  // Planning opens the scene approval panel in place; approval and revocation are per scene (CR-004).
   await panel.getByRole('button',{name:'Scene & Shot Planning',exact:true}).click();
-  await page.locator('.stepper button[aria-current=step]').filter({hasText:'Creative Studio'}).waitFor();
+  const planning=panel.getByRole('region',{name:'Scene shot planning'});
+  await planning.getByRole('button',{name:/^Edit shots in Creative Studio|^Plan shots in Creative Studio/}).first().waitFor();
+  // A draft without staging has no per-scene approval: the controls stay hidden (the approval path is tested server-side).
+  assert.equal(await planning.getByRole('button',{name:'Approve shots',exact:true}).count(),0);
   assert.deepEqual(errors,[]);
 });
