@@ -109,3 +109,21 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
     </details>
   </div>;
 }
+
+type CameraAdjustment={pan:number;tilt:number;zoom:number;shake:number;easing:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out'};
+export function CameraControls({current,suggested,disabled}:{current?:CameraAdjustment;suggested?:{pan:number;tilt:number;zoom:number;shake:number;easing?:CameraAdjustment['easing']};disabled:boolean}){
+  const [manual,setManual]=useState(!!current);
+  const source=current??suggested;
+  const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(v*1000)/10));
+  return <fieldset className="v2-camera-controls"><legend>Camera execution</legend>
+    <label><input type="checkbox" name="manualCamera" checked={manual} disabled={disabled} onChange={e=>setManual(e.target.checked)}/> Override automatic camera movement</label>
+    {manual&&<div className="direction-grid">
+      <label>Pan (% width)<input name="pan" type="number" min={-18} max={18} step="any" required disabled={disabled} defaultValue={clamp(source?.pan??0,-18,18)}/></label>
+      <label>Tilt (% height)<input name="tilt" type="number" min={-13} max={13} step="any" required disabled={disabled} defaultValue={clamp(source?.tilt??0,-13,13)}/></label>
+      <label>Zoom (% change)<input name="zoom" type="number" min={-16} max={24} step="any" required disabled={disabled} defaultValue={clamp(source?.zoom??0,-16,24)}/></label>
+      <label>Shake (% width)<input name="shake" type="number" min={0} max={1} step="any" required disabled={disabled} defaultValue={clamp(source?.shake??0,0,1)}/></label>
+      <label>Camera easing<select name="easing" defaultValue={source?.easing??'smooth'} disabled={disabled}><option value="smooth">Smooth (default)</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in and out</option></select></label>
+    </div>}
+    <small className="muted">{manual?'Manual pan, tilt, zoom and shake replace the automatic amounts; focus remains authored.':'Camera movement follows the approved shot direction and motion intensity.'} These controls do not generate new artwork or create subject movement. Prepare a fresh preview after saving.</small>
+  </fieldset>;
+}
