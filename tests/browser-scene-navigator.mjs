@@ -14,17 +14,23 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    const navigator=page.getByRole('navigation',{name:'Scene navigator'});
-    await navigator.waitFor();
-    await navigator.getByRole('button',{name:/^Open scene /}).first().click();
+    const navigator=page.locator('.scene-navigator');
+    await navigator.waitFor({state:'attached'});
+    if(viewport.width<=870){
+      assert.equal(await navigator.isVisible(),false);
+      await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+      await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+    }else{
+      await navigator.getByRole('button',{name:/^Open scene /}).first().click();
+      await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).click();
+      assert.equal(await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).getAttribute('aria-pressed'),'true');
+      await navigator.getByRole('button',{name:'Collapse scene list'}).click();
+      assert.equal(await navigator.getByRole('button',{name:'Expand scene list'}).getAttribute('aria-expanded'),'false');
+      await navigator.getByRole('button',{name:'Expand scene list'}).click();
+      assert.equal(await navigator.getByRole('button',{name:/^Open scene /}).first().isVisible(),true);
+    }
     assert.equal(await panel.getByLabel('Scene',{exact:true}).inputValue(),setup.sceneId);
-    await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).click();
     assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
-    assert.equal(await navigator.getByRole('button',{name:'Open shot '+setup.shot.title,exact:true}).getAttribute('aria-pressed'),'true');
-    await navigator.getByRole('button',{name:'Collapse scene list'}).click();
-    assert.equal(await navigator.getByRole('button',{name:'Expand scene list'}).getAttribute('aria-expanded'),'false');
-    await navigator.getByRole('button',{name:'Expand scene list'}).click();
-    assert.equal(await navigator.getByRole('button',{name:/^Open scene /}).first().isVisible(),true);
     assert.deepEqual(errors,[]);
   });
 }
