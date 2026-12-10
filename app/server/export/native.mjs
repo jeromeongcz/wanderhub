@@ -8,6 +8,7 @@ import { CreativeError } from '../creative/providers.mjs';
 import { qcArgs, qualityReport } from './quality.mjs';
 import { nativeAudio } from '../audio/native-track.mjs';
 import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
+import { captionLayout, defaultCaptionStyle, drawTitleCard, emptyTitle, titleAlpha, titleSeconds } from '../../shared/export-look.ts';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=join(root,'node_modules','hyperframes','dist','cli.js');
@@ -60,13 +61,17 @@ export const dimensions=(format,resolution)=>{
 const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','audio/wav':'wav','audio/mpeg':'mp3'};
 const sec=(n)=>n.toFixed(6);
 const roundFrames=(n,fps)=>Math.max(1,Math.round(n*fps));
-export function makeTimeline(scenes,fps){
-  let startFrames=0;
+// lead and tail are title cards before and after the scenes (seconds, quantized to frames like the scenes).
+export function makeTimeline(scenes,fps,{lead=0,tail=0}={}){
+  const leadFrames=lead>0?roundFrames(lead,fps):0;
+  let startFrames=leadFrames;
   const timeline=scenes.map(s=>{
     const frames=roundFrames(s.seconds,fps);
     const result={...s,start:startFrames/fps,seconds:frames/fps,frames};startFrames+=frames;return result;
   });
-  return {timeline,frames:startFrames,duration:startFrames/fps};
+  const sceneEndFrames=startFrames;
+  const frames=startFrames+(tail>0?roundFrames(tail,fps):0);
+  return {timeline,frames,duration:frames/fps,leadSeconds:leadFrames/fps,sceneEnd:sceneEndFrames/fps};
 }
 const timeStamp=(seconds)=>{
   const t=Math.max(0,Math.round(seconds*1000)),pad=(n,w)=>String(n).padStart(w,'0');
@@ -161,7 +166,10 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
     scenes.push(shot);
   }
-  const timed=makeTimeline(scenes,fps);
+  const introCard=snapshot.options.intro??emptyTitle, outroCard=snapshot.options.outro??emptyTitle;
+  const timed=makeTimeline(scenes,fps,{lead:titleSeconds(introCard),tail:titleSeconds(outroCard)});
+  const captionStyle=snapshot.options.captionStyle??defaultCaptionStyle;
+  const titlesPayload={intro:{text:introCard.text.trim(),seconds:timed.leadSeconds},outro:{text:outroCard.text.trim(),seconds:timed.duration-timed.sceneEnd},leadSeconds:timed.leadSeconds,sceneEnd:timed.sceneEnd};
   // Master audio (Phase 3): scene sound and background music, from the plan the browser preview also uses.
   let masterAudio='';
   if(snapshot.masterSound){
@@ -186,10 +194,12 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     import {drawMotion} from './app/shared/draw-motion.ts';
     import {drawSequence,sequenceLayerFrames} from './app/shared/sequence-frame.ts';
     import {drawEffects} from './app/shared/draw-effects.ts';
+    import {captionLayout,drawTitleCard,titleAlpha} from './app/shared/export-look.ts';
     import type {FrameAssets} from './app/shared/draw-motion.ts';
     const canvas=document.getElementById('preview') as HTMLCanvasElement;
     const ctx=canvas.getContext('2d')!;
     const sceneData=${JSON.stringify(timed.timeline)};
+    const titles=${JSON.stringify(titlesPayload)};
     const images=new Map<string,Promise<HTMLImageElement>>();
     const read=(url:string)=>{
       if(!images.has(url))images.set(url,new Promise<HTMLImageElement>((ok,fail)=>{
@@ -209,6 +219,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const clock={t:0};
     function frame(){
       const t=Math.max(0,Math.min(clock.t,${timed.duration}-1e-6));
+      if(t<titles.leadSeconds-1e-7){drawTitleCard(ctx,${w},${h},titles.intro.text,titleAlpha(titles.intro.seconds,t));return;}
+      if(t>=titles.sceneEnd-1e-7){drawTitleCard(ctx,${w},${h},titles.outro.text,titleAlpha(titles.outro.seconds,t-titles.sceneEnd));return;}
       const index=Math.max(0,sceneData.findLastIndex(s=>t+1e-7>=s.start));
       const s=sceneData[index],q=t-s.start;
       ctx.clearRect(0,0,${w},${h});
@@ -217,10 +229,11 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         if(${JSON.stringify(snapshot.options.captions)}==='embedded'){
           const text=s.sequence.cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
           if(text){
-            const font=Math.round(${h}*.035);ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-            const maxW=${w}*.92, capW=Math.min(maxW,ctx.measureText(text).width+font*1.2);
-            const y=${h}*.90;ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
-            ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,maxW-font);
+            const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
+            ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+            const capW=Math.min(layout.maxWidth,ctx.measureText(text).width+font*1.2);
+            ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
+            ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,layout.maxWidth-font);
           }
         }
       }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,q);
