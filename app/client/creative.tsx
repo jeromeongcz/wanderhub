@@ -12,7 +12,7 @@ import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
-import { VisualIdentity } from './creative-identity-v2.tsx';
+import { VisualIdentity, VisualControls } from './creative-identity-v2.tsx';
 import { ScriptDetails, ShotEditor } from './creative-story-v2.tsx';
 import { SpeechRebalance } from './speech-rebalance.tsx';
 import { SpeechTimingWorkspace, TimingReviewSummary } from './speech-timing-workspace.tsx';
@@ -117,6 +117,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const sceneBlocks=report?.issues.filter(x=>x.severity==='Blocking'&&x.area==='scenes')??[];
   const [timingPreview,setTimingPreview]=useState<TimingRepairPreview|null>(null);
   const [timingFocus,setTimingFocus]=useState<{scene:number;shot?:string;n:number}|null>(null);
+  const [visualInstruction,setVisualInstruction]=useState('');
   const [backgroundProposal,setBackgroundProposal]=useState<{version:number;proposal:string;shotId?:string;changes:{shotId:string;title:string;description:string;seconds:number}[]}|null>(null);
   const sceneRepairOpener=useRef<HTMLElement|null>(null);
   const [sceneRepair,setSceneRepair]=useState<{kind:'background'|'motion'|'results';shotId:string}|null>(null);
@@ -947,7 +948,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </>}
     </div>
-    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} library={library} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
+    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
       if(draftDirty||configDirty){setError('Save or undo your unsaved changes before restoring visual guidance.');return;}
       void send('restore','Restoring visual specification',{version:seenVersion,restoreVersion,scope:{key,id}});
     }}/>:needDraft}</div>
@@ -1123,6 +1124,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         {!scriptLocked&&<button type="button" className="plan-bar-refine" title="Open the refine form. Nothing is sent to AI until you confirm." aria-expanded={refineOpen} onClick={()=>setRefineOpen(o=>!o)}>Refine this Scene</button>}
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
+      {tab==='identity'&&draft&&<fieldset className="inline plan-bar-controls" aria-label="Visual guidance actions" disabled={disabled||stale||locked}>
+        <VisualControls spec={draft.artDirection??emptyVisual()} change={patch=>setDraft({...draft,artDirection:{...(draft.artDirection??emptyVisual()),...patch}})} requestRefine={()=>refineTarget({type:'identity',kind:'style',id:'project-style',instruction:visualInstruction})}/>
+      </fieldset>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
       {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
