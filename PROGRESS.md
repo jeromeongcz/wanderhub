@@ -1,3 +1,24 @@
+## CR-007 controlled ControlNet experiment: state before generation (2026-12-10)
+
+Status: downloads and setup done. Generation on hold because the Mac was already under memory warning before any job started.
+
+Done:
+- Verified before download: the IP-Adapter Plus SDXL (`ip-adapter-plus_sdxl_vit-h.safetensors`) needs OpenCLIP ViT-H/14. The installed encoder `CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors` in `/Users/jerome/ComfyUI-Shared/models/clip_vision` matches it: 32 layers, 1280-wide, patch 14, with projection weights, 2,528,373,448 bytes. It was already installed, so the authorized 2.5 GB encoder download was not needed and was not made.
+- Downloaded: Xinsir OpenPose ControlNet SDXL (Apache-2.0), `/Users/jerome/ComfyUI-Shared/models/controlnet/xinsir-controlnet-openpose-sdxl-1.0.safetensors`, 2,502,139,104 bytes, the size from the metadata. ComfyUI lists it.
+- Not downloaded: the Thibaud rank-256 model (licence unresolved), and no interpolation model.
+- Programmatic pose conditioning images, four walk phases (0, 0.25, 0.5, 0.75 of 0.95 s), 1024x576, OpenPose-style colours, drawn from the walk joint angles as conditioning images only. Stored outside the repository in the session scratchpad.
+
+Memory state before the first job (read-only checks):
+- `kern.memorystatus_vm_pressure_level` = 2 (warning). Free memory 34% system-wide. Swap 9,771.75 MB used of 11,264 MB.
+- Largest visible processes: Claude about 0.9 GB combined, Chrome processes, ChatGPT and Codex about 0.3 GB combined. ComfyUI server about 30 MB resident; model memory is shared unified memory.
+- An SDXL or Animagine job needs several gigabytes on top of this, so it would likely push the system toward critical pressure. The stop rule applies.
+
+Planned runs, once memory headroom is confirmed (one job at a time, not during any video render):
+1. SDXL + ControlNet, phase 0. 2. Animagine + ControlNet, phase 0. 3. SDXL + ControlNet + IP-Adapter, phase 0, reference from run 1. 4. Animagine + ControlNet + IP-Adapter, phase 0, reference from run 1. Then the four-keyframe walk with the best configuration (phase 0 reused from its test run).
+Settings: 1024x576, seed 12345, the same prompts and negative prompt for both checkpoints, ControlNet strength 1.0 over the full schedule, IP-Adapter weight 0.6. Sampler per checkpoint as in IMAGE-GENERATION.md (SDXL: 25 steps, CFG 6, dpmpp_2m, karras; Animagine: 28 steps, CFG 5, euler_ancestral, normal).
+
+Metrics to record per run: wall-clock time, peak ComfyUI memory, pressure level before and after, swap used, pose accuracy, character consistency, background and composition continuity, visual quality.
+
 ## CR-007 controlled experiment: pre-download verification (2026-12-10)
 
 Status: blocked on a decision before any download. No model downloaded, no generation run.
