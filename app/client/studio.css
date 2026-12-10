@@ -2119,3 +2119,10 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .scene-production-v2 .v2-cue-card{min-width:0;border:1px solid var(--border);border-radius:12px;padding:12px}
 .scene-production-v2 .v2-cue-card[data-selected=true]{border-color:var(--accent)}
 .scene-production-v2 .v2-audio-track .v2-timeline-clip.is-ready{background:color-mix(in srgb,var(--good) 30%,var(--surface-top));border-color:var(--good)}
+
+/* Reference scope buttons: name above counts, never squeeze a word beside a long count. */
+.scene-production-v2 .reference-scope-option{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;gap:4px;padding:10px;min-width:0}
+.scene-production-v2 .reference-scope-option strong,.scene-production-v2 .reference-scope-option small{width:100%;min-width:0;white-space:normal;word-break:normal;overflow-wrap:normal;line-height:1.35}
+.scene-production-v2 .reference-gate-message{display:flex;align-items:flex-start;gap:7px;border:1px solid var(--warn);border-radius:8px;padding:9px;color:var(--warn)}
+.scene-production-v2 .reference-gate-message svg{flex:none;margin-top:2px}
+@media(max-width:360px){.scene-production-v2 .reference-scope{grid-template-columns:minmax(0,1fr)}}
