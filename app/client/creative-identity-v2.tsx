@@ -22,7 +22,7 @@ function StatePill({spec}:{spec:VisualSpec}){
   return <span className={'vi-pill '+s}>{s==='locked'?<Lock size={11}/>:s==='approved'?<Check size={11}/>:null}{s}</span>;
 }
 const groupIcons={character:Users,environment:Mountain,object:Package} as const;
-function VisualControls({spec,change,requestRefine}:{spec:VisualSpec;change:(patch:Partial<VisualSpec>)=>void;requestRefine?:()=>void}){
+export function VisualControls({spec,change,requestRefine}:{spec:VisualSpec;change:(patch:Partial<VisualSpec>)=>void;requestRefine?:()=>void}){
   return <div className="vi-controls"><StatePill spec={spec}/><small className="muted">Revision {spec.revision}</small><span className="vi-spacer"/>
     {spec.locked?<button type="button" onClick={()=>change({locked:false})}><Unlock size={15}/> Unlock identity or style</button>:<>
       {requestRefine&&!spec.approved&&<button type="button" className="ai-button" onClick={requestRefine}><Sparkles size={15}/> Refine visual guidance with AI</button>}
@@ -41,9 +41,8 @@ function VisualHistory({history,restore,locked}:{history:PlanHistory[];restore:(
   </details>;
 }
 const dispatchRestore=(value:string,restore:(v:number)=>void)=>{if(value)restore(Number(value));};
-export function VisualIdentity({draft,change,library,disabled,refine,history,restore}:{draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
+export function VisualIdentity({draft,change,library,disabled,refine,history,restore,instruction,setInstruction}:{instruction:string;setInstruction:(value:string)=>void;draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
   const [confirm,setConfirm]=useState('');
-  const [instruction,setInstruction]=useState('');
   const art=draft.artDirection??emptyVisual();
   const groups=[['character','characters','Character Bible'],['environment','environments','Environment Bible'],['object','props','Object & Prop Bible']] as const;
   const update=(kind:IdentityKind,i:number,fn:(p:Profile|Prop)=>Profile|Prop)=>{
@@ -111,7 +110,6 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
     <section className="vi-group form"><div className="vi-group-head"><span className="asset-group-icon"><Palette size={15}/></span><h3>Project Art Direction</h3></div>
       <p className="muted">Scenes and shots inherit this style unless they explicitly override a property.</p>
       <VisualFields spec={art} keys={artFields} library={library} change={artDirection=>change({...draft,artDirection})}/>
-      <VisualControls spec={art} change={patch=>change({...draft,artDirection:{...art,...patch}})} requestRefine={()=>refine({type:'identity',kind:'style',id:'project-style',instruction})}/>
       {!!history.length&&<VisualHistory history={history} restore={v=>restore(v,'artDirection')} locked={art.locked}/> }
       <label>Continuity rules<textarea rows={4} maxLength={1800} value={draft.continuity??''} onChange={e=>change({...draft,continuity:e.target.value})}/></label>
     </section>
