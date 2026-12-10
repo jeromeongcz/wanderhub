@@ -1,3 +1,13 @@
+## Scene Production stabilization, Phase 2: scene-scoped editing, locking and regeneration (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 2 review gate. Not merged. Browser checks not run (memory at warning).
+
+- D1: an approved plan accepts a save only if it changes production content of existing scenes (`sceneScopedChange`, `saveDraft`). Approvals and the composition are fingerprint-based, so unchanged content keeps its approval.
+- D2: one scene regenerated on an approved plan with `sceneId` and `confirmRegenerate` for an approved scene; a failure or stale revision changes nothing. Batch regeneration on an approved plan stays refused.
+- CR-SP-001 and CR-SP-002: the embedded editor and single-scene planning are open on an approved plan; `Save scene edits` added on the scenes tab.
+- Tests: `tests/scene-scoped-editing.test.mjs` 10 pass; `tests/creative-v2.test.mjs` 23 pass after one deliberate assertion change (unchanged saves are now accepted under D1). Typecheck passes.
+- Consequence: CR-SP-003 (production approval ignores lapsed scene approvals) is now reachable; Phase 3 should follow before this is merged.
+
 ## Scene Production stabilization, Phase 1: state synchronization and selection (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: implemented; stopped at the Phase 1 review gate. Not merged. Browser fixtures F4 and F5 not run (memory at warning).

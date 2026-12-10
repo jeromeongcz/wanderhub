@@ -423,3 +423,27 @@ export function onlyTimingChanged(earlier,current,p,config){
 export function scenePlanFingerprint(scene){
   return createHash('sha256').update(JSON.stringify(['scene-plan-approval-v1',scene.production??null])).digest('hex');
 }
+
+/**
+ * Phase 2 (D1): on an approved plan, an edit may change only the production content of existing scenes. Returns the plan ids of
+ * the scenes whose production content changed (possibly none), or null when the edit changes anything else: the brief, the
+ * characters or environments, the script, a scene's text, length or order, or a shot's narration or dialogue.
+ */
+export function sceneScopedChange(before,after){
+  if(!before||!after)return null;
+  const outside=d=>{const {scenes,stagedPlanning,...rest}=d;return JSON.stringify(rest);};
+  if(outside(before)!==outside(after))return null;
+  if(!Array.isArray(before.scenes)||!Array.isArray(after.scenes)||before.scenes.length!==after.scenes.length)return null;
+  const changed=[];
+  for(const [i,b] of before.scenes.entries()){
+    const a=after.scenes[i];
+    const planId=b.production?.id;
+    if(!planId||a?.production?.id!==planId)return null;
+    const {production:pb,...sb}=b, {production:pa,...sa}=a;
+    if(JSON.stringify(sb)!==JSON.stringify(sa))return null;
+    const speech=shots=>JSON.stringify((shots??[]).map(s=>[s.narration,s.dialogue]));
+    if(speech(pb.shots)!==speech(pa.shots))return null;
+    if(JSON.stringify(pb)!==JSON.stringify(pa))changed.push(planId);
+  }
+  return changed;
+}

@@ -153,3 +153,42 @@ Status: implemented, stopped at the Phase 1 review gate. Not merged. No browser 
 ### Still open after Phase 1
 
 CR-SP-001, CR-SP-002, CR-SP-003, CR-SP-006 and CR-SP-007, and the approved decisions D1 to D3, belong to Phases 2 to 4.
+
+## Phase 2 record: scene-scoped editing, locking and regeneration
+
+Status: implemented; stopped at the Phase 2 review gate. Not merged. Browser checks not run (memory at warning).
+
+### Server (D1, D2)
+
+- **Scene-scoped saves on an approved plan** (`staged.mjs` `sceneScopedChange`, `engine.mjs` `saveDraft`). An approved plan accepts a save only when it changes the production content of existing scenes. The check compares the draft the client sent with the approved draft, before normalization. It refuses anything else with `Unlock the approved plan before editing.`: the brief, characters, environments, the script, a scene's text, length or order, and any shot's narration or dialogue. An unchanged save is accepted and keeps every approval.
+- **Approvals.** Each scene's approval is a fingerprint of its production content (`scenePlanFingerprint`), and `retainStaging` keeps the approvals on every save. So a changed scene lapses only its own approval, and an unchanged scene keeps it (D1).
+- **Composition.** The master composition approval is also a fingerprint (`sequence_compose_approvals`), so changed production content lapses it without any extra code (D1).
+- **One-scene regeneration** (`engine.mjs` `generate`). A request that names one scene with `sceneId` (not a batch) may regenerate it on an approved plan, when the script is approved. An approved scene needs `confirmRegenerate: true`; without it the request is refused and nothing changes. The write step accepts the single-scene result only if the version is still the one the job started from (stale revisions are refused). The approved narration, dialogue, duration and character identities are enforced by the existing `compileScene`, so a replacement that changes them fails validation.
+- **Failure and cancellation** leave the draft and every approval unchanged, because nothing is written until a validated replacement is saved (D2).
+- **Batch regeneration on an approved plan** is still refused (more than one scene; `Regenerate all` stays locked, as D2 requires one scene at a time).
+
+### Client (CR-SP-001, CR-SP-002)
+
+- The embedded shot editor is no longer disabled by the approved plan as a whole (`creative.tsx`, `disabled={disabled||stale}`).
+- Scene planning is not closed by the approved plan. `Generate missing scenes` and `Generate selected scene` stay available; `Regenerate all scenes` stays locked; `Reuse saved response` is disabled for an approved scene.
+- Regenerating an approved scene from the UI shows a confirmation that says nothing changes until a valid replacement is saved, and sends `confirmRegenerate`.
+- `Save scene edits` appears on the scenes tab of an approved plan. The server decides whether the edit is allowed.
+
+### Tests
+
+- `tests/scene-scoped-editing.test.mjs` (new, 10 pass, mock provider, no live AI): an edit lapses only its scene's approval; a change outside the scenes is refused and the draft is left unchanged; a no-op save keeps every approval; regeneration needs confirmation; a confirmed regeneration that changes the plan lapses only that scene; an identical regeneration keeps the approval; a failed regeneration preserves the scene and every approval; a stale revision is refused; more than one scene cannot be regenerated at once; an unapproved planned scene can be regenerated without confirmation.
+- `tests/creative-v2.test.mjs` (1 assertion changed, 23 pass). The old assertion expected an unchanged save on an approved plan to be refused. Under D1 an unchanged save is accepted, so the test now changes the brief title to check the refusal. This is a deliberate change of behaviour.
+- The other creative and scene-planning tests pass (`scene-shot-approval`, `scene-planning-after-approval`, `creative-approval-boundary`, `approved-versions`, `creative`, `scene-selection`).
+- Typecheck passes.
+
+### Not verified
+
+- Browser behaviour of the embedded editor and the new buttons (fixture F2 and F6). Not run.
+- The composition invalidation is covered by the fingerprint design, not by a test.
+
+### Known gaps and consequences
+
+- **CR-SP-003 is now reachable.** Phase 2 lets a scene change after the plan is approved. Production approval (`approvalStatus` and `approveShots`) still does not check the scene's approval. The shot content must still be reviewed (CR-010), so unreviewed content cannot be approved, but a scene whose plan approval has lapsed can still have its shots approved. Phase 3 closes this. I recommend Phase 3 before the Phase 2 change is merged.
+- **Narration in the shot editor.** The server refuses a shot's narration or dialogue change on an approved plan, but the refusal reads `Unlock the approved plan before editing.` The editor does not yet show those fields as locked.
+- **AI refine on an approved scene** stays locked (its gate is unchanged).
+- **Unplanned scenes** are identified by title, as recorded in Phase 1.
