@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {request} from './api.ts';
 import {sceneTiming,estimateSeconds,speechOverlaps} from '../shared/speech-timing.ts';
 import type {CueRow} from '../shared/speech-timing.ts';
@@ -30,9 +30,12 @@ export function sceneStatus(scene:Scene,planned:boolean,transferable:number):Tim
 }
 
 /** Speech & Timing: an overview of planned timing, with scene and shot inspectors. Every correction runs through the deterministic preview. */
-export function SpeechTimingWorkspace({projectId,scenes,plannedFlags,version,scriptApproved,disabled,onOpenPlanning,onKeep,onSaved,lastTiming}:{lastTiming?:LastTiming;projectId:string;scenes:Scene[];plannedFlags:boolean[];version:number;scriptApproved:boolean;disabled:boolean;onOpenPlanning:()=>void;onKeep?:()=>void;onSaved:(message:string)=>void}){
+export function SpeechTimingWorkspace({projectId,scenes,plannedFlags,version,scriptApproved,disabled,onOpenPlanning,onKeep,onSaved,lastTiming,focus}:{lastTiming?:LastTiming;focus?:{scene:number;shot?:string;n:number}|null;projectId:string;scenes:Scene[];plannedFlags:boolean[];version:number;scriptApproved:boolean;disabled:boolean;onOpenPlanning:()=>void;onKeep?:()=>void;onSaved:(message:string)=>void}){
   const [filter,setFilter]=useState<'all'|'warnings'|'fits'|'unplanned'>('all');
   const [selected,setSelected]=useState(0);
+  // Opened from a speech warning: select that scene, then bring its shot into view.
+  useEffect(()=>{if(focus)setSelected(focus.scene);},[focus?.n]);
+  useEffect(()=>{if(focus?.shot)window.document.querySelector<HTMLElement>(`[data-shot="${CSS.escape(focus.shot)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});},[focus?.n]);
   const [manual,setManual]=useState<number[]>(()=>scenes.map(x=>x.seconds));
   const [shotManual,setShotManual]=useState<number[]>(()=>scenes[selected]?.production?.shots.map(q=>q.seconds)??[]);
   const timing=scenes.map(scene=>sceneTiming(scene));

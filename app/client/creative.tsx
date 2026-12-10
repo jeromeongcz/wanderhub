@@ -115,6 +115,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const blocked=report?.issues.some(x=>x.severity==='Blocking');
   const sceneBlocks=report?.issues.filter(x=>x.severity==='Blocking'&&x.area==='scenes')??[];
   const [timingPreview,setTimingPreview]=useState<TimingRepairPreview|null>(null);
+  const [timingFocus,setTimingFocus]=useState<{scene:number;shot?:string;n:number}|null>(null);
   const [backgroundProposal,setBackgroundProposal]=useState<{version:number;proposal:string;shotId?:string;changes:{shotId:string;title:string;description:string;seconds:number}[]}|null>(null);
   const sceneRepairOpener=useRef<HTMLElement|null>(null);
   const [sceneRepair,setSceneRepair]=useState<{kind:'background'|'motion'|'results';shotId:string}|null>(null);
@@ -152,6 +153,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     if(group)group.issues.push(item);else groups.push({sceneId:item.sceneId,shotId:item.shotId,issues:[item]});
     return groups;
   },[]);
+  // Opens Speech & Timing on one scene and shot (from a speech warning).
+  const openSpeechTiming=(scene:number,shot?:string)=>{setSelected(scene);setChange('');setTimingFocus(x=>({scene,shot,n:(x?.n??0)+1}));setTab('timing');};
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
   const [confirmed,setConfirmed]=useState(false);
@@ -800,7 +803,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
         <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
           {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
-          {repairVisible&&hasWarningRepairs&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review all shot repairs · AI</button>}
+          {repairVisible&&sceneWarnings.some(x=>x.repair==='motion')&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review motion repairs · AI</button>}
           {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
           {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
         </div>
@@ -827,7 +830,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             </li>;
           })}</ul></div>}
       {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene · not blocking plan approval</h4>
-        <ul className="scene-block-list">{scopedSceneWarnings.map((issue,i)=>{
+        {(()=>{
+          const warningRow=(issue:typeof scopedSceneWarnings[number],i:number)=>{
           const at=draft.scenes.findIndex(s=>s.production?.id===issue.sceneId);
           const scene=draft.scenes[at];
           const shotIndex=scene?.production?.shots.findIndex(s=>s.id===issue.shotId)??-1;
@@ -839,11 +843,20 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               <ul><li>{issue.text}</li></ul>
             </div>
             <div className="inline ready-issue-actions">
-              {at>=0&&<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>}
+              {at>=0&&(issue.kind==='speech'?<button type="button" onClick={()=>openSpeechTiming(at,issue.shotId)}>Review speech timing · No AI <ArrowRight size={14}/></button>:<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>)}
               {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Repair'}</button>}
             </div>
           </li>;
-        })}</ul></div>}
+          };
+          const speech=scopedSceneWarnings.filter(x=>x.kind==='speech');
+          const other=scopedSceneWarnings.filter(x=>x.kind!=='speech');
+          return <>
+            {speech.length>0&&<><h5>Speech timing</h5>
+              <div className="inline ready-issue-actions"><SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||locked||stale||configDirty||draftDirty} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/></div>
+              <ul className="scene-block-list">{speech.map(warningRow)}</ul></>}
+            {other.length>0&&<><h5>Shot repairs</h5><ul className="scene-block-list">{other.map(warningRow)}</ul></>}
+          </>;
+        })()}</div>}
       {!draft?needDraft:staging&&!staging.scenes[selected]?.planned&&!draft.scenes[selected]?.production?.shots.some(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))?<div className="form"><h3>Script scene outline</h3><div className="scene-picker" role="group" aria-label="Script scenes">{staging.scenes.map((item,i)=><button type="button" key={item.id} aria-pressed={i===selected} onClick={()=>setSelected(i)}><strong>{item.title}</strong><small>{item.planned?'Planned':'Awaiting shot planning'}</small></button>)}</div><p>{draft.scenes[selected]?.beat}</p><small>Technical shot editing is available after this scene has been planned.</small></div>:<>
         {tab==='scenes'&&bulkRepair&&<ShotRepairDialog title={bulkRepair==='repair'?'Check repairs across all shots':'Review usable repairs'} label={bulkTitle} close={closeBulkRepair}>
           {error&&<p className="error" role="alert">{error}</p>}
@@ -921,7 +934,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       void send('restore','Restoring visual specification',{version:seenVersion,restoreVersion,scope:{key,id}});
     }}/>:needDraft}</div>
     <div hidden={tab!=='timing'} className="form">
-      {persisted.draft?.scenes.length?<SpeechTimingWorkspace key={seenVersion} lastTiming={persisted.lastTiming} projectId={project.id} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} version={seenVersion} scriptApproved={!!staging?.scriptApproved} disabled={disabled||stale||configDirty||draftDirty||busy!==''} onOpenPlanning={()=>setTab('scenes')} onKeep={stagePending?undefined:()=>setTab('review')} onSaved={message=>{setFeedback(message);refresh();}}/>:<p className="muted">Generate scenes first; the timing workspace opens once a plan has scenes.</p>}
+      {persisted.draft?.scenes.length?<SpeechTimingWorkspace key={seenVersion} focus={timingFocus} lastTiming={persisted.lastTiming} projectId={project.id} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} version={seenVersion} scriptApproved={!!staging?.scriptApproved} disabled={disabled||stale||configDirty||draftDirty||busy!==''} onOpenPlanning={()=>setTab('scenes')} onKeep={stagePending?undefined:()=>setTab('review')} onSaved={message=>{setFeedback(message);refresh();}}/>:<p className="muted">Generate scenes first; the timing workspace opens once a plan has scenes.</p>}
     </div>
     <div hidden={tab!=='review'} className="form">
       {persisted.draft?.scenes.length?<TimingReviewSummary lastTiming={persisted.lastTiming} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} onOpen={()=>setTab('timing')}/>:null}
@@ -1082,7 +1095,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
-      {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} onSaved={message=>{setFeedback(message);refresh();}}/>}
+      {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
         ?<button type="button" className="plan-bar-save" disabled={disabled||stale} onClick={()=>void send('unlock','Unlocking draft',{version:seenVersion})}>Unlock draft for editing</button>
         :<button type="button" className="primary approve-button plan-bar-approve" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)}
