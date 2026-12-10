@@ -1,4 +1,31 @@
 # Simplified UI/UX
+
+## Simplicity revision (2026-12-10): design standard
+
+Simple by default. Powerful when needed. Artwork and the actual video come before technical configuration. This revision is documented here and in `SCENE-FIRST-PRODUCTION.md` (Phase 10). It is not yet implemented; implementation waits for that phase's approval.
+
+**Gallery standard: Artwork & Keyframes.** The approved gallery layout (Scene Assets gallery in the app) is the look for every gallery:
+- Large artwork thumbnails, each with its timestamp and approval status.
+- A clearly visible scene and shot selection above the gallery.
+- One Generate All and one Generate Missing action, each with an accurate count (for example "Generate Missing Keyframes (3)").
+- Visible generation progress, and progressive display: each finished image appears as it completes.
+- Click a thumbnail for a full-size preview.
+
+**Progressive disclosure.** Prompts, identity settings, conditioning, seeds, AI reviews and history open from the image's contextual dialog or from an expandable section. They are not permanent panels. Advanced motion editing and the timeline editor open on demand.
+
+**Scene Production.** One sequential workspace for the selected scene, in six steps:
+1. Scene & Shot Planning
+2. Reference Artwork
+3. Artwork & Keyframes
+4. Motion & Animation
+5. Audio & Effects
+6. Preview & Approval
+
+The scene navigator stays on the left. The permanent right-hand inspector and the bottom timeline are removed from the layout and return as on-demand panels.
+
+**Video Production.** A traditional timeline editor for order, trim, transitions, music, captions and titles. Professional controls that do not serve these edits are not added.
+
+**Reuse.** Existing components, the theme system and the architecture are kept. Existing functions are retained behind progressive disclosure, not removed.
 V6 target: full-frame-only project creation and shot-focused artwork/animation, with legacy layer controls removed from the active app after Phase 2. Current V5.1 controls remain in the source until that retirement phase is implemented.
 
 Use approved simple visual direction: video-first workspace, not technical animation dashboard. Navigation Home, Create Video, Projects, Assets, Series, Settings. Create Video opens an unsaved full-frame shot draft in Creative Studio; production mode is not selectable. Confirming Generate Creative Plan saves the project and starts generation. The optional title sits above Concept, with story and production notes alongside on wide screens. The project stepper has exactly four steps: Creative Studio → Visuals & Animation → Compose and Refine → Export & Publish. Creative Studio retains Research & Ideas, Script Writing, Scene & Shot Planning, Visual Identity and Review & Approval. The active Visuals & Animation path is shot-first: References, Artwork, Animation and Scene Preview. Legacy scene/layer projects display an archive notice instead of legacy editing controls. Large preview; scene strip; simple controls and collapsible advanced settings. Global notifications and job queue visible across pages. Responsive layout.
