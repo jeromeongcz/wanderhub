@@ -1,5 +1,7 @@
 ## Stabilization: code review verification and Batch 1 (2026-12-10) — branch feature/scene-first-stabilization
 
+Status: Batch 1 accepted by the user (2026-12-10). Batch 2 has not been started. The stabilization branch is not merged; merge needs separate authorization.
+
 Review verified against main `7c85897`. Status per finding: Confirmed (21 of 21 confirmed or confirmed as a gap; none already fixed or not reproducible).
 
 Batch 1 (authorized; decisions taken as defaults and listed below for redirection):
