@@ -499,7 +499,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 `${reused} reused assets; ${satisfied} states already have artwork.`,
                 artEstimate(readyMissing),`Image model: ${model?modelLabel(model):'automatic by picture type'}; frame overrides are applied where set.`,
                 localImageUsage,localImageWork]});
-          }
   }
   // Five execution workspaces. Creative planning is available through a scoped return link.
   const workspaceSteps=[{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Scene Preview & Approval',Icon:Film}] as const;
