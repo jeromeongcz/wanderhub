@@ -22,12 +22,12 @@ function StatePill({spec}:{spec:VisualSpec}){
   return <span className={'vi-pill '+s}>{s==='locked'?<Lock size={11}/>:s==='approved'?<Check size={11}/>:null}{s}</span>;
 }
 const groupIcons={character:Users,environment:Mountain,object:Package} as const;
-export function VisualControls({spec,change,requestRefine}:{spec:VisualSpec;change:(patch:Partial<VisualSpec>)=>void;requestRefine?:()=>void}){
+export function VisualControls({spec,change,requestRefine,hideApprove=false}:{spec:VisualSpec;change:(patch:Partial<VisualSpec>)=>void;requestRefine?:()=>void;hideApprove?:boolean}){
   return <div className="vi-controls"><StatePill spec={spec}/><small className="muted">Revision {spec.revision}</small><span className="vi-spacer"/>
     {spec.locked?<button type="button" onClick={()=>change({locked:false})}><Unlock size={15}/> Unlock identity or style</button>:<>
       {requestRefine&&!spec.approved&&<button type="button" className="ai-button" onClick={requestRefine}><Sparkles size={15}/> Refine visual guidance with AI</button>}
       <button type="button" disabled={!spec.approved} title={spec.approved?undefined:'Approve it first'} onClick={()=>change({locked:true})}><Lock size={15}/> Lock identity or style</button>
-      <button type="button" className={spec.approved?'':'primary'} onClick={()=>change({approved:!spec.approved})}><Check size={15}/> {spec.approved?'Revoke visual approval':'Approve visual specification'}</button>
+      {!hideApprove&&<button type="button" className={spec.approved?'':'primary'} onClick={()=>change({approved:!spec.approved})}><Check size={15}/> {spec.approved?'Revoke visual approval':'Approve visual specification'}</button>}
     </>}
   </div>;
 }
@@ -107,7 +107,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
         </div>
       </section>;
     })}
-    <details className="vi-group vi-collapsible form"><summary className="vi-group-head"><span className="asset-group-icon"><Palette size={15}/></span><h3>Project Art Direction</h3><ChevronDown size={16} className="vi-chevron"/></summary>
+    <details className="vi-group vi-collapsible form"><summary className="vi-group-head"><span className="asset-group-icon"><Palette size={15}/></span><h3>Project Art Direction</h3><button type="button" className={art.approved?'subtle vi-quick':'primary vi-quick'} disabled={art.locked} title={art.locked?'Unlock to change its approval':undefined} onClick={e=>{e.preventDefault();e.stopPropagation();change({...draft,artDirection:{...art,approved:!art.approved}});}}>{art.approved?'Revoke':'Approve'}</button><ChevronDown size={16} className="vi-chevron"/></summary>
       <p className="muted">Scenes and shots inherit this style unless they explicitly override a property.</p>
       <VisualFields spec={art} keys={artFields} library={library} change={artDirection=>change({...draft,artDirection})}/>
       {!!history.length&&<VisualHistory history={history} restore={v=>restore(v,'artDirection')} locked={art.locked}/> }
