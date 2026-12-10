@@ -244,7 +244,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   function shotPatch(value:Partial<Shot>,at=selected){
     if(draft&&draft.scenes[at])setDraft({...draft,scenes:draft.scenes.map((s,i)=>i===at?{...s,...value}:s)});
   }
-  const pendingScenePlans=staging?.scenes.filter(x=>!x.planned&&!!x.id).length??0;
+  const pendingScenePlans=staging?.scenes.filter(x=>!x.planned&&!!x.id&&(draft?.scenes.find(s=>s.production?.id===x.id)?.production?.shots.length??0)>0).length??0;
   // CR-SP-006: the same lifecycle as Scene Production (runLifecycle). Busy state and messages are this studio's own.
   async function send(action:string,label:string,body:unknown,updates=true,onSaved?:()=>void){
     if(newVideo)return;
@@ -782,7 +782,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   <div className="plan-group">
     <h4>Check saved plans · no AI</h4>
     <div className="inline">
-      <button type="button" className={pendingScenePlans>0?'primary':undefined} disabled={disabled||locked||stale||dirtyNotes||!pendingScenePlans} onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>
+      {pendingScenePlans>0&&<button type="button" className="primary" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>}
       <button type="button" disabled={planningOff||!staging.scenes[selected]} onClick={()=>{const item=staging.scenes[selected];if(item)reuseScene(item.id);}}>Reuse saved response for selected scene</button>
     </div>
   </div>
