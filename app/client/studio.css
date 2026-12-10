@@ -532,10 +532,11 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .plan-action-buttons{gap:10px}
 .generate-button{min-height:44px;padding:8px 22px;font-size:15px;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 35%,transparent)}
 .generate-button:disabled{box-shadow:none}
-/* Creative Studio actions sit below the active workspace. */
+/* Pin the compact Creative Studio actions while scrolling on desktop. */
 .creative-planner{overflow:clip}
 .plan-bar{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:4px clamp(14px,2.2vw,22px) clamp(14px,2.2vw,22px);padding:12px;
   border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+@media(min-width:721px){.plan-bar{position:sticky;bottom:12px;z-index:6}}
 .plan-bar-heading,.plan-bar-actions{display:flex;align-items:center;gap:8px;min-width:0}
 .plan-bar-actions{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end}
 .plan-bar .plan-action-icon{width:34px;height:34px;border-radius:10px}

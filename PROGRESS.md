@@ -1,3 +1,8 @@
+## Creative Studio — keep the compact desktop footer floating (2026-12-11)
+
+- The Creative Studio footer stays pinned near the bottom while scrolling on desktop. Art-direction controls remain in their panel, and the phone footer remains in the page flow.
+- Production build and the focused Chrome regression passed. The test checked the pinned position while scrolling at 1024 and 1738 pixels, checked the phone layout at 390 pixels, and exercised bulk approval and save using a simulated provider.
+
 ## Creative Studio — inline desktop actions (2026-12-11)
 
 - The Creative Studio action row sits below its workspace and wraps when controls need more room. The desktop row uses the same surface and border treatment as the surrounding editor. Visual Identity keeps bulk approval, save and navigation in the row. The revision status, AI refinement and lock controls sit inside Project Art Direction.
