@@ -656,8 +656,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   };
   const saveDraftOff=disabled||locked||stale||configDirty||!draftDirty;
   const needDraft=<p className="muted">No script yet. Generate a creative plan in Research & Ideas or start a manual draft there.</p>;
-  const planningOff=disabled||locked||stale||dirtyNotes||!scriptLocked||!scenePlanningRoute||limits.includes(scenePlanningRoute.provider)||config.mode==='Manual';
-  const planningReason=locked?'Unlock the approved plan to make changes.':!scriptLocked?'Approve the script first.':stale?'Reload the saved version first.':dirtyNotes?'Save pending changes first.':!scenePlanningRoute?'Choose an AI route in AI settings.':limits.includes(scenePlanningRoute.provider)?'The selected provider is paused after a usage limit.':config.mode==='Manual'?'Manual mode does not dispatch AI requests.':disabled?'Another operation is active or the server is unavailable.':'';
+  // An approved creative plan still allows the server-supported single-scene planning path.
+  const selectedPlanningOff=disabled||stale||dirtyNotes||!scriptLocked||!scenePlanningRoute||limits.includes(scenePlanningRoute.provider)||config.mode==='Manual'||(locked&&(configDirty||draftDirty));
+  const planningOff=selectedPlanningOff||locked;
+  const selectedPlan=staging?.scenes[selected];
+  const selectedApprovalOff=disabled||stale||configDirty||draftDirty||dirtyNotes||!scriptLocked||!selectedPlan?.planned;
+  const planningReason=locked?'The creative plan stays approved. Plan or regenerate a single scene; save any pending scene edits first. Unlock only for project-wide changes.':!scriptLocked?'Approve the script first.':stale?'Reload the saved version first.':dirtyNotes?'Save pending changes first.':!scenePlanningRoute?'Choose an AI route in AI settings.':limits.includes(scenePlanningRoute.provider)?'The selected provider is paused after a usage limit.':config.mode==='Manual'?'Manual mode does not dispatch AI requests.':disabled?'Another operation is active or the server is unavailable.':'';
   // Approve every planned scene plan that is not approved yet, in order. Unplanned scenes cannot be approved and are skipped.
   const plannedUnapproved=staging?.scenes.filter(x=>x.planned&&!x.approved&&!!x.id).map(x=>x.id)??[];
   async function approveAllScenes(){
@@ -832,11 +836,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   <div className="plan-status" role="status"><span className="chip">{plannedCount} of {staging.scenes.length} planned</span>{pendingScenePlans>0&&<span className="chip attention-badge">{pendingScenePlans} need confirmation</span>}</div>
   <progress aria-label="Scenes planned" max={staging.scenes.length} value={plannedCount}/>
   {planningOff&&planningReason&&<p className="muted" role="status">{planningReason}</p>}
+  {selectedPlan&&<div className="plan-group" aria-label="Selected scene plan approval"><h4>Selected scene plan · {selectedPlan.title}</h4><p role="status" className="muted">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>{selectedPlan.planned&&<button type="button" className={selectedPlan.approved?undefined:'primary'} disabled={selectedApprovalOff} onClick={()=>void send('approve-scene',selectedPlan.approved?'Withdrawing scene plan approval':'Approving scene plan',{version:seenVersion,sceneId:selectedPlan.id,approved:!selectedPlan.approved})}>{selectedPlan.approved?'Revoke selected scene approval':'Approve selected scene plan'}</button>}<small>Only this scene's shot plan is affected. Artwork and other scene approvals are kept.</small></div>}
   <div className="plan-group">
     <h4>Check saved plans · no AI</h4>
     <div className="inline">
       {pendingScenePlans>0&&<button type="button" className="primary" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>}
-      <button type="button" disabled={planningOff||!staging.scenes[selected]} onClick={()=>{const item=staging.scenes[selected];if(item)reuseScene(item.id);}}>Reuse saved response for selected scene</button>
+      <button type="button" disabled={selectedPlanningOff||!staging.scenes[selected]?.id||!!(locked&&staging.scenes[selected]?.approved)} onClick={()=>{const item=staging.scenes[selected];if(item)reuseScene(item.id);}}>Reuse saved response for selected scene</button>
     </div>
   </div>
   <div className="plan-group">
@@ -844,7 +849,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     <div className="inline">
       <button type="button" className={pendingScenePlans>0?undefined:'primary'} disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
       <button type="button" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
-      <button type="button" disabled={planningOff||!staging.scenes[selected]} onClick={()=>{const next=staging.scenes[selected];if(next)planScene(next.id);}}><AiMark/>Generate selected scene</button>
+      <button type="button" disabled={selectedPlanningOff||!staging.scenes[selected]?.id} onClick={()=>{const next=staging.scenes[selected];if(next)planScene(next.id);}}><AiMark/>Generate selected scene</button>
     </div>
     <small className="muted">Pending brief and draft edits are saved first, so no separate Save step is needed. Successful scenes remain saved if a later scene fails.</small>
   </div>
