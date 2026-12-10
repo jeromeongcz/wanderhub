@@ -1,3 +1,12 @@
+## Stabilization batch 4: audio focus and scene audio (2026-12-10) — branch feature/scene-first-batch-4
+
+Status: accepted by the user (2026-12-10). CR-013 and CR-016 (sequence audio) done; CR-007 not started and awaiting a motion decision. Batch 5 has not been started. Stacked on `feature/scene-first-batch-3`. Not merged. CR-007 is not started: it needs a motion decision from the user.
+
+- CR-013 done. The Audio & Effects step scrolled to `document.querySelector('audio')`, the first audio element on the whole page. It now searches only this production's root element (`productionRoot`). Verified by typecheck and by `browser-simple-steps` and `browser-sequence-controls` (16 of 16). No test isolates the scoping itself.
+- CR-016 done for sequence audio. `tests/sequence-audio-acceptance.test.mjs` imports a 1-second local WAV into the project, prepares every narration cue from it (no speech engine), composes and exports the 12-second scene, and checks the file: an AAC audio stream of 12.0 s, and the export's own quality report shows a real peak (-20.3 dB) and no clipping. The earlier attempt used a scene ambience bed. That path is legacy only: sequence exports set `sound: null` on every shot, and the client has no bed synthesis for sequence projects. Scene beds are not carried into sequence exports; that stays a documented limitation unless you ask for it. The fixture gained an `audio` option (default off).
+- CR-007 not started (motion decision pending).
+- Verification: typecheck passes. Unit suite: 514 pass, 0 fail, 2 skipped (the local speech-voice tests). Browser: `browser-simple-steps` and `browser-sequence-controls` pass (16 of 16).
+
 ## Stabilization batch 3: approved versions protected (2026-12-10) — branch feature/scene-first-batch-3
 
 Status: accepted by the user (2026-12-10). Batch 4 has not been started. Stacked on `feature/scene-first-batch-2`. Not merged.
