@@ -1,3 +1,17 @@
+## CR-007 experiment: option 2, 768x432 retry stopped by the memory rule (2026-12-10)
+
+Status: halted again. Runs 2 to 4 and the four-keyframe walk were not started. No keyframe image was saved for this experiment.
+
+- Pose images regenerated at 768x432 (programmatic OpenPose-style, four walk phases).
+- Run 1 at 768x432, SDXL base plus Xinsir OpenPose ControlNet, phase 0, seed 12345, 25 steps, CFG 6, dpmpp_2m, karras. Baseline before the job: pressure level 1, swap 9,156 MB, free 64%. The stop rule (critical pressure or swap above baseline plus 1,024 MB) fired within seconds of the model load, at swap 10,411 MB and pressure level 2. The interrupt and queue clear stopped the job.
+- A standard ComfyUI free-models call (unload models and free memory) then briefly pushed the system to pressure level 4 (critical), with swap at 13.3 GB and total swap at 14.3 GB. I stopped all experiment activity.
+- Recovery: after about a minute, pressure level 1, free 81%, swap 7.3 GB of 8.2 GB, queue empty.
+- Earlier, at 1024x576 (see the run 1 record above), the same pattern occurred.
+
+Conclusion: loading the SDXL base checkpoint and the 2.5 GB ControlNet together exceeds this Mac's free unified memory once the system has accumulated swap. Lowering the resolution to 768x432 did not change the load peak, so resolution is not the constraint. The swap baseline also varies between runs (9.8 GB, then 9.2 GB), which makes the stop rule sensitive.
+
+Options for the next decision: (1) restart the Mac, which clears swap, and retry run 1 at 768x432 with the same rule; (2) use the lighter rank-256 control-LoRA (774 MB), which needs your licence decision first; (3) pause the experiment until a machine with more memory is available.
+
 ## CR-007 controlled experiment: run 1 stopped by the memory rule (2026-12-10)
 
 Status: experiment halted after run 1. Runs 2 to 4 and the four-keyframe walk were not started. No output image was saved.
