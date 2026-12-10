@@ -1132,7 +1132,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Scene Draft</button>
       </>}
       {tab==='identity'&&draft&&<fieldset className="inline plan-bar-controls" aria-label="Visual guidance actions" disabled={disabled||stale||locked}>
-        <VisualControls spec={draft.artDirection??emptyVisual()} change={patch=>setDraft({...draft,artDirection:{...(draft.artDirection??emptyVisual()),...patch}})} requestRefine={()=>refineTarget({type:'identity',kind:'style',id:'project-style',instruction:visualInstruction})}/>
+        <VisualControls hideApprove spec={draft.artDirection??emptyVisual()} change={patch=>setDraft({...draft,artDirection:{...(draft.artDirection??emptyVisual()),...patch}})} requestRefine={()=>refineTarget({type:'identity',kind:'style',id:'project-style',instruction:visualInstruction})}/>
         <button type="button" disabled={visualMissing.length===0||!!disabled} title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'} onClick={approveAllVisuals}>Approve all visual specifications</button>
       </fieldset>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
