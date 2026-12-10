@@ -1,3 +1,14 @@
+## Stabilization batch 5: export parity and the master timeline (2026-12-10) — branch feature/scene-first-batch-5
+
+Status: accepted by the user (2026-12-10). CR-018 done for the sampled times; CR-017 partly done (master timeline only). Remaining CR-017 items are open. Batch 6 has not been started. Stacked on `feature/scene-first-batch-4`. Not merged.
+
+- CR-018 done for shot boundaries and sampled times. `tests/browser-export-parity.mjs` exports the 12-second scene at 24 and 30 fps, seeks the preview to 0, 1, 2, 3, 4, 7, 10 and 11.5 seconds, and compares each preview canvas with the export frame at the same time (128x72 greyscale). Same-frame differences are about 2.7 to 3.0 (colour conversion and scaling floor, asserted at 4 or less); a frame two seconds away is at least 0.5 further. The fixture now has a `distinct` option so each artwork differs; the default stays white.
+  - Not covered: keyframe boundaries (this fixture has no character keyframes), motion-state boundaries, trimmed regions, transitions, audio synchronisation, and caption placement. Frame-exact timing is not proven: one frame of motion on this content is below the metric's resolution, so the neighbour frames cannot be told apart. Those items need a fixture with faster motion and a separate audio check.
+- CR-017 partly done. Already present before this batch: trim, order (drag and buttons), layer visibility, per-track gain, undo and redo, save and reset. Added: a graphical master timeline (`app/shared/master-timeline.ts`, rendered above the shot list in the Multitrack timeline). Each shot takes its trimmed share of the total; the strip follows trim edits and Undo. Tests: `tests/master-timeline.test.mjs` (geometry) and `tests/browser-master-timeline.mjs` (in the browser, at Video Production).
+  - Not done: approved scene library, transitions, background music, narration and dialogue mixing beyond per-track gain, sound effects, captions, intro and outro. Each needs a decision or new backend support, so none was started here.
+- Correction to batch 4: its browser runs used a stale client bundle (the server serves `dist/`, which had not been rebuilt). The CR-013 claim was not tested against the new code until this batch. On the rebuilt client, `browser-simple-steps`, `browser-sequence-controls` and the parity suite pass (18 of 18).
+- Verification: typecheck passes. Unit suite: 517 pass, 0 fail, 2 skipped (local speech voices). Browser: 18 of 18 on the rebuilt client (see above), plus `browser-master-timeline` passing.
+
 ## Stabilization batch 4: audio focus and scene audio (2026-12-10) — branch feature/scene-first-batch-4
 
 Status: accepted by the user (2026-12-10). CR-013 and CR-016 (sequence audio) done; CR-007 not started and awaiting a motion decision. Batch 5 has not been started. Stacked on `feature/scene-first-batch-3`. Not merged. CR-007 is not started: it needs a motion decision from the user.
