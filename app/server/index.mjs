@@ -344,6 +344,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     let deleteAsset=idRoute('assets').exec(p);
     if(method==='DELETE'&&deleteAsset){
       const id=deleteAsset[1];expect(get('SELECT id FROM assets WHERE id=?',id),'Asset');
+      // CR-009: artwork that an approved composition still holds cannot be deleted; the snapshot is JSON, so foreign keys do not see it.
+      if(all('SELECT snapshot FROM sequence_compose_approvals WHERE snapshot IS NOT NULL').some(row=>row.snapshot.includes(id)))throw new Fault(409,'This artwork is part of an approved composition. Revoke or replace that composition before deleting it.');
       const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(row=>row.name);
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       tx(()=>{

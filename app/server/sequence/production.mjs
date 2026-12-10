@@ -1066,7 +1066,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(hasScope&&rows.some(s=>!s.ready))throw err(409,rows.find(s=>!s.ready).reason);
     const approved=rows.filter(s=>s.ready);
     if(!approved.length)throw err(409,'No shots are ready for approval.');
-    if(body?.expectedVersions!==undefined){
+    // CR-010: approval applies only to versions the user reviewed. A request without review versions is refused.
+    if(body?.expectedVersions===undefined)throw err(400,'Review these shots before approving them. Open a preview first.');
+    {
       const versions=body.expectedVersions;
       if(!versions||typeof versions!=='object'||Array.isArray(versions)||Object.keys(versions).length>576||
         Object.values(versions).some(v=>typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v)))throw err(400,'Invalid shot review versions.');
@@ -1081,9 +1083,22 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   const compositionRow=id=>get('SELECT version,basis,edits FROM sequence_composition_edits WHERE project_id=?',id);
   const basisOf=shots=>hash(shots.map(shotSignature));
+  // CR-008: the master is the approved composition whenever one exists. Working revisions do not change it, and a working shot
+  // that cannot compile is reported as pending instead of failing the master. Editing, basis, preview and export all follow this.
+  function masterShots(id,loaded,fps){
+    const approval=get('SELECT snapshot FROM sequence_compose_approvals WHERE project_id=?',id);
+    if(!approval?.snapshot)return {shots:compile(id,{},loaded,fps),pending:[]};
+    const pinned=JSON.parse(approval.snapshot);
+    const ids=[...new Set([...Object.keys(pinned.signatures),...loaded.shots.map(q=>q.id)])];
+    const pending=ids.filter(sid=>{
+      try{const current=compile(id,{shotId:sid},loaded,fps)[0];return !current||pinned.signatures[sid]!==shotSignature(current);}
+      catch(error){if(!(error instanceof CreativeError))throw error;return true;}
+    });
+    return {shots:pinned.shots,pending};
+  }
   function composition(id,{fps=outputRate(id)}={}){
-    const row=compositionRow(id),shots=compile(id,{},load(id,{fps}),fps),pending=pinnedShots(id,shots).pending;
-    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(pinnedShots(id,shots).shots),pending,edits:row?.edits?JSON.parse(row.edits):null,
+    const row=compositionRow(id),master=masterShots(id,load(id,{fps}),fps),shots=master.shots;
+    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(shots),pending:master.pending,edits:row?.edits?JSON.parse(row.edits):null,
       shots:shots.map(q=>({id:q.id,title:q.title,seconds:q.seconds,layers:q.layers.map(l=>({id:l.id,kind:l.kind,start:l.start,end:l.end})),
         audio:q.audio.map(t=>({id:t.id,kind:t.kind,start:t.start,end:t.start+t.duration}))}))};
   }
@@ -1091,23 +1106,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!get('SELECT id FROM projects WHERE id=?',id)||!has(id))throw err(404,'Sequence project not found.');
     const row=compositionRow(id),fps=body?.fps??outputRate(id);
     if(!Number.isSafeInteger(body?.version)||body.version!==(row?.version??0))throw err(409,'Another editor changed the composition. Reload it before saving.');
-    const shots=body.edits===null?null:compile(id,{},load(id,{fps}),fps),edits=shots?normalizeComposition(shots,body.edits):null;
+    const shots=body.edits===null?null:masterShots(id,load(id,{fps}),fps).shots,edits=shots?normalizeComposition(shots,body.edits):null;
     run(`INSERT INTO sequence_composition_edits VALUES (?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET
       version=excluded.version,basis=excluded.basis,edits=excluded.edits`,id,body.version+1,edits?basisOf(shots):null,edits?JSON.stringify(edits):null);
     invalidate(id);publish();return {version:body.version+1,edits};
   }
-  // The master uses the approved version of each shot while a revision is pending. Shot-level previews still show the revision.
-  function pinnedShots(id,current){
-    const approval=get('SELECT snapshot FROM sequence_compose_approvals WHERE project_id=?',id);
-    if(!approval?.snapshot)return {shots:current,pending:[]};
-    const pinned=JSON.parse(approval.snapshot);
-    const pending=current.filter(q=>pinned.signatures[q.id]!==shotSignature(q)).map(q=>q.id);
-    const removed=Object.keys(pinned.signatures).filter(sid=>!current.some(q=>q.id===sid));
-    if(!pending.length&&!removed.length)return {shots:current,pending:[]};
-    return {shots:pinned.shots,pending:[...pending,...removed]};
-  }
+  // Shot-level previews still show the working revision, so it can be reviewed before it is accepted.
   function composed(id,loaded,fps=loaded.fps??30){
-    const shots=pinnedShots(id,compile(id,{},loaded,fps)).shots,row=compositionRow(id);
+    const shots=masterShots(id,loaded,fps).shots,row=compositionRow(id);
     if(!row?.edits)return shots;
     if(row.basis!==basisOf(shots))throw err(409,'The source shots changed. Review and save the timeline again, or reset to automatic composition.');
     return applyComposition(shots,JSON.parse(row.edits));
