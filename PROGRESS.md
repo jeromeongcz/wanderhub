@@ -1,3 +1,9 @@
+## Scene Production Redesign V2 — documentation/design phase (2026-12-10)
+
+- User approved the V2 workflow, illustrative layouts and implementation direction. Updated draft PR #49 with the [specification](docs/SCENE-PRODUCTION-REDESIGN.md), [interactive layout reference](docs/design/scene-production-v2/index.html) and authoritative target amendments.
+- Initial source inspection identified existing scene navigator, creative editor, SequenceProduction, artwork/reference components, composition, confirmation and progress helpers for reuse. Complete route/handler inventory, persistence audit and runtime acceptance remain pending.
+- No application code, database, local Mac, live generation, rendering, deployment or main merge performed. No browser/build tests run; the HTML is an illustrative design reference only. Review stop before implementation per AGENTS.md.
+
 ## Script Writing proposes project art direction (2026-12-10) — branch feature/script-art-direction
 
 - The script-writing schema now asks for the project art direction fields, and the draft keeps the returned fields. Previously the script step never asked for art direction, so the saved direction was always empty.
