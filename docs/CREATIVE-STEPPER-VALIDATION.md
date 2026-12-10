@@ -65,3 +65,16 @@ Existing tests to update when the new policy lands (Phase 2 and 4):
 
 ## Not changed in Phase 1
 No UI, server or existing test behaviour changed. The evaluator is additive.
+
+## Phase 2 record: mandatory speech gate (client)
+
+Status: implemented; stopped at the Phase 2 review gate. Browser checks not run.
+
+- **Gate.** `creative.tsx` computes `readiness` with `evaluateCreativeReadiness` on every render. While any scene's estimated speech overflows its duration, **Approve Script** and **Next: Visual Identity** are disabled, each with a reason.
+- **Explanation panel.** On the script tab, a panel shows the scene count, the total seconds needed, each scene's speech and screen time, and the correction actions: **Preview rebalance · No AI** and **Lengthen video · No AI** (both reuse the existing `SpeechRebalance` dialog, which shows a preview and applies only when confirmed), **Manual timing** (opens Speech & Timing), and an instruction to edit and save the script.
+- **No automatic changes.** Nothing is rebalanced, shortened or lengthened without confirmation.
+- **Saved changes.** Approval and rebalancing stay disabled while there are unsaved edits, as before.
+- **Completion labels.** The Script tab reads "Approved · Timing needs correction" for an approved script with overflow (D1), "Timing needs correction" for a draft with overflow, and "Review script" or "Not started" otherwise.
+- **Copy.** The warnings-only wording is replaced in the rebalance dialog, the timing workspace and the script warning panel.
+- **Tests.** `creative-readiness` 7, `speech-duration` and `speech-timing` pass (17 in total). Typecheck passes.
+- **Not done here.** The server does not reject approval yet (Phase 4). Gate and navigation browser tests (Phase 5).

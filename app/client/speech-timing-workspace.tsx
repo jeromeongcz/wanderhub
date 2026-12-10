@@ -125,7 +125,7 @@ export function TimingReviewSummary({scenes,plannedFlags,onOpen,lastTiming}:{las
   const counts=(['Fits','Warning','Rebalance available','Insufficient duration','Not planned'] as TimingStatus[]).map(s=>[s,statuses.filter(x=>x===s).length] as const).filter(([,n])=>n>0);
   return <section className="timing-review" aria-label="Speech and timing status">
     <strong>Speech and timing</strong>
-    <small>Estimated speech warnings do not block approval. Invalid technical timing does.</small>
+    <small>Scenes whose estimated speech overflows block script approval until they fit. Invalid technical timing blocks too.</small>
     <ul>{counts.map(([s,n])=><li key={s}><span className={'speech-status speech-status-'+s.replace(/ /g,'-').toLowerCase()}>{s}</span> {n} scene{n===1?'':'s'}</li>)}</ul>
     <TimingNotice last={lastTiming}/>
     <button type="button" onClick={onOpen}>Open Speech &amp; Timing</button>

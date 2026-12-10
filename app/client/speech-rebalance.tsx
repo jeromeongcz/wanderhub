@@ -58,7 +58,7 @@ function TimingDialog({preview,busy,error,onCancel,onApply,onLengthen}:{preview:
     {!preview.changed?<>
       <p>{preview.unresolved.length||canLengthen?`No more seconds can be moved inside ${preview.duration}s.`:'Everything here already fits.'}</p>
       {over}
-      {(preview.unresolved.length>0||canLengthen)&&<p className="muted">Speech warnings do not block approval.{canLengthen?` Keep ${preview.duration}s, or lengthen the video to ${preview.lengthenTo}s so every shot fits.`:''}</p>}
+      {(preview.unresolved.length>0||canLengthen)&&<p className="muted">Approval and Next stay blocked until every scene fits.{canLengthen?` Keep ${preview.duration}s, or lengthen the video to ${preview.lengthenTo}s so every shot fits.`:''}</p>}
     </>:<>
       <p>{preview.lengthen?`The video becomes ${preview.lengthenTo}s (now ${preview.duration}s). No words change and no AI is used.`:`The video stays ${preview.duration}s. No words change and no AI is used.`}</p>
       <ul className="ai-confirm-list">{preview.changes.map((c,i)=><li key={c.shotId??c.index??i}>{c.title}: {c.from}s → {c.to}s (speech about {c.speech}s)</li>)}</ul>

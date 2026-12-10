@@ -5,7 +5,8 @@ Status: implemented; stopped at the Phase 1 review gate. Not merged.
 - `app/shared/creative-readiness.ts` (`evaluateCreativeReadiness`): pure; reuses `sceneTiming`/`estimateSeconds`; statuses, approval and forward flags, blocking and warning reasons, correction actions, scene and shot deficits, and the historical-approval flag. Not yet used by the UI or the server.
 - Decisions D1 and D2 recorded in `docs/CREATIVE-STEPPER-VALIDATION.md`, with the approval hierarchy, the phase plan and the regression requirements.
 - Tests: `tests/creative-readiness.test.mjs` 7 pass. Typecheck passes.
-- Open: Phases 2 to 5.
+- Phase 2 (client): speech gate on Approve Script and Next: Visual Identity, with the explanation panel and correction actions. Server enforcement is Phase 4. Tests: readiness, speech-duration and speech-timing pass (17). Typecheck passes. Browser checks not run.
+- Open: Phases 3 to 5.
 
 ## Scene Production stabilization, Phase 5: end-to-end validation (2026-12-10) — branch feature/scene-production-stabilization
 
