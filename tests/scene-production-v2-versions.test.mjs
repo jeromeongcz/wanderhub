@@ -88,3 +88,24 @@ test('non-speech source trim and mute preserve the planned cue window and origin
   assert.deepEqual(mixed.fade,{start:.25,end:1.25,fadeIn:.2,fadeOut:.3});
   assert.equal(revised.body.seconds,review.body.seconds);
 });
+
+test('manual camera execution is bounded, affects only its shot and resets to the approved plan',async t=>{
+  const f=await app(t),{scope,shot,other,camera}=await sequenceControlFixture(f);
+  const before=await f.post(scope+'/preview',{all:true,fps:30});
+  assert.equal(before.status,200,JSON.stringify(before.body));
+  const settings={pan:-.1,tilt:.04,zoom:.15,shake:.003,easing:'ease-in-out'};
+  const body={sequenceId:camera,speed:1,intensity:1,camera:settings};
+  assert.equal((await f.post(scope+'/adjust-motion',{...body,camera:{...settings,zoom:1}})).status,400);
+  assert.equal((await f.post(scope+'/adjust-motion',{...body,camera:{...settings,easing:'unknown'}})).status,400);
+  assert.equal((await f.post(scope+'/adjust-motion',body)).status,200);
+  const after=await f.post(scope+'/preview',{all:true,fps:30});
+  assert.equal(after.status,200,JSON.stringify(after.body));
+  const compiled=after.body.shots.find(q=>q.id===shot.id);
+  for(const [key,value] of Object.entries(settings))assert.equal(compiled.camera[key],value);
+  assert.notEqual(after.body.reviewVersions[shot.id],before.body.reviewVersions[shot.id]);
+  assert.equal(after.body.reviewVersions[other.id],before.body.reviewVersions[other.id]);
+  assert.equal((await f.post(scope+'/adjust-motion',{...body,camera:null})).status,200);
+  const reset=await f.post(scope+'/preview',{all:true,fps:30});
+  assert.equal(reset.status,200,JSON.stringify(reset.body));
+  assert.deepEqual(reset.body.reviewVersions,before.body.reviewVersions);
+});
