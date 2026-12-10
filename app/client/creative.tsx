@@ -119,6 +119,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [timingPreview,setTimingPreview]=useState<TimingRepairPreview|null>(null);
   const [timingFocus,setTimingFocus]=useState<{scene:number;shot?:string;n:number}|null>(null);
   const [visualInstruction,setVisualInstruction]=useState('');
+  // Batch repair: the note shown beside the button, the shots left after a first batch, and the running request.
+  const [repairNote,setRepairNote]=useState('');
+  const [repairRemainder,setRepairRemainder]=useState<string[]>([]);
+  const [repairRun,setRepairRun]=useState<{count:number;at:number}|null>(null);
   const [backgroundProposal,setBackgroundProposal]=useState<{version:number;proposal:string;shotId?:string;changes:{shotId:string;title:string;description:string;seconds:number}[]}|null>(null);
   const sceneRepairOpener=useRef<HTMLElement|null>(null);
   const [sceneRepair,setSceneRepair]=useState<{kind:'background'|'motion'|'results';shotId:string}|null>(null);
@@ -598,29 +602,31 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     }catch(e){setError(e instanceof Error?e.message:'Could not dismiss proposals.');}
     finally{setBusy('');refresh();}
   }
+  const shotTitleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' · '+shot.title;}return id;};
   // The repair request has a size limit on its prompt. Check it before the confirmation; when the selection is too large, offer the first batch that fits.
   async function checkRepairSize(ids:string[],previousJobId:string|null,proceed:()=>void){
     if(!viewRepair?.route||!ids.length)return;
     let estimate:{limit:number;bytes:number;fits:boolean;perShot:Record<string,number>};
     try{estimate=await request<{limit:number;bytes:number;fits:boolean;perShot:Record<string,number>}>(`/projects/${project.id}/creative/scoped-production-repair`,{operation:'estimate',version:seenVersion,shotIds:ids});}
-    catch(e){setError(e instanceof Error?e.message:'Could not check the repair size.');return;}
+    catch(e){const message=e instanceof Error?e.message:'Could not check the repair size.';setError(message);setRepairNote(message);return;}
     if(estimate.fits){proceed();return;}
     const first=splitRepairBatches(ids,estimate.perShot,estimate.limit)[0]??[];
     const titleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' · '+shot.title;}return id;};
     const rest=ids.length-first.length;
-    setAsking({ask:{title:'Split this repair request?',route:showRoute(viewRepair.route),provider:viewRepair.route.provider,lines:[`The selection is ${Math.round(estimate.bytes/1000)} KB; one request can be up to ${Math.round(estimate.limit/1000)} KB.`,`First request: ${first.map(titleOf).join(', ')}.`,`After you review its proposals, request the remaining ${rest} shot${rest===1?'':'s'}.`],confirm:`Request first ${first.length}`},run:()=>void startAiRepair(viewRepair.route,previousJobId,first,false),opener:null});
+    setAsking({ask:{title:'Split this repair request?',route:showRoute(viewRepair.route),provider:viewRepair.route.provider,lines:[`The selection is ${Math.round(estimate.bytes/1000)} KB; one request can be up to ${Math.round(estimate.limit/1000)} KB.`,`First request: ${first.map(titleOf).join(', ')}.`,`After you review its proposals, request the remaining ${rest} shot${rest===1?'':'s'}.`],confirm:`Request first ${first.length}`},run:()=>{setRepairRemainder(ids.filter(x=>!first.includes(x)));void startAiRepair(viewRepair.route,previousJobId,first,false);},opener:null});
   }
   async function startAiRepair(route:Routes['default'],previousJobId:string|null,shotIds=repairShots,confirmRetry=false,shotOpener?:HTMLElement|null){
-    if(repairUnavailable||pending.length)return;
-    setBusy('Starting scoped repair');setError('');
+    if(repairUnavailable||pending.length){setRepairNote(pending.length?'Review the pending proposals before requesting another batch.':'Repair is unavailable right now. Check that the draft is saved and no repair is running.');return;}
+    setBusy('Starting scoped repair');setError('');setRepairNote('');
     try{
       const started=await request<{id:string}>(`/projects/${project.id}/creative/scoped-production-repair`,{operation:'start',version:seenVersion,shotIds,route,previousJobId,confirm:true,confirmRetry});
       ++repairReadEpoch.current;
+      setRepairRun({count:shotIds.length,at:Date.now()});
       if(started.id)setRequestedRepair({projectId:project.id,version:seenVersion,id:started.id});
       setAiRepair(null);setRepairShots([]);setBatchRepairMode(false);setFeedback('Repair requested. Saved proposals will appear automatically when the job finishes.');
       if(shotOpener!==undefined&&shotIds.length===1){sceneRepairOpener.current=shotOpener;setSceneRepair({kind:'results',shotId:shotIds[0]!});}
       else setSceneRepair(current=>current?.kind==='motion'?{...current,kind:'results'}:current);
-    }catch(e){setError(e instanceof Error?e.message:'Could not start repair.');}
+    }catch(e){const message=e instanceof Error?e.message:'Could not start repair.';setError(message);setRepairNote(message);}
     finally{setBusy('');refresh();}
   }
   function doSaveDraft(){
@@ -1063,6 +1069,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
                 <button type="button" disabled={repairUnavailable||repairRouteLimited||pending.length>0||!selectedRepairShots.length||!viewRepair.route||config.mode==='Manual'}
                    onClick={()=>void checkRepairSize(selectedRepairShots.map(s=>s.id),jobId??null,()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' · '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
                      selectedRejected.length?'Retry with AI':'Request proposal',()=>void startAiRepair(viewRepair.route,jobId??null,selectedRepairShots.map(s=>s.id),selectedRejected.length>0),selectedRejected.length?'This is a new AI request, not an approval. Previous rejection reasons are included.':undefined))}><AiMark/>{selectedRejected.length?'Retry selected shots with AI':'Request AI repair proposals ('+selectedRepairShots.length+')'}</button>
+                {waitingForRepair&&repairRun&&<p role="status">Repairing {repairRun.count} shot{repairRun.count===1?'':'s'} in one request, started {new Date(repairRun.at).toLocaleTimeString()}. Proposals appear here when the job finishes.</p>}
+                {repairNote&&<p className="error" role="alert">{repairNote}</p>}
+                {!!repairRemainder.length&&!waitingForRepair&&!pending.length&&<button type="button" disabled={repairUnavailable} onClick={()=>void checkRepairSize(repairRemainder,jobId??null,()=>confirmAi(viewRepair.route,'Request the remaining shots?',repairRemainder.map(shotTitleOf),'Request remaining',()=>{setRepairRemainder([]);void startAiRepair(viewRepair.route,jobId??null,repairRemainder,false);}))}>Request the remaining {repairRemainder.length} shot{repairRemainder.length===1?'':'s'}</button>}
               </>}
             </div>
             {batchRepairMode&&<small role="status">{selectedRepairShots.length} of 9 shots selected. Use the checkboxes inside scenes to choose shots; only the explicit AI request uses tokens.</small>}
