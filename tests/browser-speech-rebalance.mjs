@@ -22,7 +22,7 @@ test('a rebalance is previewed, confirmed and saved from Script Writing',async t
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(f.url()+'/#project='+id,{waitUntil:'domcontentloaded'});
     await page.getByRole('tab',{name:/Script Writing/}).click();
-    const control=page.getByRole('button',{name:'Rebalance scene lengths'});
+    const control=page.getByRole('button',{name:'Review timing fixes · No AI'});
     await control.waitFor({timeout:20000});
     await control.click();
     const panel=page.getByRole('dialog',{name:'Rebalance timing'});
@@ -42,7 +42,7 @@ test('a rebalance is previewed, confirmed and saved from Script Writing',async t
   const page=await chrome.newPage({viewport:{width:1280,height:900}});
   await page.goto(f.url()+'/#project='+id,{waitUntil:'domcontentloaded'});
   await page.getByRole('tab',{name:/Script Writing/}).click();
-  await page.getByRole('button',{name:'Rebalance scene lengths'}).click();
+  await page.getByRole('button',{name:'Review timing fixes · No AI'}).click();
   const panel=page.getByRole('dialog',{name:'Rebalance timing'});
   await panel.waitFor();
   await panel.getByRole('button',{name:'Apply changes'}).click();
