@@ -494,8 +494,8 @@ export function Studio() {
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout">
-            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork}/>
-            <div className="production-side"><div ref={setStatsSlot}/>{queuePanel}</div>
+            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={()=>jump(0)}/>
+            <div className="production-side"><div ref={setStatsSlot}/><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online}/>}
           {project.step>=2&&<ExportPanel key={project.id+':'+project.step} project={project} scenes={scenes} exports={state.exports}

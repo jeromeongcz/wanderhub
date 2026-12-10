@@ -1951,3 +1951,13 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .scene-nav-shots button{min-height:36px;font-size:13px}
 .scene-nav-shots button>span{flex:1;min-width:0}
 @media(max-width:870px){.scene-production,.scene-production:has(.scene-navigator.is-collapsed){grid-template-columns:1fr}.scene-navigator{position:static}}
+
+/* Scene Production: six sequential steps (phase 10). Labels only: the order is the sequence. */
+.seq-views.is-steps{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:1100px){.seq-views.is-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.seq-views.is-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Scene Production: jobs and progress sit behind a disclosure; it opens while work is running (phase 10). */
+.production-jobs{border:1px solid var(--border);border-radius:14px;background:var(--surface-top)}
+.production-jobs>summary{padding:10px 14px;cursor:pointer;font-weight:600;list-style-position:inside}
+.production-jobs>.queue{border:0;box-shadow:none;margin:0 6px 6px}

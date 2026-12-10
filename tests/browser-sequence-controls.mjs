@@ -33,7 +33,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       const page=await browser.newPage({viewport});
       await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
       const panel=page.getByRole('region',{name:'Automatic sequence production'});
-      await panel.getByRole('button',{name:'Animation',exact:true}).click();
+      await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
       await openMoreTools(panel);
       await panel.getByRole('button',{name:'Review & Approval',exact:true}).click();
       await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
@@ -205,7 +205,7 @@ test('required references send the user directly to review without losing shot s
     await panel.getByText('References needed for '+setup.shot.title,{exact:true}).waitFor();
     await panel.getByRole('status').filter({hasText:/Create or choose the required references/}).waitFor();
     assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
-    assert.equal(await panel.getByRole('button',{name:'References',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(mock.state.submissions,0,'opening review must not start image generation');
     const workspace=panel.getByRole('region',{name:'Reference review'});
     const bulk=panel.getByRole('button',{name:'Generate 1 missing required reference',exact:true});
@@ -237,7 +237,7 @@ test('required references send the user directly to review without losing shot s
     // With nothing missing, the batch button is replaced by a status; approval stays the next step.
     await panel.getByRole('status').filter({hasText:'No missing references.'}).waitFor();
     assert.equal(await panel.getByRole('button',{name:/^Generate all (\d+ )?missing references/}).isDisabled(),true);
-    assert.equal(await panel.getByRole('button',{name:'References',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(mock.state.submissions,1);
     assert.equal(await blockedGenerate.isDisabled(),true);
     await history.click();
@@ -293,7 +293,7 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     const model=panel.getByLabel('Image model',{exact:true});
     await model.selectOption('sdxl');
     await gallery.getByText('No images match these filters.').waitFor();
-    await panel.getByRole('button',{name:'Animation',exact:true}).click();
+    await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
     await openMoreTools(panel);
     // Animation opens on its motion tools, not on the gallery that Artwork shows.
     await panel.getByRole('button',{name:'Generate motion preview'}).waitFor();
@@ -360,7 +360,7 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     const width=await page.evaluate(()=>document.documentElement.scrollWidth);
     assert.equal(width,390);
     // Artwork opens on Asset Requirements; the gallery keeps its filter when Scene Assets is reopened.
-    await panel.getByRole('button',{name:'Artwork',exact:true}).click();
+    await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
     await openScene(panel);
     await gallery.getByRole('article',{name:/Approved/}).waitFor();
   }finally{await browser.close();}
@@ -409,7 +409,7 @@ test('the first history click adds earlier images while full-frame production hi
     assert.equal(await assets.getByRole('button',{name:'Erase background'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine cutout'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine selected cutouts'}).count(),0);
-    await panel.getByRole('button',{name:'Animation',exact:true}).click();
+    await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
     await openMoreTools(panel);
     await panel.getByRole('button',{name:'Generate Motion',exact:true}).click();
     assert.equal(await panel.getByText('Automatic face and hand tracking',{exact:true}).count(),0);

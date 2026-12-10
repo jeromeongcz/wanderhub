@@ -1,3 +1,24 @@
+## Scene-first Phase 10: six sequential Scene Production steps (2026-12-10) — branch feature/scene-first-phase-10
+
+Status: accepted by the user at the phase boundary (2026-12-10). Not merged; merge needs separate authorization.
+
+Implements the first part of the UI/UX simplicity revision (`SCENE-FIRST-PRODUCTION.md`, Phase 10). Branched from the docs branch.
+
+- The four workspace buttons are now six sequential steps: Scene & Shot Planning, Reference Artwork, Artwork & Keyframes, Motion & Animation, Audio & Effects, Preview & Approval. Each step opens an existing workspace. Accessible names are the step labels, and the step bar has no numbers or hints.
+- Step 1 opens Creative Studio, where shots are planned. Step 5 opens the motion workspace and scrolls to its audio section. No separate audio workspace was built.
+- Test selectors were renamed to the step labels in `browser-scene-12s`, `browser-repair-render`, `browser-action-render` and `browser-sequence-controls`.
+- New test: `tests/browser-simple-steps.mjs`: the six steps in order, each step's pressed state, and the planning link back to Creative Studio.
+
+Verification: typecheck and build pass. `npm run test:browser` 15 of 15. The CI browser suites and the 12-second, navigator and artwork scope tests pass. `npm test` 494 tests, 491 pass, 0 fail, 3 skipped (speech-voice variance).
+
+Remaining revision items (approved 2026-12-10), status:
+- Done: the jobs queue sits behind a "Jobs and progress" disclosure in the right column. It opens while a job is running and stays closed otherwise. The progress bar stays visible. Covered in `browser-simple-steps`.
+- Already present, now standard: the approval pill on each artwork thumbnail, the "Frame N" label, the full-size preview, and the Generate All and Generate Missing counts. Existing tests cover them, not new ones.
+- Done (continued): each gallery thumbnail shows its time within the shot ("Frame N · t s"). It is computed in the client from the sequence span and the number of states, so no server data or approvals change. Frames without per-state timing show only the frame number. The AI review on each card is an expandable "AI review" section, closed by default. Prompts, seeds, version comparison and artwork import were already inside the closed "Advanced frame tools" disclosure. Covered in `browser-simple-steps` (uses a full-frame fixture).
+- Kept visible by design: the "Generate artwork for selection" card (Generate All and Generate Missing with counts) and the progress statistics, which the revision requires.
+- Satisfied by existing expandable sections (checked in `browser-simple-steps`): identity settings, conditioning and prompts sit in the closed "Advanced frame tools" disclosure; the advanced motion tools are a closed "Advanced animation tools" disclosure; the composition timeline sits in a closed "Multitrack timeline" section. No separate dialog was added, to avoid duplicating these. Video Production is unchanged.
+- Limit: frames without per-state timing show only the frame number.
+
 ## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
 
 Phase 9 measures a 60-second, six-scene, twelve-shot production run locally. The publishable-story gate needs live artwork and provider runs, which are not authorized, so it is not met.
