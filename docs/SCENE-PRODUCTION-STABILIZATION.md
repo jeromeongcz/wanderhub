@@ -1,0 +1,110 @@
+# Scene Production stabilization: Phase 0 record
+
+Status: Phase 0 (baseline, findings and plan). Documentation only. No code changed. Review gate: stop here until Phase 1 is approved.
+
+Baseline: `main` at `1d851e0` (merge of PR #27). The review baseline `1d851e06ea02af80daf5a575cd008ec1761833a7` is an ancestor of `main`. No open stabilization branch exists; `feature/scene-first-stabilization` is already merged.
+
+Method: code reading of `main` only. No tests were run, per the instruction in effect for this session. Each finding below names the code that shows it, and says what coverage exists. A browser or API reproduction is listed as pending.
+
+## Findings
+
+| ID | Status | Where | One-line summary |
+|---|---|---|---|
+| CR-SP-001 | Confirmed (code) | `app/client/creative.tsx:159`, `:895` | Whole-plan approval disables the embedded shot editor. |
+| CR-SP-002 | Confirmed (code); server path exists | `app/client/creative.tsx:603`, `:776-778`; `app/server/creative/engine.mjs:797-799` | The client disables batch scene planning on an approved plan, so the server's unplanned-scene exception is unreachable from the UI. |
+| CR-SP-003 | Confirmed (code) | `app/server/sequence/production.mjs:970-976`, `:1076` | Production approval reads only the creative plan's approval, never the per-scene approvals. |
+| CR-SP-004 | Confirmed (code) | `app/client/sequence-production.tsx:239`, `:241-245`; `app/client/studio.tsx:296` | The production sheet refreshes only on base URL, job states and saved-image IDs; a creative plan revision is not one of them. |
+| CR-SP-005 | Confirmed in part (code) | `app/client/creative.tsx:141-142`, `:177`; `app/client/creative-story-v2.tsx:160` | Scene selection is remembered as an index, and the shot selection as a string. Nothing reconciles either after the plan changes beyond the shrink clamp. |
+| CR-SP-006 | Confirmed (code) | `app/client/creative.tsx:187`, `:232-268`; `app/client/sequence-production.tsx:278`, `:423-425` | Two action lifecycles with different state, error channels and refresh behaviour. |
+| CR-SP-007 | Confirmed (code) | `app/client/creative.tsx:112-113`, `:784` | The scene-planning banner and its counts list blocking issues for the whole project, not the selected scene. |
+
+### CR-SP-001: global approval locks the embedded editor
+
+- `locked=!!persisted.approved` (`creative.tsx:159`).
+- The embedded shot editor is rendered with `disabled={disabled||locked||stale}` (`creative.tsx:895`). `ShotEditor` (`creative-story-v2.tsx:154`) passes that flag down.
+- Server guards that refuse edits while the plan is approved, each returning `Unlock the approved plan before editing` or similar: `engine.mjs:234` (brief), `:254` (saveDraft), `:296` (scene length rebalance), `:580` (restore), `:611` (script edit). Each one must be classified in Phase 2 as whole-plan or scene-scoped. Shot-level edit endpoints are not separated from them yet.
+- Effect: once the plan is approved, a single scene or shot cannot be edited without unlocking the whole approved narrative.
+- Coverage: `tests/creative-v2.test.mjs:814` asserts the server refusal of a whole-plan edit. No test covers the embedded editor's disabled state or a scene-scoped edit after approval.
+
+### CR-SP-002: batch planning is disabled before the server can allow it
+
+- `planningOff` includes `locked` (`creative.tsx:603`). The buttons "Generate missing scenes", "Regenerate all scenes" and "Generate selected scene" use it (`:776-778`).
+- The server allows a `scene-shots` request on an approved plan when the script is approved and every requested scene is unplanned (`engine.mjs:797-799`, added by CR-003). A request that includes any planned scene is refused with 409.
+- The client sends `{stage:'scene-shots', sceneIds, sceneBatch, force:true}` (`creative.tsx:605`).
+- Effect: on an approved plan, the UI cannot reach the exception the server already has. "Regenerate all" stays refused by the server; that is a product decision (see D2).
+- Coverage: server exception covered by `tests/creative-v2.test.mjs:738-814` and `tests/scene-planning-after-approval.test.mjs:19`. The UI disabled state is not covered.
+
+### CR-SP-003: production approval does not check the scene's plan approval
+
+- The server records each scene's plan approval as `stage.approvedScenes[sceneId]` with a fingerprint (`engine.mjs:640-642`). `staged.mjs:56` derives `approved` from it.
+- `approvalStatus` (`production.mjs:970-976`) decides shot readiness from the creative plan's `approved` flag, the library and references, and the shot fingerprint. `production.mjs` contains no reference to `approvedScenes` or `scenePlanFingerprint`.
+- `approveShots` (`production.mjs:1076`) relies on `approvalStatus` for `ready`, and checks the reviewed versions (CR-010).
+- Effect today: masked by CR-SP-001, because a scene cannot change while the plan is approved. Once CR-SP-001 is fixed, a scene can change after the plan is approved, its scene approval lapses, and production approval would still accept its shots. The shot fingerprint still prevents unreviewed content from being approved, so the gap is the scene-level approval being ignored, not silent content approval.
+- Coverage: `tests/scene-shot-approval.test.mjs:15` checks that the scene approval lapses when a plan changes. No test checks that production approval refuses a lapsed scene.
+
+### CR-SP-004: the production sheet does not follow the creative plan's revision
+
+- The sheet loads on `[base, jobsKey, savedImagesKey]` (`sequence-production.tsx:241-245`). `base` is `/projects/<id>/sequences`. `jobsKey` is built from job IDs and states (`:239`). `savedImagesKey` is the sorted saved image IDs (`studio.tsx:296`).
+- No key includes the creative plan's version or revision. The component is keyed by project ID (`studio.tsx:509`).
+- The server's approval cache is keyed by the creative version (`production.mjs:976`), so the server is correct; only the client sheet can be stale.
+- Coverage: none found.
+
+### CR-SP-005: remembered selections are not reconciled
+
+- The scene is remembered as an index under `<project>.planScene` (`creative.tsx:141`). The index is used directly as `selected` (`:142`), with a `sceneIndex` override.
+- The only reconciliation is the clamp at `:177`. It runs when `draft.scenes` shrinks below the index. It does not handle reordering or a scene that is removed and replaced, and it does not look at `staging`.
+- The shot selection is remembered as a string under `<project>.shot` (`creative-story-v2.tsx:160`). A stored shot ID is not cleared when that shot is removed. How the editor falls back in that case was not traced; Phase 1 must confirm it.
+- Coverage: none that I found for reconciliation.
+
+### CR-SP-006: two action lifecycles
+
+- Creative Studio: `setBusy(label)` and `setError`/`setFeedback` (`creative.tsx:232-268`); `send()` refreshes in `finally`; actions that create work pass through `confirmAi` (`:187`).
+- Scene Production: `busy` is derived from `work`, `referenceAction`, `active` and `online` (`sequence-production.tsx:278`); `act()` sets `work`, `status` and `error` through an `operation` ref (`:423-425`); it refreshes through `reload()` (`:246`).
+- Differences: the state names, the error and status channels, whether a confirmation is shown, and the refresh function. No shared hook exists.
+- Coverage: not tested as a whole.
+
+### CR-SP-007: the planning banner is project-wide
+
+- `sceneBlocks` is every blocking issue in the scenes area (`creative.tsx:113`), with no selected-scene filter.
+- The banner "N blocking issues in scene planning" (`:784`) and its repair actions use that list, so the counts and "Repair all" cover the whole project.
+- The per-shot marks inside the editor are correct: `ShotEditor` filters by shot (`creative-story-v2.tsx:175`, `:181`).
+- Coverage: none found.
+
+## Existing coverage that the plan relies on
+
+- `tests/scene-shot-approval.test.mjs`: per-scene approval, lapse on plan change, and planning an unplanned scene by ID after approval.
+- `tests/scene-planning-after-approval.test.mjs`: scene 2 can be planned after approval while scene 3 stays unplanned; an approved plan with no planned scenes still opens Scene Production.
+- `tests/creative-v2.test.mjs`: batch requests (`all`, `missing`, repeat), refusal of a whole-plan edit.
+- `tests/approved-versions.test.mjs` and `tests/sequence-production.test.mjs`: shot approval and reviewed versions.
+- `tests/browser-simple-steps.mjs`: the embedded planner's `.seq-planning-editor` (not run in this phase).
+
+## Regression fixtures to add (Phase 0 deliverable, not yet built)
+
+All fixtures use the mock provider and the existing `app()` helper. No live generation or rendering.
+
+- **F1**: approved creative plan, three scenes; scenes 1 and 2 planned and approved, scene 3 unplanned. Expected today: scene 3 can be planned; scene 1 cannot be regenerated; the UI buttons are disabled (CR-SP-002).
+- **F2**: approved plan with scene 2 approved; a scene edit is attempted from Scene Production. Expected today: refused by the whole-plan lock (CR-SP-001).
+- **F3**: shots approved in production; scene 2's approval is then lapsed by a plan change; production approval is attempted for scene 2. Expected today: accepted (CR-SP-003).
+- **F4**: production sheet open; the creative plan is revised without any job or image change. Expected today: the sheet keeps the old plan's shots until a reload (CR-SP-004).
+- **F5**: selection stored at scene index 1; the plan's scene order changes or a scene is removed. Expected today: the selection moves to a different scene without notice (CR-SP-005).
+- **F6**: browser walk at 1440 and 390 px through the embedded editor on an approved plan, reading the disabled state of each control and the banner counts (CR-SP-001, CR-SP-002, CR-SP-007).
+
+## Decisions needed before Phase 1
+
+- **D1.** After a plan is approved, what happens when a single scene is edited? Recommended: the whole plan stays approved; only that scene's approval lapses; production approval for that scene is refused until the scene is approved again.
+- **D2.** Regenerating an already planned scene on an approved plan: allow it for one scene at a time (its approval lapses, its other scenes are untouched), or keep it refused? Recommended: allow one scene at a time, with the existing confirmation.
+- **D3.** The planning banner: scope it to the selected scene, or keep the project-wide list and label it as project-wide? Recommended: scope it, and keep a separate project-wide summary.
+
+## Phase plan (proposed; each phase needs approval)
+
+1. **State synchronization and selection reliability.** CR-SP-004: refresh the production sheet on the creative plan's version. CR-SP-005: reconcile the remembered scene and shot by identity, not index, and clear them when the target is gone. Fixtures F4, F5.
+2. **Scene-scoped editing, locking and generation.** CR-SP-001: classify the server guards into whole-plan and scene-scoped; allow scene-scoped edits on an approved plan under D1. CR-SP-002: align the client gate with the server exception under D2. Fixtures F1, F2.
+3. **Server readiness and approval dependencies.** CR-SP-003: production approval refuses scenes whose plan approval has lapsed, and reports why. Fixture F3.
+4. **Scene-scoped UX and a shared action lifecycle.** CR-SP-007: scope the banner under D3. CR-SP-006: one hook for busy state, progress, errors and confirmation, used by both studios. Fixture F6.
+5. **End-to-end production validation.** Browser walk of the full path at 1440 and 390 px, the regression suite, and a review. No live AI generation or rendering without explicit authorization.
+
+## Verification pending
+
+- Baseline test run on `main` (unit suite and the browser suites). Not run in this phase.
+- Browser reproduction of CR-SP-001, 002 and 007 (fixture F6). Not run in this phase.
+- The fixtures F1 to F5 do not exist yet. They are part of Phase 0's deliverable and need a test run to confirm the expected results.
