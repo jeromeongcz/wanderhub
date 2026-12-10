@@ -3,7 +3,8 @@ import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-ge
 import { ReviewV2, useProductionReview } from './creative-review-v2.tsx';
 import { TabBlockers } from './creative-blockers.tsx';
 import {TimingRepairDialog,type TimingRepairPreview} from './timing-repair-dialog.tsx';
-import { index, oneOf, useRemembered } from './remember.ts';
+import { oneOf, useRemembered } from './remember.ts';
+import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
@@ -138,11 +139,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
-  const [rememberedScene,setRememberedScene]=useRemembered(project.id+'.planScene',0,index);
-  const selected=sceneIndex??rememberedScene;
+  // The remembered scene is stored by identity (plan id, or title when unplanned), so a reorder or a removal keeps the right scene.
+  // Embedded use keeps the index that Scene Production passes in.
+  const [rememberedKey,setRememberedKey]=useRemembered(project.id+'.planSceneKey','',value=>typeof value==='string');
+  const selected=sceneIndex??resolveSceneIndex(draft?.scenes??[],rememberedKey);
   const setSelected=(value:number|((current:number)=>number))=>{
     const next=typeof value==='function'?value(selected):value;
-    if(onSceneChange)onSceneChange(next);else setRememberedScene(next);
+    if(onSceneChange)onSceneChange(next);else setRememberedKey(draft?.scenes[next]?sceneKey(draft.scenes[next]):'');
   };
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
@@ -175,6 +178,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const plannedCount=staging?.scenes.filter(x=>x.planned).length??0;
   const researchRoute=routes.overrides.research??routes.default;
   useEffect(()=>{if(draft&&selected>=draft.scenes.length)setSelected(Math.max(0,draft.scenes.length-1));},[draft,selected]);
+  // A remembered scene that no longer exists is replaced by the scene shown, so the stored value cannot keep pointing at it.
+  useEffect(()=>{if(!onSceneChange&&sceneIndex===undefined&&draft?.scenes.length&&rememberedKey&&indexOfSceneKey(draft.scenes,rememberedKey)<0)setRememberedKey(sceneKey(draft.scenes[0]!));},[draft,rememberedKey,sceneIndex,onSceneChange]);
   const shot=draft?.scenes[selected];
   const showRoute=(r:typeof route)=>r?`${r.provider} · ${r.model} · ${r.reasoning==='default'?'provider default':r.reasoning}`:'No route configured';
   const currentProduction=draft?draft.scenes.reduce((tot,scene)=>{

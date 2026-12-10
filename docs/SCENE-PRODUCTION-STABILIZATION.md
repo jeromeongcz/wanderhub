@@ -108,3 +108,48 @@ All fixtures use the mock provider and the existing `app()` helper. No live gene
 - Baseline test run on `main` (unit suite and the browser suites). Not run in this phase.
 - Browser reproduction of CR-SP-001, 002 and 007 (fixture F6). Not run in this phase.
 - The fixtures F1 to F5 do not exist yet. They are part of Phase 0's deliverable and need a test run to confirm the expected results.
+
+## Approved decisions (recorded for Phases 2 to 4)
+
+Approved by the user after Phase 0. They are not implemented in Phase 1.
+
+- **D1, independent scene editing.** Editing an approved scene invalidates only its affected approvals and dependent production outputs. The global creative plan and approved script are preserved. Other scenes' approvals, artwork, references, audio and animation are preserved unless an actual shared dependency changes. The master composition is invalidated when affected production content changes. Existing artwork and historical versions are never deleted. Unchanged content must not lose approval.
+- **D2, independent scene regeneration.** An individual planned or approved scene can be regenerated without unlocking the whole creative plan. Regenerating an approved scene requires explicit confirmation. One selected scene at a time. Approved narration, dialogue, character identities and scene duration are preserved. Affected approvals are invalidated only after a successful, validated replacement is saved. A failed or cancelled generation preserves the existing scene and its approvals. Compatible artwork and references are reused where possible. Regenerated content is never approved automatically.
+- **D3, scene-scoped planning banner.** The banner shows warnings, blockers, repair actions and readiness for the selected scene by default. A separate, collapsible project-wide summary shows scene-specific counts. Clicking a project-wide issue navigates to the affected scene and shot. Genuine global blockers stay visible. Creative planning approval is shown separately from production readiness.
+
+Both sides (client and server) must enforce these rules. Regression tests must cover approval preservation, failed regeneration, stale revisions and cross-scene dependencies.
+
+## Phase 1 record: state synchronization and selection reliability
+
+Status: implemented, stopped at the Phase 1 review gate. Not merged. No browser run and no render.
+
+### CR-SP-004: the production sheet follows the creative plan
+
+- `studio.tsx`: `planVersion` is `<creative version>:<approved|draft>`, passed to both `SequenceProduction` instances.
+- `sequence-production.tsx`: the sheet load effect depends on `planVersion`, so a saved or approved plan reloads the sheet. Previously the effect depended only on the base URL, job states and saved-image IDs.
+- The server's approval cache was already keyed by the creative version (`production.mjs`), so only the client needed the change.
+
+### CR-SP-005: remembered selections follow identity
+
+- **Scene.** Creative Studio remembers the scene by `sceneKey` (`plan:<id>` for a planned scene, `title:<title>` for an unplanned one), not by position. The shared helpers are in `app/shared/scene-selection.ts`.
+  - A reorder keeps the same scene selected.
+  - A removed scene falls back to the first scene, and the stored key is replaced with that scene's key, so it cannot keep pointing at a removed scene.
+  - Embedded use (Scene Production passes `sceneIndex`) is unchanged; Scene Production already keeps its selection by scene ID.
+  - The old index value under `<project>.planScene` is not read any more; the new key is `<project>.planSceneKey`.
+- **Shot.** The shot editor replaces a stored shot ID that is no longer in the scene with the shot shown, so the stored value cannot come back later and select the wrong shot.
+
+### Limitations
+
+- An unplanned scene has no plan ID, so its title is its key. Two unplanned scenes with the same title share a key, and the first one is selected. The plan ID is assigned by the server on planning, so the limitation applies only to unplanned scenes.
+- The production sheet reload shows the previous sheet until the new one arrives. It has no progress indicator. This is existing behaviour and was not changed in Phase 1.
+
+### Verification
+
+- Typecheck passes.
+- `tests/scene-selection.test.mjs`: 4 pass (identity, reorder, removal, empty selection).
+- Not run: the browser fixtures F4 (sheet refresh after a plan revision) and F5 (selection after a reorder or removal). They need a rebuilt client and a browser run, which are held while memory is at warning.
+- No regression test yet covers the production sheet refresh.
+
+### Still open after Phase 1
+
+CR-SP-001, CR-SP-002, CR-SP-003, CR-SP-006 and CR-SP-007, and the approved decisions D1 to D3, belong to Phases 2 to 4.

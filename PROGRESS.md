@@ -1,3 +1,12 @@
+## Scene Production stabilization, Phase 1: state synchronization and selection (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 1 review gate. Not merged. Browser fixtures F4 and F5 not run (memory at warning).
+
+- CR-SP-004: the production sheet reloads when the creative plan's version or approval changes (`planVersion`, `studio.tsx`, `sequence-production.tsx`).
+- CR-SP-005: Creative Studio remembers the scene by identity (plan id, or title when unplanned) via `app/shared/scene-selection.ts`; a removed scene falls back to the first scene and the stored key is replaced. The shot editor replaces a stored shot ID that is no longer in the scene.
+- Approved decisions D1 to D3 are recorded in `docs/SCENE-PRODUCTION-STABILIZATION.md` for Phases 2 to 4. Not implemented here.
+- Tests: `tests/scene-selection.test.mjs` 4 pass. Typecheck passes. No browser run.
+
 ## Scene Production stabilization, Phase 0: baseline, findings and plan (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: Phase 0 complete at the documentation level; stopped at the review gate. No code changed. Not pushed, no PR. Tests and browser reproduction not run (per the instruction in effect this session).
