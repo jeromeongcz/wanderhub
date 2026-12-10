@@ -1,3 +1,22 @@
+## CR-007: T2I-Adapter controlled test, Animagine XL 3.1 at 768x432, stopped at memory warning (2026-12-10)
+
+Status: FAILED under the stop rule. No image was produced. Runs stopped; no retry, no additional downloads, no further generation.
+
+Downloaded (authorized): `t2i-adapter-openpose-sdxl-1.0.safetensors`, 316,116,784 bytes (matches the metadata), in `/Users/jerome/ComfyUI-Shared/models/controlnet/`. ComfyUI lists it. Licence Apache-2.0.
+
+Test conditions: Animagine XL 3.1, T2I-Adapter (OpenPose), programmatic skeleton for phase 0 at 768x432, seed 12345, 28 steps, CFG 5, euler_ancestral, normal, batch 1, ControlNet strength 1.0, IP-Adapter disabled, one job. Stop rule: pressure level 2 or above, or swap more than 512 MB above the start baseline.
+
+Start state: pressure level 1, free 80%, swap 6,424 MB used, queue empty. Tailscale, Claude Code and remote access were left running. The Mac was not restarted or logged out.
+
+Result:
+- The stop rule fired at pressure level 2, within seconds of the model load starting, with swap only about 100 MB above baseline. The interrupt was sent. Swap then climbed further before ComfyUI released the job, peaking at 9,762 MB (about 3.3 GB above the start baseline), with pressure at level 2.
+- The job did not complete. No generation time, pose accuracy or visual result was obtained.
+- After the job: queue empty, but pressure still at level 2, swap 7,239 MB used of 8,192 MB, free 953 MB. ComfyUI's resident size about 1.3 GB. Not yet recovered at the last reading.
+
+Conclusion: even a single SDXL-family checkpoint with a 316 MB adapter pushes this Mac into warning during the model load in its current memory state. The checkpoint, not the adapter, is the dominant load. The Xinsir ControlNet and this T2I test both overloaded the machine, so the blocker is the baseline memory load, not one ControlNet.
+
+Next decisions for you: wait for memory to recover to normal and confirm the queue is clear; close non-essential applications (not Tailscale, not Claude Code); or restart the Mac once you can, which I cannot do remotely. Any further attempt needs a new authorization.
+
 ## CR-007: T2I-Adapter SDXL OpenPose verification and minimal experiment proposal (2026-12-10, no downloads, no generation)
 
 Status: compatibility verified from source and header reads. The live test is not run. Awaiting approval of the minimal experiment below.
