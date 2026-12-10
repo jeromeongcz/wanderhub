@@ -89,7 +89,7 @@ test('shot approval for a scene needs that scene’s plan approval; other scenes
   const lapsedShot=sceneRows(current,ids[0])[0].id;
   const refused=await call(`/projects/${id}/sequences/approve-shots`,{shotId:lapsedShot,expectedVersions:{},fps:30});
   assert.equal(refused.status,409);
-  assert.match(refused.body.error,/Approve this scene's shot plan in Scene Production/);
+  assert.match(refused.body.error,/Approve this scene's shot plan in Creative Studio/);
   // Approving the scene again restores its approval.
   assert.equal((await call(`/projects/${id}/creative/approve-scene`,{version:await version(),sceneId:ids[0]})).status,200);
   current=await rows();

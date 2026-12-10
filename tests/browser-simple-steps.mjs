@@ -4,8 +4,8 @@ import {chromium} from 'playwright-core';
 import {app} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
-// Phase 10: Scene Production is a six-step sequence. Each step opens its workspace; planning returns to Creative Studio.
-test('scene production shows six sequential steps and each step opens its workspace',async t=>{
+// V2: Scene Production is a five-workspace execution flow. Creative planning opens the Creative Studio.
+test('scene production shows five execution workspaces and planning returns to Creative Studio',async t=>{
   const f=await app(t),setup=await sequenceControlFixture(f,{fullFrame:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
@@ -16,7 +16,7 @@ test('scene production shows six sequential steps and each step opens its worksp
   const steps=panel.locator('.seq-views.is-steps button');
   await steps.first().waitFor();
   assert.deepEqual(await steps.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),
-    ['Scene & Shot Planning','Reference Artwork','Artwork & Keyframes','Motion & Animation','Audio & Effects','Preview & Approval']);
+    ['Reference Artwork','Artwork & Keyframes','Motion & Animation','Audio & Effects','Scene Preview & Approval']);
   const pressed=name=>panel.getByRole('button',{name,exact:true}).getAttribute('aria-pressed');
   await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
   assert.equal(await pressed('Reference Artwork'),'true');
@@ -35,20 +35,19 @@ test('scene production shows six sequential steps and each step opens its worksp
   await panel.getByRole('button',{name:'Audio & Effects',exact:true}).click();
   assert.equal(await pressed('Audio & Effects'),'true');
   assert.equal(await pressed('Motion & Animation'),'false');
-  await panel.getByRole('button',{name:'Preview & Approval',exact:true}).click();
-  assert.equal(await pressed('Preview & Approval'),'true');
+  await panel.getByRole('button',{name:'Scene Preview & Approval',exact:true}).click();
+  assert.equal(await pressed('Scene Preview & Approval'),'true');
   // Jobs and progress sit behind a disclosure that stays closed while nothing is running.
   const jobs=page.locator('details.production-jobs');
   await jobs.waitFor({state:'attached'});
   assert.equal(await jobs.evaluate(el=>el.open),false);
-  // Planning is not duplicated here: the step opens Creative Studio, where the shots are planned.
-  // Planning opens the scene approval panel in place; approval and revocation are per scene (CR-004).
-  await panel.getByRole('button',{name:'Scene & Shot Planning',exact:true}).click();
-  const planning=panel.getByRole('region',{name:'Scene shot planning'});
-  // CR-004: the scene and shot plan is embedded here, so the step no longer returns to Creative Studio.
-  await planning.locator('.seq-planning-editor').waitFor();
-  assert.equal(await planning.getByRole('button',{name:/Shots in Creative Studio|shots in Creative Studio/}).count(),0);
-  // A draft without staging has no per-scene approval: the controls stay hidden (the approval path is tested server-side).
-  assert.equal(await planning.getByRole('button',{name:'Approve shots',exact:true}).count(),0);
+  // Planning is not mounted in production; the selected scene is passed by stable identity.
+  assert.equal(await panel.locator('.seq-planning-editor').count(),0);
+  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+  await panel.getByRole('button',{name:'Edit Shot Plan',exact:true}).click();
+  await page.locator('.creative-studio').waitFor();
+  assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('wanderer.view.'+id+'.planSceneKey')??'null'),setup.id),'plan:'+setup.sceneId);
+  assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('wanderer.view.'+id+'.planTab')??'null'),setup.id),'scenes');
+  assert.equal(await page.locator('.seq-planning-editor').count(),0);
   assert.deepEqual(errors,[]);
 });

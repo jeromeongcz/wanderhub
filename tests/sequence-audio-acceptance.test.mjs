@@ -11,7 +11,7 @@ import {synthAmbience} from '../app/server/audio/engine.mjs';
 const fps=30;
 
 test('a sequence audio cue prepared from an imported WAV is in the exported 12-second file',async t=>{
-  const f=await app(t),setup=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true});
+  const f=await app(t),setup=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true,ambience:true});
   const cues=(await f.get(setup.scope)).body.audio.map(a=>a.id);
   assert.ok(cues.length>=4,'every shot has a narration cue');
   // Import a local WAV into the project; a sequence audio source must be a WAV or MP3 from this project's scenes.
@@ -28,6 +28,11 @@ test('a sequence audio cue prepared from an imported WAV is in the exported 12-s
     const finished=await job(f,prepared.body.id);
     assert.equal(finished.state,'completed',JSON.stringify({sequenceId,stage:finished.stage,detail:finished.detail}));
   }
+  // Exercise native FFmpeg envelope staging on a real local fixture recording.
+  const ambient=(await f.get(setup.scope)).body.audio.find(a=>a.kind==='ambience');
+  assert.ok(ambient?.assetId);
+  const mix=await f.post(setup.scope+'/audio-mix',{sequenceId:ambient.id,assetId:ambient.assetId,revision:ambient.mix.revision,gain:.8,trimStart:0,trimEnd:null,fadeIn:.2,fadeOut:.2});
+  assert.equal(mix.status,200,JSON.stringify(mix.body));
   const review=await f.post(`/projects/${setup.id}/sequences/preview`,{all:true,fps});
   assert.equal(review.status,200,JSON.stringify(review.body).slice(0,300));
   const shots=await f.post(`/projects/${setup.id}/sequences/approve-shots`,{expectedVersions:review.body.reviewVersions,fps});
