@@ -94,6 +94,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     );
     CREATE INDEX IF NOT EXISTS seq_image_candidates ON imagegen_results(project_id,json_extract(meta,'$.sequenceKey')) WHERE state!='discarded';
   `);
+  // Additive: the approved composition keeps a snapshot of its shots. Approvals made before this column exist fall back to the current shots.
+  if(!all('PRAGMA table_info(sequence_compose_approvals)').some(column=>column.name==='snapshot'))store.exec('ALTER TABLE sequence_compose_approvals ADD COLUMN snapshot TEXT');
   const rememberJob=(job,id,kind,scope)=>run('INSERT INTO sequence_job_requests VALUES (?,?,?,?,?)',job,id,kind,creative.read(id).version,JSON.stringify(scope??{}));
   const outputRate=id=>get('SELECT fps FROM sequence_output_settings WHERE project_id=?',id)?.fps??30;
   function setOutputRate(id,body){
@@ -1074,8 +1076,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const compositionRow=id=>get('SELECT version,basis,edits FROM sequence_composition_edits WHERE project_id=?',id);
   const basisOf=shots=>hash(shots.map(shotSignature));
   function composition(id,{fps=outputRate(id)}={}){
-    const row=compositionRow(id),shots=compile(id,{},load(id,{fps}),fps);
-    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(shots),edits:row?.edits?JSON.parse(row.edits):null,
+    const row=compositionRow(id),shots=compile(id,{},load(id,{fps}),fps),pending=pinnedShots(id,shots).pending;
+    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(pinnedShots(id,shots).shots),pending,edits:row?.edits?JSON.parse(row.edits):null,
       shots:shots.map(q=>({id:q.id,title:q.title,seconds:q.seconds,layers:q.layers.map(l=>({id:l.id,kind:l.kind,start:l.start,end:l.end})),
         audio:q.audio.map(t=>({id:t.id,kind:t.kind,start:t.start,end:t.start+t.duration}))}))};
   }
@@ -1088,8 +1090,18 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       version=excluded.version,basis=excluded.basis,edits=excluded.edits`,id,body.version+1,edits?basisOf(shots):null,edits?JSON.stringify(edits):null);
     invalidate(id);publish();return {version:body.version+1,edits};
   }
+  // The master uses the approved version of each shot while a revision is pending. Shot-level previews still show the revision.
+  function pinnedShots(id,current){
+    const approval=get('SELECT snapshot FROM sequence_compose_approvals WHERE project_id=?',id);
+    if(!approval?.snapshot)return {shots:current,pending:[]};
+    const pinned=JSON.parse(approval.snapshot);
+    const pending=current.filter(q=>pinned.signatures[q.id]!==shotSignature(q)).map(q=>q.id);
+    const removed=Object.keys(pinned.signatures).filter(sid=>!current.some(q=>q.id===sid));
+    if(!pending.length&&!removed.length)return {shots:current,pending:[]};
+    return {shots:pinned.shots,pending:[...pending,...removed]};
+  }
   function composed(id,loaded,fps=loaded.fps??30){
-    const shots=compile(id,{},loaded,fps),row=compositionRow(id);
+    const shots=pinnedShots(id,compile(id,{},loaded,fps)).shots,row=compositionRow(id);
     if(!row?.edits)return shots;
     if(row.basis!==basisOf(shots))throw err(409,'The source shots changed. Review and save the timeline again, or reset to automatic composition.');
     return applyComposition(shots,JSON.parse(row.edits));
@@ -1104,8 +1116,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!a.visuals)throw err(409,'Approve all sequence shots before approving the composition.');
     const version=compositionSignature(id,a.shots);
     if(!version)throw err(409,'The source shots changed. Review and save the timeline again before approving.');
-    run(`INSERT INTO sequence_compose_approvals VALUES (?,?,?) ON CONFLICT(project_id) DO UPDATE SET
-      fingerprint=excluded.fingerprint,approved=excluded.approved`,id,version,Date.now());
+    // The approved version is pinned: a later revision replaces it in the master only after this approval is repeated.
+    const compiled=compile(id,{},load(id,{fps}),fps);
+    const snapshot=JSON.stringify({signatures:Object.fromEntries(compiled.map(q=>[q.id,shotSignature(q)])),shots:compiled});
+    run(`INSERT INTO sequence_compose_approvals(project_id,fingerprint,approved,snapshot) VALUES (?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET
+      fingerprint=excluded.fingerprint,approved=excluded.approved,snapshot=excluded.snapshot`,id,version,Date.now(),snapshot);
     invalidate(id);publish();return approvalStatus(id,fps);
   }
   function revokeComposition(id){run('DELETE FROM sequence_compose_approvals WHERE project_id=?',id);invalidate(id);publish();}
