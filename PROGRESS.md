@@ -1,3 +1,19 @@
+## Scene-first Phase 7: approved versions pinned in the master timeline (2026-12-10) — branch feature/scene-first-phase-7
+
+Phase 7 implements the spec's rule that a scene revision must not silently replace an approved version in the master. Before this change, a custom timeline refused to render after a source change, but the default timeline followed the revision immediately, with only the composition approval revoked.
+
+- `approveComposition` stores a snapshot of the compiled shots and their signatures in `sequence_compose_approvals.snapshot`. The column is added idempotently. Approvals made before the column exists fall back to the current shots.
+- While a shot's signature differs from its approved one, or a shot has been removed, the master (composition preview and project export) uses the pinned snapshot. The master reports the pending shot IDs as `pending` in the composition response. Shot-level previews still show the revision.
+- Approving the composition again replaces the pinned versions. Until then the composition approval stays revoked.
+- `SequenceComposition` shows a status line when revisions are waiting. It sits inside the collapsed "Multitrack timeline" section.
+- New test: `tests/video-production-pin.test.mjs`. It checks that the revised shot differs in the shot preview, that the master keeps the approved shot, that the pending list names the shot, and that re-approval replaces it.
+
+Verification: typecheck and build pass. `npm test`: 493 tests, 490 pass, 0 fail, 3 skipped (speech-voice variance). `npm run test:browser`: 15 of 15 pass. The CI browser suites and the 12-second scene browser test pass.
+
+Not built (spec Phase 7): transitions, background music and audio mixing beyond per-track gains, captions and subtitles controls, titles, intros and outros, color adjustments, and an approved-scene library picker. The existing timeline supports drag reordering, per-shot trim windows, layer visibility, per-track gains, undo and redo.
+
+Not verified: the pending-revision status line in a browser, and export of the pinned master (Phase 8).
+
 ## Scene-first Phase 6: a 12-second four-shot scene plays, reviews and composes (2026-12-10) — branch feature/scene-first-phase-6
 
 Phase 6 builds one complete 12-second scene with four shots (4, 3, 3 and 2 seconds) through the existing pipeline. Artwork comes from local PNG uploads and is prepared locally. No live generation and no provider calls.

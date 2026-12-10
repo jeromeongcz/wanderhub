@@ -4,7 +4,7 @@ import {Progress} from './progress.tsx';
 
 type Edit={id:string;start:number;end:number;hidden:string[];audio:Record<string,number>};
 type Shot={id:string;title:string;seconds:number;layers:{id:string;kind:string;start:number;end:number}[];audio:{id:string;kind:string;start:number;end:number}[]};
-type Timeline={version:number;stale:boolean;edits:Edit[]|null;shots:Shot[]};
+type Timeline={version:number;stale:boolean;pending?:string[];edits:Edit[]|null;shots:Shot[]};
 const defaults=(shots:Shot[]):Edit[]=>shots.map(q=>({id:q.id,start:0,end:q.seconds,hidden:[],audio:{}}));
 
 export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:string;fps:24|30;disabled:boolean;onSaved:()=>void;onDirty:(dirty:boolean)=>void}){
@@ -36,6 +36,7 @@ export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:st
   return <details className="soft-details"><summary>Multitrack timeline</summary>
     {loaded&&<div className="form">
       <p>Edits affect the full video only. Your source shots and individual scene exports stay unchanged.</p>
+      {!!loaded.pending?.length&&<p role="status" className="warn-text">{loaded.pending.length} {loaded.pending.length===1?"shot has a revision":"shots have revisions"} waiting. The master keeps the approved version until you approve the composition again.</p>}
       {loaded.stale&&<p role="alert" className="warn-text">Source shots changed. Reset to the automatic timeline or review compatible edits and save again.</p>}
       <div className="inline">
         <button type="button" disabled={busy||!undo.length} onClick={()=>{setRedo(v=>[rows,...v]);setRows(undo.at(-1)!);setUndo(v=>v.slice(0,-1));}}>Undo</button>
