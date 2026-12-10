@@ -738,6 +738,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const completeScript=()=>confirmAi(route,'Generate missing script scenes?',[ `Only the remaining ${missingSeconds}s of narrative will be requested.`, 'Existing script scenes, their narration and dialogue, and registered story identities stay unchanged. Review the complete script before planning shots.'],'Generate missing script scenes',()=>void send('generate','Completing the script',{version:seenVersion,stage:'script-missing',force:true},false));
   const tabIndex=tabs.findIndex(x=>x[0]===tab);
   const nextTab=tabs[tabIndex+1];
+  const nextBlock=tab==='research'&&!persisted.draft?.stagedPlanning
+    ?(newVideo?'Generate a creative plan to continue.':'Generate a creative plan to continue. To start manually, open the Script Writing tab.')
+    :nextTab&&navigationBlock(nextTab[0]);
   const prevTab=tabIndex>0?tabs[tabIndex-1]:undefined;
   const barWork=work??(busy?{label:busy}:null);
   return <section className="panel form creative-planner" aria-label="Creative plan">
@@ -1249,7 +1252,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         :generateScriptButton(persisted.draft?'Regenerate Creative Plan':'Generate Creative Plan')}
       </>}
       {locked?(onContinue&&<button type="button" className="plan-bar-continue primary" disabled={!online||!!busy} onClick={onContinue}>Continue to Scene Production <ArrowRight size={16}/></button>)
-        :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={tabBlocked(nextTab[0])} title={navigationBlock(nextTab[0])} onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>{tab==='script'&&nextTab&&navigationBlock(nextTab[0])&&<small className="muted">{navigationBlock(nextTab[0])}</small>}</>}
+        :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={!!nextBlock} title={nextBlock}
+          onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>
+          {(tab==='research'||tab==='script')&&nextBlock&&<small className="muted">{nextBlock}</small>}</>}
       </div>
     </div>
   </section>;

@@ -1,3 +1,8 @@
+## Creative Studio — gate Next to Script Writing (2026-12-11)
+
+- Research & Ideas enables **Next: Script Writing** once a generated script has been saved. The Script Writing tab still opens directly for manual drafting on a saved project.
+- Typecheck, production build and the focused Chrome test passed. Chrome verified the disabled button on new videos and with an unsaved manual draft, then verified it opens Script Writing after a simulated generation succeeds.
+
 ## Creative Studio — confirm replacement of an unsaved script draft (2026-12-11)
 
 - **Manual draft** now starts in Script Writing for saved projects. Full script generation can replace a working draft after explicit confirmation. The Research & Ideas and Script Writing generation actions use the same visible reasons for disabled states.
