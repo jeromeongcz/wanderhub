@@ -27,10 +27,30 @@ export const narrativeSchema=shape({title:str,logline:str,storyArc:str,script:fi
 export const missingNarrativeSchema=shape({characters:arr(characterProfile,12),environments:arr(profile,12),props:arr(profile,24),scenes:{...arr(narrativeScene,24),minItems:1}});
 const optionalText={anyOf:[str,{type:'null'}]};
 const overrideKeys=['shotDescription','composition','foreground','midground','background','lighting','atmosphere','perspective','cameraDirection','continuity'];
-const state=shape({at:num,description:str,primaryConditioningId:optionalText,overrides:fields(overrideKeys),subjectStates:arr(shape({identityId:str,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText}),24),change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:arr(str,24),focus:str,framing:str,visibleText:str});
-const movement=shape({subjectId:str,type:str,visible:str,start:num,end:num,importance:choice(['required','optional'])});
-const compactShot=shape({title:str,seconds:int,fields:fields(shotFields),characterIds:arr(str,12),objectIds:arr(str,24),camera:choice(cameraMoves),narration:str,dialogue:arr(shape({speakerId:str,line:str}),12),states:{...arr(state,24),minItems:1},movements:arr(movement,32)});
-export const scenePlanningSchema=shape({objective:str,emotion:str,style:fields(artFields),shots:{...arr(compactShot,24),minItems:1}});
+function sceneIdentityIds(draft,scene){
+ const characters=draft.characters.filter(x=>scene.characters.includes(x.name)).map(x=>x.identity.id);
+ const props=(draft.props??[]).map(x=>x.id);
+ const environment=draft.environments.find(x=>x.name===scene.environment)?.identity?.id;
+ return {characters,props,environment,visible:[...new Set([...characters,...props,...(environment?[environment]:[])])]};
+}
+export function scenePlanningSchema(draft,scene){
+ const {characters,props,visible}=sceneIdentityIds(draft,scene);
+ const character=characters.length?choice(characters):str;
+ const subject=visible.length?choice(visible):str;
+ const bounded=(items,ids,maxItems)=>ids.length?arr(items,maxItems):{...arr(items),maxItems:0};
+ const state=shape({
+   at:num,description:str,primaryConditioningId:visible.length?{anyOf:[subject,{type:'null'}]}:{type:'null'},overrides:fields(overrideKeys),
+   subjectStates:bounded(shape({identityId:subject,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText}),visible,24),
+   change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:bounded(subject,visible,24),focus:str,framing:str,visibleText:str,
+ });
+ const movement=shape({subjectId:subject,type:str,visible:str,start:num,end:num,importance:choice(['required','optional'])});
+ const shot=shape({
+   title:str,seconds:int,fields:fields(shotFields),characterIds:bounded(character,characters,12),
+   objectIds:bounded(props.length?choice(props):str,props,24),camera:choice(cameraMoves),narration:str,
+   dialogue:bounded(shape({speakerId:character,line:str}),characters,12),states:{...arr(state,24),minItems:1},movements:bounded(movement,visible,32),
+ });
+ return shape({objective:str,emotion:str,style:fields(artFields),shots:{...arr(shot,24),minItems:1}});
+}
 
 const storyScene=s=>({title:s.title,seconds:s.seconds,beat:s.beat,narration:s.narration,dialogue:s.dialogue,characters:s.characters,environment:s.environment,sourceIds:s.sourceIds});
 const storyGlobal=d=>({title:d.title,logline:d.logline,storyArc:d.storyArc,script:d.script,characters:d.characters.map(({name,description})=>({name,description})),environments:d.environments.map(({name,description})=>({name,description})),props:(d.props??[]).map(({name,description})=>({name,description}))});
@@ -234,15 +254,19 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
  if(!stagedStatus(draft,p,config)?.scriptApproved)fail('Approve the current narrative before compiling shots.');
  if(shots.some(s=>!s||typeof s!=='object'||Array.isArray(s)))fail('Invalid shot record.');
  if(shots.some(s=>s.sequences!==undefined||s.actions!==undefined||s.production!==undefined||s.shots!==undefined))fail('Return compact independent shot records; do not nest complete production sequences or shots inside a shot.');
- const env=draft.environments.find(x=>x.name===scene.environment)?.identity?.id;
- const chars=draft.characters.filter(x=>scene.characters.includes(x.name)).map(x=>x.identity.id);
- const props=(draft.props??[]).map(x=>x.id);
+ const {environment:env,characters:chars,props,visible:registry}=sceneIdentityIds(draft,scene);
  // Fix what can be fixed without inventing anything (cast lists, durations, state times), and say what changed.
  const names=new Map([...draft.characters.map(x=>[x.identity.id,x.name]),...(draft.props??[]).map(x=>[x.id,x.name])]);
- const registry=[...chars,...props,env].filter(Boolean);
  shots=shots.map(s=>({...s,
   characterIds:Array.isArray(s.characterIds)?s.characterIds.map(x=>correctId(x,chars)):s.characterIds,
   objectIds:Array.isArray(s.objectIds)?s.objectIds.map(x=>correctId(x,props)):s.objectIds,
+  movements:Array.isArray(s.movements)?s.movements.map(m=>{
+   if(!m||typeof m!=='object')return m;
+   const subjectId=correctId(m.subjectId,registry);
+   if(subjectId===m.subjectId)return m;
+   notes.push(`${s.title}: corrected a movement subject ID to ${names.get(subjectId)??scene.environment}.`);
+   return {...m,subjectId};
+  }):s.movements,
   states:Array.isArray(s.states)?s.states.map(st=>st&&typeof st==='object'?{...st,
    ...(Array.isArray(st.visibleSubjectIds)?{visibleSubjectIds:st.visibleSubjectIds.map(x=>correctId(x,registry))}:{}),
    ...(typeof st.primaryConditioningId==='string'?{primaryConditioningId:correctId(st.primaryConditioningId,registry)}:{}),

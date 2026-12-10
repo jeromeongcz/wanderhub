@@ -940,7 +940,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
             run('UPDATE creative_job_inputs SET spec=?,fingerprint=? WHERE job_id=?',stringify({version:current.version,context:hash(projectContext(project,seriesContext(project))),stage:'scene-shots',sceneId}),fingerprint,job);
             update('Planning scene '+(index+1)+' of '+batchIds.length+' · '+selected.title);
-            const answer=await request(input,scenePlanningSchema);
+            const answer=await request(input,scenePlanningSchema(current.draft,selected));
             controller.signal.throwIfAborted();
             received=answer.result;
             totalUsage=index===0?answer.usage??null:sumUsage(totalUsage,answer.usage);
@@ -957,7 +957,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           return;
         }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
-          await request(prompt,stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='scene-shots'?scenePlanningSchema:target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};

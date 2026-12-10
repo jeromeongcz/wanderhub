@@ -1,3 +1,9 @@
+## Scene & Shot Planning — constrain generated identity references (2026-12-11)
+
+- Each scene request supplies the provider with explicit choices for cast, props, speakers, visible subjects, primary references, subject overrides and movement subjects. Single-scene requests and each scene in a batch use the same constraints. The saved plan and approved script remain authoritative during validation.
+- The local compiler also corrects movement subject typos when exactly one registered ID matches within the existing tolerance. Saved-response recovery uses that same compiler. Ambiguous identities still require review.
+- 36 focused unit tests and two integration scenarios passed with simulated providers. No live generation was performed. The change addresses malformed identity references. Other provider, timing and script-validation failures remain possible.
+
 ## Creative Studio — filled approval and generation buttons (2026-12-11)
 
 - Creative Studio uses its filled primary style for approval and generation actions, including bulk visual approval and all three scene generation buttons. Disabled buttons retain their existing dimmed state.

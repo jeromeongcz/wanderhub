@@ -14,9 +14,10 @@ function plan(draft,scene){
 }
 test('script generation never requires technical shot or action schemas and preserves exact duration',()=>{
  assert.ok(!narrativeSchema.properties.scenes.items.properties.production);
- assert.ok(!scenePlanningSchema.properties.shots.items.properties.sequences);
- assert.ok(!scenePlanningSchema.properties.shots.items.properties.actions);
  const draft=compileNarrative(raw,null,p,config,namespace);
+ const shot=scenePlanningSchema(draft,draft.scenes[0]).properties.shots.items.properties;
+ assert.ok(!shot.sequences);
+ assert.ok(!shot.actions);
  assert.equal(draft.scenes.reduce((n,s)=>n+s.seconds,0),187);
  assert.equal(draft.scenes[0].production.shots[0].title,'Awaiting shot planning');
  assert.equal(draft.props.length,1);
@@ -629,9 +630,37 @@ test('a mistyped internal ID is corrected to the one registered ID it matches, a
  result.shots[0].narration='The shift is over.';
  result.shots[1].characterIds=[mateo,typo(owen)];
  result.shots[1].dialogue=[{speakerId:typo(owen),line:'I won’t follow it.'}];
- const compiled=compileScene(result,draft,scene,p,config,namespace);
+ result.shots[0].movements=[{subjectId:typo(mateo),type:'enter',visible:'Mateo walks into view and stops.',start:0,end:7,importance:'required'}];
+ const notes=[];
+ const compiled=compileScene(result,draft,scene,p,config,namespace,notes);
+ assert.equal(compiled.scenes[0].production.shots[0].motionIntents[0].subjectId,mateo);
+ assert.match(notes.join(' '),/corrected a movement subject ID to Mateo/);
  const shot=compiled.scenes[0].production.shots[1];
  assert.deepEqual(shot.characterIds,[mateo,owen]);
  assert.ok(JSON.stringify(shot.dialogue).includes(owen));
  assert.ok(JSON.stringify(shot.dialogue).includes('I won’t follow it.'));
+});
+
+
+test('scene generation schema limits every identity reference to the approved scene registry',()=>{
+ const draft=compileNarrative(raw,null,p,config,namespace);
+ const scene=draft.scenes[0];
+ const character=draft.characters[0].identity.id,prop=draft.props[0].id,environment=draft.environments[0].identity.id;
+ const shot=scenePlanningSchema(draft,scene).properties.shots.items.properties;
+ const state=shot.states.items.properties;
+ const visible=[character,prop,environment];
+ assert.deepEqual(shot.characterIds.items.enum,[character]);
+ assert.deepEqual(shot.objectIds.items.enum,[prop]);
+ assert.deepEqual(shot.dialogue.items.properties.speakerId.enum,[character]);
+ assert.deepEqual(state.visibleSubjectIds.items.enum,visible);
+ assert.deepEqual(state.primaryConditioningId.anyOf,[{type:'string',enum:visible},{type:'null'}]);
+ assert.deepEqual(state.subjectStates.items.properties.identityId.enum,visible);
+ assert.deepEqual(shot.movements.items.properties.subjectId.enum,visible);
+
+ const withoutCast={...scene,characters:[]};
+ const empty=scenePlanningSchema({...draft,props:[]},withoutCast).properties.shots.items.properties;
+ assert.equal(empty.characterIds.maxItems,0);
+ assert.equal(empty.objectIds.maxItems,0);
+ assert.equal(empty.dialogue.maxItems,0);
+ assert.deepEqual(empty.states.items.properties.visibleSubjectIds.items.enum,[environment]);
 });
