@@ -66,5 +66,7 @@ test('the shared plan carries scene cues with their asset and the music only whe
   const sceneOnly=masterAudioPlan({timeline,masterSound:{sceneSound,music:null},videoSeconds:6});
   assert.equal(sceneOnly.musicAsset,null);
   assert.deepEqual(sceneOnly.music,[],'no music without the music track (single-scene export)');
-  assert.equal(sceneOnly.sceneCues.length,1,'scene sound still carried for a single scene');
+  // The bed is ducked under the narration (1 to 3 s), so it is carried as three pieces that cover the same 6 s.
+  assert.equal(sceneOnly.sceneCues.length,3,'scene sound still carried for a single scene, ducked under speech');
+  assert.equal(sceneOnly.sceneCues.reduce((n,c)=>n+c.duration,0),6);
 });
