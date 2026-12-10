@@ -71,7 +71,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   if(!all('PRAGMA table_info(imagegen_image_tasks)').some(c=>c.name==='reseeds'))store.exec('ALTER TABLE imagegen_image_tasks ADD COLUMN reseeds INTEGER NOT NULL DEFAULT 0; UPDATE imagegen_image_tasks SET reseeds=attempts');
   const active=new Map();
   let closing=false;
-  // How long an unknown ComfyUI outcome may hold the heavy-job lock before Wanderer gives it back, with a notice.
+  // How long an unknown ComfyUI outcome may hold the heavy-job lock before WanderHub gives it back, with a notice.
   const unresolvedMs=clientOptions.unresolvedMs??120_000;
   const jobIds=()=>new Set(all('SELECT job_id FROM imagegen_jobs').map(x=>x.job_id));
   const settings=()=>{

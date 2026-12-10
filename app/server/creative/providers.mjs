@@ -324,7 +324,7 @@ async function routerGenerate(fetcher,getKey,route,prompt,schema,maxOutput,signa
   return {result:result.message?.content,actualModel:response.model,actualReasoning:null,
     usage:usage(response.usage?.prompt_tokens,response.usage?.completion_tokens,response.usage?.completion_tokens_details?.reasoning_tokens)};
 }
-// Starts the provider's own browser sign-in (the CLI opens it). Wanderer never sees credentials.
+// Starts the provider's own browser sign-in (the CLI opens it). WanderHub never sees credentials.
 function startSignIn(bin,args,missing){
   return new Promise((resolve,reject)=>{
     const child=spawn(bin,args,{env:envBase(),shell:false,detached:true,stdio:'ignore'});

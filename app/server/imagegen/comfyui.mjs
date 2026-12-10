@@ -11,7 +11,7 @@ const wait=(ms,signal)=>new Promise((ok,fail)=>{
   signal?.addEventListener('abort',()=>{clearTimeout(t);fail(signal.reason??new Error('Aborted'));},{once:true});
 });
 
-/** Only the user's own computer is allowed: Wanderer never talks to a remote ComfyUI. */
+/** Only the user's own computer is allowed: WanderHub never talks to a remote ComfyUI. */
 export function loopbackUrl(value){
   let url;
   try{url=new URL(String(value));}catch{throw new ImageGenError(400,'Enter the ComfyUI address, for example http://127.0.0.1:8188.','bad_url');}
@@ -89,7 +89,7 @@ export function createComfyClient({baseUrl='http://127.0.0.1:8188',fetchImpl=fet
     if(!r.ok||r.data?.type!=='temp'||r.data?.name!==name||r.data?.subfolder)throw new ImageGenError(502,'ComfyUI did not accept the temporary reference image.','reference-upload');
     return name+' [temp]';
   }
-  /** The server accepts a client-chosen UUID, so Wanderer always knows which job is its own. */
+  /** The server accepts a client-chosen UUID, so WanderHub always knows which job is its own. */
   async function submit({workflow,promptId,clientId}){
     const r=await call('/prompt',{method:'POST',body:{prompt:workflow,prompt_id:promptId,client_id:clientId}});
     if(!r.ok){
@@ -138,7 +138,7 @@ export function createComfyClient({baseUrl='http://127.0.0.1:8188',fetchImpl=fet
     return r.bytes;
   }
   /**
-   * Cancel one of Wanderer's own jobs. Uses the targeted cancel (ComfyUI v0.43+), or confirms ownership in the queue first.
+   * Cancel one of WanderHub's own jobs. Uses the targeted cancel (ComfyUI v0.43+), or confirms ownership in the queue first.
    * It never calls the global interrupt: if ownership cannot be confirmed it does nothing and says so.
    */
   async function cancel(promptId){

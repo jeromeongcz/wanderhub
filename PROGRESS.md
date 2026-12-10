@@ -1,3 +1,12 @@
+## Name: WanderHub in the product text (2026-12-10) — branch feature/rename-wanderhub-ui
+
+Status: implemented on a branch from `main`. Not merged. Behaviour is unchanged: text and comments only.
+
+- Renamed to WanderHub: the README prose, the comments that describe this app (CR-021 follow-up), and the export document title (`<title>WanderHub export</title>`). The page title, header and visible client text were already WanderHub.
+- Kept as they are, on purpose: the `X-Wanderer` request header (client and server check it), the `WANDERER_*` environment names, the `wanderer.sqlite` data file and workspace folder (existing data and the local launch setup depend on them), browser storage keys (`wanderer.*`), the `wanderer` package name, temporary ComfyUI file prefixes, and the references to the original Wanderer application and its repository.
+- Docs history (`docs/`, PROGRESS.md entries from earlier batches) still names the original application where it describes that history.
+- Verification: typecheck passes; `node --check` on each edited file; heavy-lock-machine, remote-access and imagegen-fixtures tests, 11 pass.
+
 ## CR-017: approved scene library (2026-12-10) — branch feature/scene-first-cr-017
 
 Status: first CR-017 feature implemented. Verification is limited to typecheck and node tests, because the browser checks were stopped for memory and the request was to proceed without them. The UI has not been viewed in a browser, and the client bundle has not been rebuilt, so the panel will not appear in the running app until the client is rebuilt.

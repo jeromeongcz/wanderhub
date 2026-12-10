@@ -10,7 +10,7 @@ const err=(s,m,c)=>new InstallError(s,m,c);
 const present=async path=>{try{const s=await stat(path);return s.isFile()?s:null;}catch{return null;}};
 
 /**
- * Installs and removes the few model files Wanderer knows about, only when the user presses the button.
+ * Installs and removes the few model files WanderHub knows about, only when the user presses the button.
  * Fixed sources only (never a URL from the page), saved into the folder ComfyUI reports, accepted only if the size and
  * SHA-256 match the publisher's file. "Delete" moves the file to the Trash so it can be recovered.
  */

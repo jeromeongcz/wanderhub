@@ -1,5 +1,5 @@
 /**
- * How to install each item in the Settings system check. Wanderer only explains: it never downloads or installs anything itself.
+ * How to install each item in the Settings system check. WanderHub only explains: it never downloads or installs anything itself.
  * Sources are the publishers' own pages; sizes were read from them. The user runs the command or downloads in a browser.
  */
 const HF='https://huggingface.co';
@@ -11,7 +11,7 @@ const guides={
   'clip-vision':{folder:'clip_vision',file:'CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors',bytes:2528373448,sha256:'6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030',size:'2.5 GB',page:`${HF}/h94/IP-Adapter`,path:'resolve/main/models/image_encoder/model.safetensors',use:'Needed for referenced (consistent) characters.'},
   'bg-removal':{folder:'background_removal',file:'birefnet.safetensors',bytes:444473596,sha256:'9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154',size:'444 MB',page:`${HF}/Comfy-Org/BiRefNet`,path:'resolve/main/background_removal/birefnet.safetensors',use:'Used to cut out video frames. The Remove background button on still images keeps using the built-in matte.'},
 };
-/** The files Wanderer can install itself, with their fixed source. Custom nodes are code, so they stay manual. */
+/** The files WanderHub can install itself, with their fixed source. Custom nodes are code, so they stay manual. */
 export const catalog=()=>Object.fromEntries(Object.entries(guides).filter(([,g])=>g.sha256).map(([id,g])=>[id,{folder:g.folder,file:g.file,bytes:g.bytes,sha256:g.sha256,url:`${g.page}/${g.path}`}]));
 // POSIX single quoting, so a folder name can never be read as part of the command.
 const quote=s=>`'${s.replaceAll("'","'\\''")}'`;

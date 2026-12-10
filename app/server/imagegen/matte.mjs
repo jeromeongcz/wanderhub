@@ -2,7 +2,7 @@ import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { ImageError } from './png.mjs';
 
 /**
- * Model-free background removal for images drawn on a plain backdrop (which is how Wanderer asks for characters and objects).
+ * Model-free background removal for images drawn on a plain backdrop (which is how WanderHub asks for characters and objects).
  * It decodes the PNG, finds the backdrop colour from the image border, removes only the area connected to the border,
  * softens the cut edge, and writes a new RGBA PNG. Nothing is downloaded and nothing leaves this computer.
  */
