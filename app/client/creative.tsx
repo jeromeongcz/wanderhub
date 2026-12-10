@@ -892,29 +892,52 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
 
     </div>
     <div hidden={tab!=='scenes'} className="form">
-      {staging&&draft&&<section className="panel form scene-plan-panel"><div className="line"><div><h3>Scenes &amp; Shots</h3><p className="muted">{showRoute(scenePlanningRoute)}</p></div><button type="button" onClick={openAI}>AI settings</button></div>{!scriptLocked?<p>Approve the current script in Script Writing first.</p>:<>
-  <div className="plan-status" role="status"><span className="chip">{plannedCount} of {staging.scenes.length} planned</span>{pendingScenePlans>0&&<span className="chip attention-badge">{pendingScenePlans} need confirmation</span>}</div>
-  <progress aria-label="Scenes planned" max={staging.scenes.length} value={plannedCount}/>
-  {planningOff&&planningReason&&<p className="muted" role="status">{planningReason}</p>}
-  {selectedPlan&&<div className="plan-group" aria-label="Selected scene plan approval"><h4>Selected scene plan · {selectedPlan.title}</h4><p role="status" className="muted">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>{selectedPlan.planned&&<button type="button" className={selectedPlan.approved?undefined:'primary'} disabled={selectedApprovalOff} onClick={()=>void send('approve-scene',selectedPlan.approved?'Withdrawing scene plan approval':'Approving scene plan',{version:seenVersion,sceneId:selectedPlan.id,approved:!selectedPlan.approved})}>{selectedPlan.approved?'Revoke selected scene approval':'Approve selected scene plan'}</button>}<small>Only this scene's shot plan is affected. Artwork and other scene approvals are kept.</small></div>}
-  <div className="plan-group">
-    <h4>Check saved plans · no AI</h4>
-    <div className="inline">
-      {pendingScenePlans>0&&<button type="button" className="primary" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>}
-      <button type="button" disabled={selectedPlanningOff||!staging.scenes[selected]?.id||!!(locked&&staging.scenes[selected]?.approved)} onClick={()=>{const item=staging.scenes[selected];if(item)reuseScene(item.id);}}>Reuse saved response for selected scene</button>
-    </div>
-  </div>
-  <div className="plan-group">
-    <h4>Generate with AI · one bounded request per scene</h4>
-    <div className="inline">
-      <button type="button" className="primary" disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
-      <button type="button" className="primary" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
-      <button type="button" className="primary" disabled={selectedPlanningOff||!staging.scenes[selected]?.id} onClick={()=>{const next=staging.scenes[selected];if(next)planScene(next.id);}}><AiMark/>Generate selected scene</button>
-    </div>
-    <small className="muted">Pending brief and draft edits are saved first, so no separate Save step is needed. Successful scenes remain saved if a later scene fails.</small>
-  </div>
-  {staging.scenes[selected]&&!staging.scenes[selected].planned&&draft.scenes[selected]?.production?.shots.every(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))&&<details className="soft-details scene-attention" open><summary>Keep existing scene artwork requirements <span className="attention-badge">Needs attention</span></summary><p>Inspect the saved production and updated visual identity or brief before confirming. This validates the existing shot structure and speech without calling AI; it does not certify image quality.</p><button type="button" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>{const item=staging.scenes[selected];if(item)saveThenRun('Confirming existing shot plan','confirm-scene-plan',{sceneId:item.id,confirm:true});}}>Confirm existing scene plan</button></details>}
-</>}</section>}
+      {staging&&draft&&<section className="panel scene-plan-panel" aria-labelledby="scene-plan-title">
+        <header className="scene-plan-header">
+          <div><h3 id="scene-plan-title">Scenes &amp; Shots</h3><p className="muted">{showRoute(scenePlanningRoute)}</p></div>
+          {scriptLocked&&<div className="scene-plan-progress">
+            <div className="plan-status" role="status">
+              <span><strong>{plannedCount} of {staging.scenes.length}</strong> planned</span>
+              {pendingScenePlans>0&&<span className="chip attention-badge">{pendingScenePlans} need confirmation</span>}
+            </div>
+            <progress aria-label="Scenes planned" max={staging.scenes.length} value={plannedCount}/>
+          </div>}
+          <button type="button" onClick={openAI}>AI settings</button>
+        </header>
+        {!scriptLocked?<p>Approve the current script in Script Writing first.</p>:<>
+          {planningOff&&planningReason&&<p className="message" role="status">{planningReason}</p>}
+          <div className="scene-plan-workspaces">
+            {selectedPlan&&<section className="plan-group scene-plan-selection" aria-label="Selected scene plan approval">
+              <header>
+                <small className="muted">Selected scene · {selected+1} of {staging.scenes.length}</small>
+                <h4>{selectedPlan.title}</h4>
+                <p className="muted" role="status">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>
+              </header>
+              <div className="scene-plan-buttons">
+                {selectedPlan.planned&&<button type="button" className={selectedPlan.approved?undefined:'primary'} disabled={selectedApprovalOff}
+                  onClick={()=>void send('approve-scene',selectedPlan.approved?'Withdrawing scene plan approval':'Approving scene plan',{version:seenVersion,sceneId:selectedPlan.id,approved:!selectedPlan.approved})}>
+                  {selectedPlan.approved?'Revoke selected scene approval':'Approve selected scene plan'}
+                </button>}
+                <button type="button" className="primary" disabled={selectedPlanningOff||!selectedPlan.id} onClick={()=>planScene(selectedPlan.id)}><AiMark/>Generate selected scene</button>
+                <button type="button" disabled={selectedPlanningOff||!selectedPlan.id||!!(locked&&selectedPlan.approved)} onClick={()=>reuseScene(selectedPlan.id)}>Reuse saved response for selected scene</button>
+              </div>
+            </section>}
+            <section className="plan-group" aria-labelledby="scene-batch-title">
+              <div><h4 id="scene-batch-title">All scenes</h4><p className="muted">AI runs once per scene and saves each completed plan.</p></div>
+              {pendingScenePlans>0&&<div className="scene-plan-buttons">
+                <button type="button" className="primary" disabled={disabled||locked||stale||dirtyNotes}
+                  onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>
+                <small className="muted">Confirms saved plans locally.</small>
+              </div>}
+              <div className="scene-plan-buttons">
+                <button type="button" className="primary" disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
+                <button type="button" className="primary" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
+              </div>
+            </section>
+          </div>
+          {staging.scenes[selected]&&!staging.scenes[selected].planned&&draft.scenes[selected]?.production?.shots.every(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))&&<details className="soft-details scene-attention" open><summary>Keep existing scene artwork requirements <span className="attention-badge">Needs attention</span></summary><p>Inspect the saved production and updated visual identity or brief before confirming. This validates the existing shot structure and speech without calling AI; it does not certify image quality.</p><button type="button" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>{const item=staging.scenes[selected];if(item)saveThenRun('Confirming existing shot plan','confirm-scene-plan',{sceneId:item.id,confirm:true});}}>Confirm existing scene plan</button></details>}
+        </>}
+      </section>}
         {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> · {sceneBlocks.length} blocking · {sceneWarnings.length} warnings</summary>
           <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
           {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
