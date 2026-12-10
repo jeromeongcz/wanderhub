@@ -1,3 +1,14 @@
+## CR-017: approved scene library (2026-12-10) — branch feature/scene-first-cr-017
+
+Status: first CR-017 feature implemented. Verification is limited to typecheck and node tests, because the browser checks were stopped for memory and the request was to proceed without them. The UI has not been viewed in a browser, and the client bundle has not been rebuilt, so the panel will not appear in the running app until the client is rebuilt.
+
+- `app/shared/scene-library.ts`: pure rule. A scene is in the library when its shots are approved, in plan order, with its length and the total. Tests: `tests/scene-library.test.mjs` (3 tests pass).
+- `app/client/scene-library.tsx`: read-only "Approved scenes" panel in Video Production, above the master timeline. It lists approved scenes, their total length, and which scenes are not yet approved. Editing stays in Scene Production and the timeline.
+- `app/client/sequence-production.tsx`: shows the panel in review mode, and the planning prop now carries each scene's length.
+- Typecheck passes.
+- Transitions (second CR-017 feature): a per-shot "Dip to black at this shot's start and end" option in the master timeline editor. It is additive: it adds to a transition the plan already set, and never removes one. The server stores it in the composition edits and applies it with the existing shot-level "Dip to black" rendering, so no render code changed. Tests: `tests/composition-transition.test.mjs` (5 pass). `tests/sequence-composition`, `sequence-production`, `approved-versions` and `workflow` pass with it (28 of 30, 2 voice skips). The render tests (export-12s, scene-12s, sequence-audio-acceptance) were not run. The editor checkbox is not browser-checked.
+- Remaining CR-017 features, not started: background music, narration and dialogue mixing beyond gain, sound effects, captions, intro and outro.
+
 ## Decisions: missing background, app name, lock limitation (2026-12-10) — branch feature/scene-first-decisions
 
 Status: decided and implemented; browser checks pending memory recovery.

@@ -20,6 +20,7 @@ import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.
 import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,ListChecks,Music} from 'lucide-react';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -154,7 +155,7 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,renderPlanner,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;renderPlanner?:(sceneIndex:number,onSceneChange:(index:number)=>void)=>ReactNode;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,renderPlanner,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;renderPlanner?:(sceneIndex:number,onSceneChange:(index:number)=>void)=>ReactNode;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean;seconds?:number}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
@@ -492,6 +493,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     </>}
     {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
     {sheet&&<>
+      {reviewOnly&&planning&&<SceneLibrary scenes={planning.scenes}/>}
       {reviewOnly&&sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
       {!reviewOnly&&planningOpen&&planning&&<section className="panel form seq-planning" aria-label="Scene shot planning">
         <h4>Scene shot planning</h4>
