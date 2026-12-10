@@ -3,7 +3,7 @@ import {request} from './api.ts';
 import {Progress} from './progress.tsx';
 import {masterSegments} from '../shared/master-timeline.ts';
 
-type Edit={id:string;start:number;end:number;hidden:string[];audio:Record<string,number>};
+type Edit={id:string;start:number;end:number;hidden:string[];audio:Record<string,number>;transition?:'Dip to black'};
 type Shot={id:string;title:string;seconds:number;layers:{id:string;kind:string;start:number;end:number}[];audio:{id:string;kind:string;start:number;end:number}[]};
 type Timeline={version:number;stale:boolean;pending?:string[];edits:Edit[]|null;shots:Shot[]};
 const defaults=(shots:Shot[]):Edit[]=>shots.map(q=>({id:q.id,start:0,end:q.seconds,hidden:[],audio:{}}));
@@ -62,6 +62,7 @@ export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:st
           </div>
           <div className="direction-grid">
             <label>Trim start (seconds)<input type="number" aria-label={q.title+' trim start'} min={0} max={q.seconds} step={.01} value={row.start} disabled={busy} onChange={e=>update(q.id,{start:+e.target.value})}/></label>
+            <label><input type="checkbox" aria-label={q.title+' dip to black'} checked={row.transition==='Dip to black'} disabled={busy} onChange={e=>update(q.id,{transition:e.target.checked?'Dip to black':undefined})}/> Dip to black at this shot’s start and end</label>
             <label>Trim end (seconds)<input type="number" aria-label={q.title+' trim end'} min={0} max={q.seconds} step={.01} value={row.end} disabled={busy} onChange={e=>update(q.id,{end:+e.target.value})}/></label>
           </div>
           <details><summary>Video and audio tracks</summary>

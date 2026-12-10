@@ -6,7 +6,8 @@ Status: first CR-017 feature implemented. Verification is limited to typecheck a
 - `app/client/scene-library.tsx`: read-only "Approved scenes" panel in Video Production, above the master timeline. It lists approved scenes, their total length, and which scenes are not yet approved. Editing stays in Scene Production and the timeline.
 - `app/client/sequence-production.tsx`: shows the panel in review mode, and the planning prop now carries each scene's length.
 - Typecheck passes.
-- Remaining CR-017 features, not started: transitions, background music, narration and dialogue mixing beyond gain, sound effects, captions, intro and outro.
+- Transitions (second CR-017 feature): a per-shot "Dip to black at this shot's start and end" option in the master timeline editor. It is additive: it adds to a transition the plan already set, and never removes one. The server stores it in the composition edits and applies it with the existing shot-level "Dip to black" rendering, so no render code changed. Tests: `tests/composition-transition.test.mjs` (5 pass). `tests/sequence-composition`, `sequence-production`, `approved-versions` and `workflow` pass with it (28 of 30, 2 voice skips). The render tests (export-12s, scene-12s, sequence-audio-acceptance) were not run. The editor checkbox is not browser-checked.
+- Remaining CR-017 features, not started: background music, narration and dialogue mixing beyond gain, sound effects, captions, intro and outro.
 
 ## Decisions: missing background, app name, lock limitation (2026-12-10) — branch feature/scene-first-decisions
 

@@ -18,12 +18,15 @@ export function normalizeComposition(shots,edits){
       throw fail('Choose valid visibility controls for '+q.title+'.');
     if(q.layers.some(l=>l.kind==='background')&&!q.layers.some(l=>l.kind==='background'&&!hidden.includes(l.id)&&l.start<=start&&l.end>=end))
       throw fail('Keep a background visible throughout '+q.title+'.');
+    // CR-017: an extra dip to black at the shot's edges. Leaving it off keeps whatever the plan set.
+    const transition=row.transition??null;
+    if(transition!==null&&transition!=='Dip to black')throw fail('Choose a valid transition for '+q.title+'.');
     const audio=row.audio??{};
     if(!audio||typeof audio!=='object'||Array.isArray(audio)||Object.entries(audio).some(([key,gain])=>!q.audio.some(t=>t.id===key)||!finite(gain,0,1)))
       throw fail('Choose a valid audio track and volume from 0% to 100%.');
-    return {id:q.id,start,end,hidden:[...hidden].sort(),audio:Object.fromEntries(Object.entries(audio).filter(([,gain])=>gain!==1).sort())};
+    return {id:q.id,start,end,hidden:[...hidden].sort(),audio:Object.fromEntries(Object.entries(audio).filter(([,gain])=>gain!==1).sort()),...(transition?{transition}:{})};
   });
-  if(result.every((r,i)=>r.id===shots[i].id&&r.start===0&&r.end===shots[i].seconds&&!r.hidden.length&&!Object.keys(r.audio).length))return null;
+  if(result.every((r,i)=>r.id===shots[i].id&&r.start===0&&r.end===shots[i].seconds&&!r.hidden.length&&!Object.keys(r.audio).length&&!('transition' in r)))return null;
   return result;
 }
 
@@ -31,13 +34,13 @@ export function normalizeComposition(shots,edits){
 export function applyComposition(shots,edits){
   if(!edits)return shots;
   const byId=new Map(shots.map(q=>[q.id,q]));
-  return edits.map(({id,start,end,hidden,audio})=>{
+  return edits.map(({id,start,end,hidden,audio,transition})=>{
     const q=byId.get(id);
     const a=(s,e)=>[Math.max(s,start),Math.min(e,end)];
     let layers=q.layers.filter(l=>!hidden.includes(l.id));
     // Hide descendants too when their anchor layer is hidden.
     for(;;){const ids=new Set(layers.map(l=>l.id)),next=layers.filter(l=>!l.attach||ids.has(l.attach.parent));if(next.length===layers.length)break;layers=next;}
-    return {...q,sourceOffset:start,seconds:end-start,layers,
+    return {...q,transition:transition??q.transition,sourceOffset:start,seconds:end-start,layers,
       audio:q.audio.flatMap(t=>{
         const [s,e]=a(t.start,t.start+t.duration),gain=t.gain*(audio[t.id]??1);
         return e>s&&gain>0?[{...t,start:s-start,duration:e-s,offset:t.offset+s-t.start,gain}]:[];
