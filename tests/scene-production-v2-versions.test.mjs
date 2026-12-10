@@ -59,3 +59,29 @@ test('cue mix is recording scoped, rejects stale edits and preserves speech word
   assert.deepEqual(after.body.shots.map(q=>q.cues),review.body.shots.map(q=>q.cues));
   assert.notEqual(after.body.reviewVersions[cue.shotId],review.body.reviewVersions[cue.shotId]);
 });
+
+test('non-speech source trim and mute preserve the planned cue window and original recording',async t=>{
+  const f=await app(t),{scope}=await sequenceControlFixture(f,{ambience:true});
+  const sheet=(await f.get(scope)).body,ids=sheet.audio.map(a=>a.id);
+  assert.ok(ids.length>0);
+  for(const sequenceId of ids){
+    const prepared=await f.post(scope+'/audio',{sequenceId});
+    assert.equal(prepared.status,202,JSON.stringify(prepared.body));
+    await until(async()=>(await job(f,prepared.body.id))?.state!=='running','ambience did not finish',60000);
+    assert.equal((await job(f,prepared.body.id)).state,'completed');
+  }
+  const cue=(await f.get(scope)).body.audio[0];
+  const review=await f.post(scope+'/preview',{shotId:cue.shotId,fps:30});
+  assert.equal(review.status,200,JSON.stringify(review.body));
+  const original=review.body.shots[0].audio.find(a=>a.id===cue.id);
+  const request={sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:0,trimStart:.25,trimEnd:1.25};
+  assert.equal((await f.post(scope+'/audio-mix',{...request,trimEnd:cue.duration+1})).status,400);
+  const saved=await f.post(scope+'/audio-mix',request);
+  assert.equal(saved.status,200,JSON.stringify(saved.body));
+  const revised=await f.post(scope+'/preview',{shotId:cue.shotId,fps:30});
+  assert.equal(revised.status,200,JSON.stringify(revised.body));
+  const mixed=revised.body.shots[0].audio.find(a=>a.id===cue.id);
+  assert.equal(mixed.src,original.src);assert.equal(mixed.start,original.start);
+  assert.equal(mixed.duration,1);assert.equal(mixed.offset,.25);assert.equal(mixed.gain,0);
+  assert.equal(revised.body.seconds,review.body.seconds);
+});
