@@ -1,3 +1,31 @@
+## CR-007: hardware feasibility blocker and lighter options (2026-12-10, investigation only)
+
+Status: CR-007 stays open as a hardware feasibility blocker. No generation, no downloads. Tailscale and ComfyUI left running. No restart, shutdown or logout.
+
+Current state (read-only): memory pressure level 1 (normal), swap 6,715 MB used of 8,192 MB total, the ComfyUI queue is empty, and the Tailscale network extension is running.
+
+Findings from the installed ComfyUI 0.43.0 source and tests (tested where stated):
+- Memory mode on Apple Silicon: `comfy/model_management.py` sets `cpu_state` to MPS and then `vram_state` to SHARED (unified memory). The partial-offload branch runs only for LOW_VRAM or NORMAL_VRAM (lines 1017 to 1021), so `--lowvram` and `--novram` probably do not offload on MPS. Read from the code, not tested.
+- Precision on the Mac GPU (tested with the ComfyUI venv, torch 2.12.1): FP16 and BF16 tensors copy to MPS and cast correctly. FP8 (`float8_e4m3fn`, `float8_e5m2`) fails with "does not have support for that dtype". So FP8 weights cannot live on the GPU device here. An FP8 checkpoint would have to be expanded to FP16 on load, which reduces disk size but not the peak memory on the device. This is inferred and needs a test before any claim.
+- The weights for one configuration: SDXL base in FP16 and the Xinsir ControlNet (2.5 GB, FP16) together are roughly 9 GB before activations (estimate). With applications using several gigabytes, that exceeds the headroom, which matches the observed stops.
+- ComfyUI's ControlNet loader also handles T2I-Adapter files (`comfy/controlnet.py`, `load_t2i_adapter`). The T2I-Adapter appears under `ControlNetLoader` rather than a separate loader in this build. Compatibility is inferred from the source and not yet tested.
+- IP-Adapter's image encoder file is FP32 (520 tensors), 2.5 GB. An FP16 copy would be about half that. Not made; it needs a decision.
+
+Lighter candidates (sizes from the Hugging Face API, no downloads):
+- T2I-Adapter SDXL OpenPose, TencentARC `t2i-adapter-openpose-sdxl-1.0`: 316,116,784 bytes, licence Apache-2.0. Source: https://huggingface.co/TencentARC/t2i-adapter-openpose-sdxl-1.0/tree/main
+- Xinsir OpenPose ControlNet (already installed): 2,502,139,104 bytes, Apache-2.0.
+- Thibaud rank-256 control-LoRA: 774,423,024 bytes, licence "other" (OpenPose terms, unresolved).
+- Stability control-LoRA rank 128: 395 MB per file, licence "other". Its listed folder has canny, depth, recolor and sketch files only, with no OpenPose file. Source: https://huggingface.co/stabilityai/control-lora/tree/main/control-LoRAs-rank128
+
+Frame interpolation candidates:
+- RIFE 4.25, MLX conversion (`mlx-community/RIFE-4.25`, `model.safetensors`): 22,674,262 bytes. It's a conversion of the official RIFE weights, not the ComfyUI file. Compatibility with ComfyUI's loader is unverified. Source: https://huggingface.co/mlx-community/RIFE-4.25/tree/main
+- The Comfy-Org and other RIFE and FILM listings returned no data. The FILM and RIFE file sizes are still unverified. The ComfyUI loader reads `models/frame_interpolation`, which is currently empty.
+
+Options to test once a download is authorized and memory allows:
+1. T2I-Adapter (316 MB, Apache-2.0) in place of the 2.5 GB ControlNet: about 2.2 GB less weight to load. The SDXL checkpoint still loads, so this may not be enough alone.
+2. FP16 copy of the IP-Adapter encoder (about half of 2.5 GB).
+3. Free application memory (Claude, Chrome, ChatGPT and Codex were the largest visible users), then re-run the stop-rule test.
+
 ## CR-007 experiment: option 2, 768x432 retry stopped by the memory rule (2026-12-10)
 
 Status: halted again. Runs 2 to 4 and the four-keyframe walk were not started. No keyframe image was saved for this experiment.
