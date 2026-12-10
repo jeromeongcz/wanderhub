@@ -787,12 +787,12 @@ test('failed assessment blocks final shot approval while leaving technical bindi
  assert.equal(status.approved,false);assert.equal(status.ready,false);assert.match(status.reason,/Needs correction/);
  assert.ok(h.sequences.inspect(h.id).assets.find(a=>a.fingerprint===row.fingerprint).binding.approved);
  assert.equal(h.sequences.preview(h.id,{shotId:shot.id}).shots.length,1);
- assert.throws(()=>h.sequences.approveShots(h.id,{shotId:shot.id}),/Needs correction/);
+ assert.throws(()=>h.sequences.approveShots(h.id,{shotId:shot.id,expectedVersions:h.sequences.preview(h.id,{shotId:shot.id}).reviewVersions}),/Needs correction/);
  assert.throws(()=>h.sequences.saveVisualReview(h.id,{...request,acknowledge:true,reviewedAt:failed.reviewedAt,overrideReason:''}),/Explain why/);
  const accepted=h.sequences.saveVisualReview(h.id,{...request,acknowledge:true,reviewedAt:failed.reviewedAt,overrideReason:'Intentional stillness for this shot'}).visualReview;
  assert.equal(accepted.status,'needs-correction');assert.ok(accepted.override);
  assert.equal(h.sequences.approvalStatus(h.id).shots.find(s=>s.id===shot.id).approved,false);
- assert.equal(h.sequences.approveShots(h.id,{shotId:shot.id}).shots.find(s=>s.id===shot.id).approved,true);
+ assert.equal(h.sequences.approveShots(h.id,{shotId:shot.id,expectedVersions:h.sequences.preview(h.id,{shotId:shot.id}).reviewVersions}).shots.find(s=>s.id===shot.id).approved,true);
  h.sequences.saveVisualReview(h.id,request);
  assert.equal(h.sequences.approvalStatus(h.id).shots.find(s=>s.id===shot.id).approved,false);
 });

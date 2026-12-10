@@ -1,6 +1,16 @@
+## Stabilization batch 3: approved versions protected (2026-12-10) — branch feature/scene-first-batch-3
+
+Status: accepted by the user (2026-12-10). Batch 4 has not been started. Stacked on `feature/scene-first-batch-2`. Not merged.
+
+- CR-008 done. The approved composition is the master whenever one exists. `masterShots` returns the pinned shots and lists as pending each shot whose working revision differs from its approved signature, or whose working version no longer compiles. Editing, the basis check and export all use the approved master, so a working revision no longer makes the timeline stale. Shot previews still show the working revision. Test: `tests/approved-versions.test.mjs` (the approved master and basis stay unchanged while a revision is pending, and a timeline save and preview still work).
+- CR-009 done for the deletion path. `DELETE /assets/:id` refuses artwork whose id appears in an approved composition snapshot (409, "part of an approved composition"). The snapshot is JSON, so foreign keys do not see it. Test: `tests/approved-versions.test.mjs`.
+- CR-010 done. Shot approval requires `expectedVersions` (400 when absent) and still matches them against the current fingerprints (409 when stale). The Approve button is disabled until a preview exists and sends only the reviewed versions. The fallback to working fingerprints is removed. Tests: `tests/approved-versions.test.mjs`; `tests/image-generation-v2.test.mjs` now passes the reviewed versions to its two approval calls.
+- Verification: `npm run typecheck` passes. Full unit suite: 513 pass, 0 fail, 2 skipped (the local voice tests). Browser: `browser-sequence-controls`, `browser-action-render` and `browser-repair-render` pass (17 of 17) with the cached Chrome for Testing path.
+- Not changed: CR-013, CR-016 and the other batch 4–6 items. CR-004 editing of shots inside Scene Production is still open.
+
 ## Stabilization batch 2: artwork generation, timing, selection and scene status (2026-12-10) — branch feature/scene-first-batch-2
 
-Status: Batch 2 accepted by the user (2026-12-10), with CR-014 partly done as recorded above. Batch 3 has not been started. The branch is not merged; merge needs separate authorization.
+Status: Batch 2 accepted by the user (2026-12-10), with CR-014 partly done as recorded above. Batch 3 was started afterwards on feature/scene-first-batch-3. The branch is not merged; merge needs separate authorization.
 
 Batch 2 is stacked on `feature/scene-first-stabilization` (batch 1).
 
