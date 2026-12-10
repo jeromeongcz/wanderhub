@@ -289,7 +289,7 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     const gallery=panel.getByRole('region',{name:'Scene Assets gallery'});
     await gallery.getByRole('button',{name:'Prepare generated frames',exact:true}).waitFor();
     await gallery.getByRole('button',{name:'Needs preparation',exact:true}).waitFor();
-    await gallery.getByRole('button',{name:/Regenerate .*existing .*in selection/}).waitFor();
+    await gallery.getByRole('button',{name:/^Generate All (Keyframes|Artwork) \(\d+\)$/}).waitFor();
     const model=panel.getByLabel('Image model',{exact:true});
     await model.selectOption('sdxl');
     await gallery.getByText('No images match these filters.').waitFor();

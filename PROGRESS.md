@@ -1,3 +1,16 @@
+## Scene-first Phase 4: artwork and keyframe actions named by scope (2026-12-10) — branch feature/scene-first-phase-4
+
+Phase 4 started from existing generation: scope-based artwork generation, per-frame "Generate a new version", the reference batches (missing, updated, regenerate) and the approval-keeping confirmations already exist. The change is the naming and scope of the artwork actions.
+
+- With a shot selected, the missing-artwork button reads "Generate Missing Keyframes (N)". Otherwise it reads "Generate All Missing Artwork (N)". The `aria-label` "Generate missing artwork" is unchanged.
+- The old "Regenerate N existing frames in selection" button is now "Generate All Keyframes (N)" at shot scope and "Generate All Artwork (N)" otherwise. It covers every frame in the selection and creates new candidates. Its confirmation keeps existing drafts and approved artwork.
+- New test: `tests/browser-artwork-scope.mjs`. It checks the names and counts at project and shot scope, and the approved-artwork copy in the confirmation. It cancels the dialog, so nothing is generated.
+- `tests/browser-sequence-controls.mjs` waited for the old name; it now waits for the new one.
+
+Verification: typecheck and build pass. `npm run test:browser` 15 of 15 pass. The CI browser suites pass. `npm test` 491 tests, 488 pass, 0 fail, 3 skipped (speech-voice variance).
+
+Not verified in this phase: progressive display of completed candidates, the latest candidate shown when nothing is approved, and reference scope at the iPhone width with real projects. These predate this phase; no change was made to them, and they were not re-tested here.
+
 ## Scene-first Phase 3: Scene Production navigator (2026-12-10) — branch feature/scene-first-phase-3
 
 Phase 3 started from the existing Scene Production workspace (`sequence-production.tsx`) and reused its state. It is partial against the spec's layout.
