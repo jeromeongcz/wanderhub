@@ -49,6 +49,7 @@ test('cue mix is recording scoped, rejects stale edits and preserves speech word
   const body={sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:.5,trimStart:0,trimEnd:null};
   assert.equal((await f.post(scope+'/audio-mix',{...body,trimStart:.1})).status,409);
   assert.equal((await f.post(scope+'/audio-mix',{...body,gain:0})).status,400);
+  assert.equal((await f.post(scope+'/audio-mix',{...body,fadeIn:.1})).status,409);
   const saved=await f.post(scope+'/audio-mix',body);assert.equal(saved.status,200,JSON.stringify(saved.body));
   assert.equal((await f.post(scope+'/audio-mix',body)).status,409);
   const after=await f.post(scope+'/preview',{all:true,fps:30});
@@ -74,8 +75,9 @@ test('non-speech source trim and mute preserve the planned cue window and origin
   const review=await f.post(scope+'/preview',{shotId:cue.shotId,fps:30});
   assert.equal(review.status,200,JSON.stringify(review.body));
   const original=review.body.shots[0].audio.find(a=>a.id===cue.id);
-  const request={sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:0,trimStart:.25,trimEnd:1.25};
+  const request={sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:0,trimStart:.25,trimEnd:1.25,fadeIn:.2,fadeOut:.3};
   assert.equal((await f.post(scope+'/audio-mix',{...request,trimEnd:cue.duration+1})).status,400);
+  assert.equal((await f.post(scope+'/audio-mix',{...request,fadeIn:.8,fadeOut:.8})).status,400);
   const saved=await f.post(scope+'/audio-mix',request);
   assert.equal(saved.status,200,JSON.stringify(saved.body));
   const revised=await f.post(scope+'/preview',{shotId:cue.shotId,fps:30});
@@ -83,5 +85,6 @@ test('non-speech source trim and mute preserve the planned cue window and origin
   const mixed=revised.body.shots[0].audio.find(a=>a.id===cue.id);
   assert.equal(mixed.src,original.src);assert.equal(mixed.start,original.start);
   assert.equal(mixed.duration,1);assert.equal(mixed.offset,.25);assert.equal(mixed.gain,0);
+  assert.deepEqual(mixed.fade,{start:.25,end:1.25,fadeIn:.2,fadeOut:.3});
   assert.equal(revised.body.seconds,review.body.seconds);
 });
