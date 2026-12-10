@@ -85,7 +85,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
             <span className="vi-avatar" aria-hidden="true">{picture?<img src={'/api/assets/'+picture.asset_id} alt="" loading="lazy"/>:item.name.trim().charAt(0).toUpperCase()||'?'}</span>
             <span className="vi-title"><strong>{item.name}</strong><small>{item.description||'No description yet'}</small></span>
             {kind==='character'&&!!missingAppearance(spec.fields).length&&<span className="vi-pill missing" title="Review & Approval is blocked until these are filled">Needs {missingAppearance(spec.fields).join(', ')}</span>}
-            <StatePill spec={spec}/><ChevronDown size={16} className="vi-chevron"/></summary>
+            <StatePill spec={spec}/><button type="button" className={spec.approved?'subtle vi-quick':'primary vi-quick'} disabled={spec.locked} title={spec.locked?'Unlock to change its approval':undefined} onClick={e=>{e.preventDefault();e.stopPropagation();editSpec({approved:!spec.approved});}}>{spec.approved?'Revoke':'Approve'}</button><ChevronDown size={16} className="vi-chevron"/></summary>
             <div className="vi-body">
             <fieldset className="form" disabled={spec.locked}><legend>{kind} identity</legend>
               <label>Name<input maxLength={70} value={item.name} onChange={e=>update(kind,i,p=>({...p,name:e.target.value}))}/></label>

@@ -195,6 +195,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // Every visual specification must be approved: the art direction, each character and environment (their identity), and each prop.
   const visualMissing=!draft?[]:[...(draft.artDirection?.approved?[]:['art direction']),...draft.characters.filter(c=>!c.identity?.approved).map(c=>c.name),...draft.environments.filter(e=>!e.identity?.approved).map(e=>e.name),...(draft.props??[]).filter(x=>!x.approved).map(x=>x.name)];
   const visualBlock=(id:Tab)=>(id==='scenes'||id==='review')&&!!draft&&!stagePending&&!speechGate&&!locked&&visualMissing.length>0?`Approve the visual specifications in Visual Identity first (not approved: ${visualMissing.slice(0,3).join(', ')}${visualMissing.length>3?', …':''}).`:undefined;
+  // Approve all visual specifications at once (art direction, characters, environments, props). Locked ones are left alone.
+  const approveSpec=<T extends {approved:boolean;locked:boolean}>(s:T):T=>s.locked?s:{...s,approved:true};
+  const approveAllVisuals=()=>{if(!draft)return;setDraft({...draft,artDirection:approveSpec(draft.artDirection??emptyVisual()),characters:draft.characters.map(c=>c.identity?{...c,identity:approveSpec(c.identity)}:c),environments:draft.environments.map(e=>e.identity?{...e,identity:approveSpec(e.identity)}:e),props:(draft.props??[]).map(x=>approveSpec(x))});};
   const navigationBlock=(id:Tab)=>visualBlock(id)??((id==='identity'||id==='scenes'||id==='review')
     ?speechGate?'Speech overflows a scene. Fix it in Speech & Timing first.'
       :stagePending||newVideo?'Approve the script in Script Writing first.':undefined
@@ -1130,6 +1133,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </>}
       {tab==='identity'&&draft&&<fieldset className="inline plan-bar-controls" aria-label="Visual guidance actions" disabled={disabled||stale||locked}>
         <VisualControls spec={draft.artDirection??emptyVisual()} change={patch=>setDraft({...draft,artDirection:{...(draft.artDirection??emptyVisual()),...patch}})} requestRefine={()=>refineTarget({type:'identity',kind:'style',id:'project-style',instruction:visualInstruction})}/>
+        <button type="button" disabled={visualMissing.length===0||!!disabled} title={visualMissing.length===0?'Every visual specification is already approved':'Approve every visual specification that is not locked'} onClick={approveAllVisuals}>Approve all visual specifications</button>
       </fieldset>}
       {tab==='identity'&&draft&&!locked&&<button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}>Save Visual Identity</button>}
       {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
