@@ -543,7 +543,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
                 `${reused} reused assets; ${satisfied} states already have artwork.`,
                 artEstimate(readyMissing),`Image model: ${model?modelLabel(model):'automatic by picture type'}; frame overrides are applied where set.`,
                 localImageUsage,localImageWork]});
-          }}>Generate Missing Artwork ({readyMissing}){refNeeds.length>0&&<small>Required references must be resolved first.</small>}</button>
+          }}>{shot?'Generate Missing Keyframes':'Generate All Missing Artwork'} ({readyMissing}){refNeeds.length>0&&<small>Required references must be resolved first.</small>}</button>
           {!!(unprepared||prepared)&&<button type="button" className={canGenerate?'':'primary'} onClick={()=>{setAssetModel('');setAssetStatus(unprepared?'prepare':'review');setViewing('');setTab('Scene Assets');}}>{unprepared?'Prepare existing artwork':'Review existing artwork'}</button>}
           </div>
         </div>
@@ -583,7 +583,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
           }}
           frameInspector={(item,suggestion,done)=>suggestionInspector(item.use!,suggestion,done)}/>
             <button type="button" disabled={busy||!rows.some(a=>a.lifecycle.canPrepare)} onClick={()=>void act('Preparing frames','/prepare',scope)}>Prepare generated frames</button>
-            <button type="button" disabled={busy||!withImage} onClick={()=>generate(scope,withImage,true)}><RefreshCw size={15}/> Regenerate {withImage} existing {withImage===1?'frame':'frames'} in selection</button>
+            <button type="button" disabled={busy||!rows.length} title="Creates new candidates for every frame in this selection. Approved artwork is kept." onClick={()=>generate(scope,rows.length,true)}><RefreshCw size={15}/> {shot?'Generate All Keyframes':'Generate All Artwork'} ({rows.length})</button>
             <button type="button" disabled={!selectedNeedPreparation.length||busy} onClick={()=>prepareSelected()}>Prepare selected ({selectedNeedPreparation.length})</button>
             <button type="button" disabled={!shownAssets.length} aria-pressed={contactSheet} onClick={()=>setContactSheet(v=>!v)}>{contactSheet?'Hide contact sheet':'Contact sheet'}</button>
             <button type="button" disabled={!shownAssets.some(e=>e.candidate.prepared)} aria-pressed={showOriginal} onClick={()=>setShowOriginal(v=>!v)}>{showOriginal?'Show prepared':'Compare original / prepared'}</button>
