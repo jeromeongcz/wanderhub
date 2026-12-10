@@ -706,7 +706,7 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
   const raw=plan();
   const scenes=Array.from({length:4},(_,i)=>({...raw.scenes[0],title:'Scene '+(i+1),seconds:[8,7,8,7][i]}));
   const requests=[];
-  let failThird=true;
+  let failThird=true,legacySpeech=false;
   const f=await setup(t,async(_route,prompt,schema)=>{
     let result;
     if(schema.properties?.scenes&&!schema.properties.scenes.items.properties.production){
@@ -720,7 +720,15 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
     requests.push(s.title);
       const invalid=failThird&&s.title==='Scene 3';
       if(invalid)failThird=false;
-      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(invalid?4:0),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narration:s.narration,dialogue:[],states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
+      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(invalid?4:0),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narrationWords:s.narration.trim().split(/\s+/).length,dialogueLines:s.dialogue.length,states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
+    }
+    if(legacySpeech){
+      for(const shot of result.shots){
+        shot.narration=Array(shot.narrationWords).fill('different').join(' ');
+        shot.dialogue=[];
+        delete shot.narrationWords;
+        delete shot.dialogueLines;
+      }
     }
     return {result,actualModel:'fixture',usage:{input:210,output:300,reasoning:null}};
   });
@@ -760,6 +768,24 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
   await f.wait(repeat.body.id,'completed');
   assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3','Scene 3','Scene 4','Scene 1','Scene 2','Scene 3','Scene 4']);
   assert.equal((await current()).staging.complete,true);
+
+  legacySpeech=true;
+  doc=await current();
+  const refused=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneId:ids[0],force:true});
+  await f.wait(refused.body.id,'failed');
+  const failed=(await f.state()).jobs.find(job=>job.id===refused.body.id);
+  assert.match(failed.detail,/Scene 1.*Shot narration must preserve/);
+  const recovery='/jobs/'+refused.body.id+'/creative-recover';
+  const preview=await f.call(recovery+'-preview',{});
+  assert.equal(preview.status,200);
+  const candidate=JSON.stringify(preview.body.proposedCandidate);
+  assert.ok(candidate);
+  const validated=await f.call(recovery+'-preview',{candidate});
+  assert.ok(validated.body.token,JSON.stringify(validated.body.issues));
+  const used=await f.call(recovery,{candidate,token:validated.body.token});
+  assert.equal(used.status,200,JSON.stringify(used.body));
+  assert.equal((await current()).draft.scenes[0].production.shots[0].fields.Narration,doc.draft.scenes[0].narration);
+  assert.deepEqual((await current()).draft.scenes.slice(1),doc.draft.scenes.slice(1));
 });
 
 test('creative approval needs the approved script and scene outlines, not every scene shot plan',async t=>{

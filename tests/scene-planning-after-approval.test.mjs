@@ -32,7 +32,7 @@ test('scene 2 can be planned after creative approval while scene 3 stays unplann
       assert.deepEqual(shotSchema.characterIds.items.enum,brief.characters.map(x=>x.id));
       assert.deepEqual(shotSchema.states.items.properties.visibleSubjectIds.items.enum,
         [...brief.characters,...brief.props,...brief.environment].map(x=>x.id));
-      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds,fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narration:s.narration,dialogue:[],states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
+      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds,fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narrationWords:s.narration.trim().split(/\s+/).length,dialogueLines:s.dialogue.length,states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
     }
     return {result,actualModel:'fixture',usage:{input:210,output:300,reasoning:null}};
   }};

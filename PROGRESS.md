@@ -1,3 +1,9 @@
+## Scene & Shot Planning uses approved speech directly (2026-12-11)
+
+- Each provider assigns narration word counts and dialogue line counts to shots. WanderHub copies the approved wording and speakers in order, checks that each count adds up, and validates the resulting visual and speech plan. Failed jobs identify the affected scene.
+- Older responses still use the existing validation and correction rules. When an older response has compatible word and line counts, saved-response review can propose restoring the approved speech. The proposal appears only after local validation and requires review before use. Compatible saved plans and retry records remain usable.
+- Typecheck, 42 unit tests and four integration scenarios passed. The integration checks covered single-scene and batched planning, partial batch saving and review of a rejected older response. The tests used simulated providers.
+
 ## Creative Studio — Scene & Shot Planning layout (2026-12-11)
 
 - The header brings scene progress and confirmation counts together. The selected scene groups approval, generation and saved-response reuse. The All scenes card groups batch generation and local confirmation. Cards stack on narrow screens, and scene warnings sit in a bordered panel.

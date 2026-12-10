@@ -38,7 +38,7 @@ test('the planner is told to fit speech into shot time without rewriting approve
   const text=scenePlanningPrompt(draft,scene,p,{...configDefault,duration:20,details:{research:'disabled',fields:{'Production plan format':'Sequences'}}});
   assert.match(text,/about 145 words per minute/);
   assert.match(text,/Never overlap narration with dialogue/);
-  assert.match(text,/preserve approved speech verbatim/);
+  assert.match(text,/copy the approved words and speakers/);
 });
 
 test('planning receipts: changing scene length invalidates them, and the instruction text does not',async()=>{
