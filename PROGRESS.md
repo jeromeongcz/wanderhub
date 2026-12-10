@@ -1,3 +1,16 @@
+## CR-007 controlled experiment: pre-download verification (2026-12-10)
+
+Status: blocked on a decision before any download. No model downloaded, no generation run.
+
+Verified without downloading (header and metadata reads only):
+- Rank-256 candidate, thibaud `control-lora-openposeXL2-rank256.safetensors`: 774,423,024 bytes. Safetensors, 1,228 tensors, F16 except one F32. Keys include `lora_controlnet` and per-layer `down`/`up` weights, which is the control-LoRA layout. The installed ComfyUI (`/Users/jerome/ComfyUI-Installs/ComfyUI/ComfyUI/comfy/controlnet.py`) routes any file with a `lora_controlnet` key to `ControlLora`, so it is loader-compatible. Licence: "other"; the model card says it "refers to the OpenPose's one". The mirrored OpenPose terms are a non-profit, noncommercial academic research licence from Carnegie Mellon University. Whether weights derived from OpenPose inherit those terms is unresolved.
+- Alternative, xinsir `diffusion_pytorch_model.safetensors`: 2,502,139,104 bytes. Safetensors, 844 F16 tensors in the standard SDXL ControlNet layout. Licence Apache-2.0 (stated in the model metadata). Standard ControlNet files load through ControlNetLoader; compatibility is inferred from the layout and not yet tested in ComfyUI.
+- IP-Adapter encoder (needed by `ip-adapter-plus_sdxl_vit-h.safetensors`): the ComfyUI `models/clip_vision` folder is empty. The encoder is h94/IP-Adapter `models/image_encoder/model.safetensors`, 2,528,373,448 bytes. Without it IP-Adapter cannot run, so identity has to come from the seed and prompt alone unless you authorize this download.
+
+Memory risk: ComfyUI reports 16 GB total on the Mac mini M1 and about 2.9 GB free while idle. A 2.5 GB encoder and a ControlNet on top of SDXL need measurement, not assumption.
+
+Decision needed: which ControlNet to download (774 MB with the licence question, or 2.5 GB Apache-2.0), and whether to also download the 2.5 GB IP-Adapter encoder.
+
 ## CR-007 option 2 with ControlNet OpenPose: investigation (2026-12-10, no downloads, no live generation)
 
 Status: investigation only. Nothing installed. Awaiting authorization for the downloads and the controlled experiment listed below.
