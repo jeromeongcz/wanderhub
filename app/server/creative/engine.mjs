@@ -566,6 +566,14 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           nextVersion,stringify({...candidate,changes:remaining,results}),id,c.version,current.job_id);
       });
     }
+    if(body.operation==='estimate'){
+      // Read-only size check: the same prompt the start would send, measured without calling the provider or creating a job.
+      if(!Array.isArray(body.shotIds)||!body.shotIds.length||body.shotIds.length>9)throw error(400,'Choose 1–9 shots to check.');
+      const size=ids=>{const repair=scopedRepair(c.draft,ids,[]);if(!repair?.prompt)throw error(400,'Those shots have no repair to request.');return Buffer.byteLength(repair.prompt);};
+      const perShot=Object.fromEntries(body.shotIds.map(id=>[id,size([id])]));
+      const bytes=size(body.shotIds);
+      return {limit:28_000,bytes,fits:bytes<=28_000,perShot};
+    }
     if(body.operation!=='start'||body.confirm!==true)throw error(400,'Confirm the selected repair scope before using the AI provider.');
     if(!Array.isArray(body.shotIds))throw error(400,'Select affected shots to repair.');
     if((body.previousJobId??null)!==(current?.job_id??null))throw error(409,'The latest repair attempt changed. Review the scope again before requesting another proposal.');

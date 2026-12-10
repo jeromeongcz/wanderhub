@@ -7,6 +7,7 @@ import { oneOf, useRemembered } from './remember.ts';
 import { runLifecycle } from './action-lifecycle.ts';
 import { evaluateCreativeReadiness } from '../shared/creative-readiness.ts';
 import { countsByScene, scopedIssues } from '../shared/scene-banner.ts';
+import { splitRepairBatches } from '../shared/repair-batches.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
@@ -597,6 +598,18 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     }catch(e){setError(e instanceof Error?e.message:'Could not dismiss proposals.');}
     finally{setBusy('');refresh();}
   }
+  // The repair request has a size limit on its prompt. Check it before the confirmation; when the selection is too large, offer the first batch that fits.
+  async function checkRepairSize(ids:string[],previousJobId:string|null,proceed:()=>void){
+    if(!viewRepair?.route||!ids.length)return;
+    let estimate:{limit:number;bytes:number;fits:boolean;perShot:Record<string,number>};
+    try{estimate=await request<{limit:number;bytes:number;fits:boolean;perShot:Record<string,number>}>(`/projects/${project.id}/creative/scoped-production-repair`,{operation:'estimate',version:seenVersion,shotIds:ids});}
+    catch(e){setError(e instanceof Error?e.message:'Could not check the repair size.');return;}
+    if(estimate.fits){proceed();return;}
+    const first=splitRepairBatches(ids,estimate.perShot,estimate.limit)[0]??[];
+    const titleOf=(id:string)=>{for(const scene of draft?.scenes??[]){const shot=scene.production?.shots.find(x=>x.id===id);if(shot)return scene.title+' · '+shot.title;}return id;};
+    const rest=ids.length-first.length;
+    setAsking({ask:{title:'Split this repair request?',route:showRoute(viewRepair.route),provider:viewRepair.route.provider,lines:[`The selection is ${Math.round(estimate.bytes/1000)} KB; one request can be up to ${Math.round(estimate.limit/1000)} KB.`,`First request: ${first.map(titleOf).join(', ')}.`,`After you review its proposals, request the remaining ${rest} shot${rest===1?'':'s'}.`],confirm:`Request first ${first.length}`},run:()=>void startAiRepair(viewRepair.route,previousJobId,first,false),opener:null});
+  }
   async function startAiRepair(route:Routes['default'],previousJobId:string|null,shotIds=repairShots,confirmRetry=false,shotOpener?:HTMLElement|null){
     if(repairUnavailable||pending.length)return;
     setBusy('Starting scoped repair');setError('');
@@ -1048,8 +1061,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
                 <button type="button" disabled={repairUnavailable||pending.length>0||!freshMotion.length} onClick={()=>setRepairShots(freshMotion.slice(0,9).map(s=>s.id))}>{freshMotion.length>9?'Select first 9 new shots':'Select all eligible'}</button>
                 {repairShots.length>0&&<button type="button" disabled={repairUnavailable} onClick={()=>setRepairShots([])}>Clear ({repairShots.length})</button>}
                 <button type="button" disabled={repairUnavailable||repairRouteLimited||pending.length>0||!selectedRepairShots.length||!viewRepair.route||config.mode==='Manual'}
-                   onClick={()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' · '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
-                     selectedRejected.length?'Retry with AI':'Request proposal',()=>void startAiRepair(viewRepair.route,jobId??null,selectedRepairShots.map(s=>s.id),selectedRejected.length>0),selectedRejected.length?'This is a new AI request, not an approval. Previous rejection reasons are included.':undefined)}><AiMark/>{selectedRejected.length?'Retry selected shots with AI':'Request AI repair proposals ('+selectedRepairShots.length+')'}</button>
+                   onClick={()=>void checkRepairSize(selectedRepairShots.map(s=>s.id),jobId??null,()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' · '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
+                     selectedRejected.length?'Retry with AI':'Request proposal',()=>void startAiRepair(viewRepair.route,jobId??null,selectedRepairShots.map(s=>s.id),selectedRejected.length>0),selectedRejected.length?'This is a new AI request, not an approval. Previous rejection reasons are included.':undefined))}><AiMark/>{selectedRejected.length?'Retry selected shots with AI':'Request AI repair proposals ('+selectedRepairShots.length+')'}</button>
               </>}
             </div>
             {batchRepairMode&&<small role="status">{selectedRepairShots.length} of 9 shots selected. Use the checkboxes inside scenes to choose shots; only the explicit AI request uses tokens.</small>}
