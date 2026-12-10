@@ -1,86 +1,85 @@
-# Scene Production redesign plan (UI, UX, flow, mobile)
+# Scene Production redesign V2 — approved design baseline
 
-Status: proposal. Documentation only. No UI or server change is authorized by this document. Each phase below needs its own approval, its own feature branch, and a PR to `main`. No merge without explicit approval.
+Status: user approved the V2 direction and illustrative layouts on 2026-12-10 and requested implementation. This PR is the documentation/design phase; application implementation and runtime acceptance are pending. Work on separate phase branches from approved main, with one PR and review stop per phase, per AGENTS.md. No merge to main without explicit authorization. No unauthorized live generation or resource-heavy operations.
 
-## 1. Goal and limits
+## 1. Responsibilities and workflow
 
-Make the path from an approved script to a finished video clear on a phone and on a desktop: what to do next, why a step is blocked, and what a batch action will do before it runs.
+Creative Studio → Scene Production → Video Production → Publish & Export.
 
-Limits that hold for every phase:
-- No new AI calls, live generation or rendering without explicit authorization and a memory check (AGENTS.md; memory pressure rules).
-- Approval gates keep their current meaning. A screen may explain a gate better, but it may not loosen one.
-- Existing project data, approved artwork and version history are kept. Nothing is deleted.
-- Shared server logic is changed only where a phase says so.
+- Creative Studio owns Research & Ideas, Script Writing, Visual Identity, Scene & Shot Planning, Speech & Timing, Review & Approval. Plan each scene individually to control AI context size. Preserve approved wording. No duplicate planning workspace in Scene Production.
+- Scene Production executes a selected approved scene/shot plan: references, artwork, motion, audio, preview and scene approval. Show read-only plan context and an Edit Shot Plan deep link back to Creative Studio. Unplanned or invalid scenes can be inspected but not executed past actual dependency gates; other scenes remain independent. Preserve return selection and drafts.
+- Video Production assembles pinned approved scene versions, master timeline, transitions, global background music, audio mixing, captions and final preview. Do not regenerate scene audio there.
+- Publish & Export owns final native HyperFrames rendering, validation, downloads and publishing kit. No export workspace in Scene Production.
 
-## 2. Current state (read from `main`)
+This V2 supersedes the six-step Scene Production layout and the four-workspace proposal in the original PR #49, subject to merge. Historical documentation is not evidence of implemented behavior.
 
-Creative Studio has six tabs (`app/client/creative.tsx:39`): Research & Ideas, Script Writing, Visual Identity, Scene & Shot Planning, Speech & Timing, Review & Approval.
+## 2. Approved visual reference
 
-Scene Production has six workspace steps (`app/client/sequence-production.tsx:477`): Scene & Shot Planning, Reference Artwork, Artwork & Keyframes, Motion & Animation, Audio & Effects, Preview & Approval. Its header also carries the output frame rate. Animation tools sit in a collapsed "Advanced animation tools" block, and the actions are Generate Motion, Review & Approval and Scene Assets.
+[Interactive responsive design reference](design/scene-production-v2/index.html). Use it as a visual implementation contract, not optional inspiration. Illustrative data, placeholders and controls are not production functionality. Reuse existing tokens and theme; the reference is layout-focused. Preserve large artwork and playback, status labels, progressive disclosure, one contextual primary action and a persistent selection. No permanent right inspector or bottom timeline. Motion/audio timelines belong in their focused workspaces or on-demand editors.
 
-Findings:
+Desktop: persistent collapsible scene navigator with status, duration and requirement counts; wide stage area; selected shot control above gallery; context actions and inline errors; no permanent inspector. Mobile: safe-area-aware sticky primary action, compact scene selector (dropdown/bottom sheet), scrollable stage bar, one/two-column gallery, full-screen inspectors/editors, no page-wide horizontal overflow. Test 375/390/430/768/1280/1440 px; target 390 px first. Touch targets >=44 CSS px on mobile. Accessible names, keyboard navigation, text plus icon status, focus management, reduced motion, actual project aspect ratio. Keep global header with Local, Jobs, active provider/model, theme and notifications.
 
-1. **Names collide.** "Scene & Shot Planning" and "Review & Approval" are tab names in Creative Studio and also step names in Scene Production, with different scope. "Preview & Approval" in Scene Production sits next to "Review & Approval". A user cannot tell which screen they are on from the name.
-2. **Two navigations for one job.** Creative Studio tabs and Scene Production steps both lead through planning and review. The user moves between them and loses the thread of which scenes are approved where.
-3. **Advanced tools are hidden.** Motion tools are in a collapsed block, so the step a user needs is not always visible.
-4. **Batch errors are placed far from the action.** The six-shot repair refusal appeared at the top of the page, out of view on a phone. Fixed for the repair review in PR #44 and #45; the same pattern exists in other batch actions.
-5. **Batch actions do not say what they will send.** The repair request was refused after the confirmation. Size, count and cost should be shown before the confirmation.
-6. **Gates are explained in more than one place.** Blocked-step reasons appear in the bottom bar, in banners and in step text, and they do not always agree.
-7. **Layouts are dense on a phone.** Grids of four and bottom bars with several buttons are used at widths where they wrap badly. The stylesheet has breakpoints at 620, 680, 780, 820, 870, 1000 and 1100 px, and 95 `seq-` rules. No single mobile layout for Scene Production exists.
+## 3. Five production workspaces
 
-## 3. Proposed flow
-
-One linear path with four stages. Every stage shows its status, what is done, and the single next action.
-
-| Stage | Question it answers | Contains |
+| Workspace | Primary experience | Readiness |
 |---|---|---|
-| 1. Plan | What happens in each scene and shot? | Scenes and shots, shot approval, speech timing |
-| 2. Artwork | What does each shot look like? | Reference artwork, keyframes, per-shot approval |
-| 3. Motion and sound | How does each shot move and sound? | Motion, audio and effects (advanced tools inside this stage, not hidden) |
-| 4. Preview and approve | Is the whole video ready? | Preview, final approval, export |
+| Reference Artwork | scene-required character/environment/object gallery, reusable project-wide approved references; category/all/missing counts, inspect prompt, generate another, history, explicit approval | required references or explicitly accepted valid alternative source |
+| Artwork & Keyframes | large shot/keyframe galleries, timestamp, status, Generate All/Missing at scene and shot scopes, per-frame Generate/Another/Replace, progressive candidates, exact full-size preview and version history | required current artwork approved; imported/procedural paths use their real requirements |
+| Motion & Animation | shot playback, scrubber, visual keyframe timeline, camera/timing/easing/subject motion controls; advanced action editor on demand | valid timing and human review of intended action; intentional still is valid, camera-only movement/crossfade never proves subject motion |
+| Audio & Effects | narration/dialogue/ambience/SFX tracks; optional scene music, timed captions; preview, fades, volume, mute, trim, selective generation and synchronization | required audio available and synchronized; optional absence not a blocker; speech overflow directs back to Creative Studio without rewriting wording |
+| Scene Preview & Approval | full scene playback, shot list, technical checklist, separate artistic review, precise blockers with links, explicit version approval | current required dependencies and review passed; no automatic approval |
 
-Rules:
-- A stage opens only when the previous stage's gate is met. A closed stage shows the reason in one place, next to its button.
-- Names are used once. Creative Studio keeps the authoring steps. Scene Production uses the four stage names above. "Review & Approval" keeps one meaning, the final approval.
-- Scene and shot selection is shared across stages, so choosing a scene in one stage keeps it in the next.
+All stages are navigable for inspection; disable only actions whose dependencies are unmet, with adjacent reason/fix. Server and UI must agree. Existing functionality must remain discoverable, including text overlay, AI assessment, import, history, reference conditioning and scoped repair through the correct owner. Preserve selected scene, shot, stage, unsaved work, and jobs when switching; stable IDs instead of array indexes. No hidden generation on navigation.
 
-## 4. Mobile
+## 4. Approval, versions and dependencies
 
-- Single column below 620 px. No four-column grids. Cards stack.
-- Stage bar: a horizontal row that scrolls, with the current stage in view. The status of each stage is shown by text and icon, not colour alone.
-- Bottom action bar: one primary action, plus a menu for secondary actions. Buttons at least 44 px high.
-- Batch actions: the confirmation lists the count, the size and what it sends, and shows progress inline. Errors appear next to the button that caused them.
-- Per-scene cards: a summary row (title, status, count of shots needing action), expanding to shots. Only the open card loads its images.
-- Previews load on request, so a page of many images does not fetch all of them at once.
+Use existing asset planner, lifecycle, timing and sequence models; no parallel data model/renderer. Approved versions remain immutable and available. Edits create drafts; invalidate only affected dependency versions, not other scenes. Reference replacement affects only dependent artwork; keyframe change affects its shot motion and scene preview; camera change affects shot preview; audio change affects scene audio/preview; timing edits affect timing-dependent assets; script changes affect speech/timing/captions, never silently rewrite approved script. Theme changes invalidate nothing. Master composition stays pinned to previously approved scene versions until replacement explicitly accepted. If existing storage cannot represent this safely, report the gap and propose an additive, idempotent migration before implementation. Legacy data preserved; backups before authorized migration. No destructive cleanup.
 
-## 5. Process rules
+Progress is derived from real completed requirements, no fake percentages. Separate queued/running/failed/cancelled, technical readiness, artistic review and approval. Stage status and scene status must share authoritative dependency calculations; do not equate screen visits with completion.
 
-- Every asynchronous action shows progress from the start (AGENTS.md universal progress rule).
-- Every refusal names the cause and the fix, next to the action.
-- Batch sizes are checked before the confirmation; oversized batches are split with an offer, as in the batch repair fix.
-- Approvals can be granted per item and in bulk; both show what they approve.
-- Nothing changes silently. A failed or refused action leaves the draft unchanged and says so.
+## 5. Generation and reliability
 
-## 6. Phases
+Every asynchronous operation uses existing universal progress from first implementation. Preview scope and exact affected IDs/counts, model/provider and applicable budget, request size, actual or labelled estimated usage, reference/approval impact, before confirmation. Preflight every batch; oversized requests offer safe splits, never silently send. Revalidate stale confirmations server-side; prevent duplicates. No silent provider fallback, paid requests, automatic model downloads or new mandatory AI services. ComfyUI optional, one job at a time, respect memory warning stop and mutual exclusion with video rendering. No live generation or heavy jobs without separate explicit authorization. Display each completed candidate as it arrives, latest candidate if none approved; never silently replace approvals. Inline progress/error beside the originating action and persistent Jobs, targeted retry, cancel where supported, recovery after refresh. No fabricated ETA; unavailable usage stays unavailable.
 
-Each phase is a branch, a draft PR, and a stop for review.
+## 6. Component reuse and relocation map (initial source inspection)
 
-- **Phase 0 — decisions.** Confirm: four stages or another number; whether advanced motion tools stay in the Motion stage; target phone width (proposed 390 px) and desktop width; the naming above. No code.
-- **Phase 1 — names and map.** Rename and reorder the stage labels only. No behaviour change. Tests: label snapshot.
-- **Phase 2 — mobile shell.** Stage bar, single-column layout and bottom action bar below 620 px. Desktop unchanged. Tests: layout checks at 390 px and 1280 px.
-- **Phase 3 — per-scene cards and batch confirmation.** Scene cards, summary rows, and the confirmation showing count, size and progress. Tests: targeted unit tests and browser checks at both widths.
-- **Phase 4 — error and progress placement.** Refusals and progress shown next to the action, across all batch actions. Tests: each refusal path.
-- **Phase 5 — validation.** Browser run at both widths, memory check first, and a phone screenshot pass. No live generation unless separately authorized.
+| Existing code | Intended role |
+|---|---|
+| app/client/sequence-production.tsx (SequenceProduction, SequencePlayer, workspaceSteps) | retain orchestration, playback, production actions; remove Planning tab only after Creative Studio deep link and route ownership verified; group advanced tools under Motion |
+| app/client/creative.tsx (CreativePlanner), creative-story-v2.tsx, speech-timing-workspace.tsx | sole editable creative/shot/timing owner; scene-specific planning and approval; link back to selected scene |
+| app/client/scene-navigator.tsx, remember.ts | stable scene/shot selection and responsive navigation |
+| app/client/imagegen-inspector.tsx (ReferenceWorkspace, ImagePromptInspector), reference-inspect.tsx | reference and prompt workflows |
+| app/client/frame-viewer.tsx (FrameViewer, ArtworkThumbnail), artwork-review.tsx, visual-review.tsx, text-overlay.tsx | gallery and contextual artwork dialogs |
+| app/client/sequence-composition.tsx (SequenceComposition), music-panel.tsx | reuse audio/playback controls at correct scene/master scope; audit ownership before moving |
+| app/client/ai-confirm.tsx (ComputeConfirmDialog), progress.tsx, action-lifecycle.ts, popup.tsx | confirmation, accessible dialogs, progress/error feedback |
+| app/shared/artwork-lifecycle.ts, reference-batch.ts, sequence-frame.ts, keyframe-time.ts | existing lifecycle, counts and playback; verify shared readiness |
+| app/server/sequence/*, audio/*, export/native.mjs, existing imagegen and creative routes | preserve authoritative existing engines; inspect actual server routes and gate behavior before changes |
 
-## 7. Validation
+Source inspection verified named client imports and workspace definitions; complete handler/control inventory, persistence and server-route mapping remain pending in an authenticated checkout. No source change or behavior verification yet.
 
-- Targeted tests for each phase, not a full rebuild each time (AGENTS.md).
-- Browser checks at 390 px and 1280 px, run only when memory pressure is below warning. If a check cannot run, it is reported as pending.
-- Screenshots from the iPhone over the tailnet URL for the phone layout.
+## 7. Phased delivery
 
-## 8. Open questions for you
+0. Documentation and architecture: this spec, responsive design reference, authoritative workflow and component map. Gate: review complete route/handler inventory and dependencies before application edits.
+1. Workspace foundation: five stages, remove duplicate planning UI only when scoped Creative Studio navigation works, preserve selection/drafts and existing functions. Gate: existing projects open; navigation and server behavior regression.
+2. Responsive shell: desktop/mobile layout, responsive galleries, dialogs, sticky primary action. Gate: responsive browser tests at all target widths, keyboard/focus/overflow and existing theme checks.
+3. Reference workspace: required scope, reuse, category batch counts, histories and approval. Gate: no cross-project dispatch or silent replacement.
+4. Artwork workspace: scoped generation, progressive galleries, exact full-size viewer, prompts/history/review. Gate: scene/shot/frame counts and retries correct.
+5. Motion workspace: actual preview, timeline, advanced controls, intentional still, import support where existing. Gate: actual intended subject motion demonstrated with approved fixture/import assets; preview/scrub/render parity.
+6. Audio workspace: scene audio timeline, selective generation, sync and controls. Gate: speech remains verbatim and no overflows accepted silently.
+7. Scene preview and approval: unified playback, separate quality review, version-specific approval and pinned handoff. Gate: unaffected scenes and master composition retain approved versions.
+8. Reliability consolidation: confirm every existing asynchronous action uses universal progress, preflight, scope, errors, cancellation and recovery. Gate: failure/refresh/duplicate/partial batch tests.
+9. End-to-end: authorized fixture video and native HyperFrames output, responsive phone/desktop checks, measured actual time/usage/resources and human review. Gate: reviewed playable output, actual intended motion, verified timing and output integrity. No unapproved live image generation.
 
-1. Four stages, or keep six steps with clearer names?
-2. Should advanced motion tools stay visible in Stage 3 or move to a settings area?
-3. Is 390 px the phone width to design for?
-4. Which batch actions should show the size check first: repair only, or every batch action?
+Each phase: own branch from approved main, targeted tests and documented actual results in PROGRESS.md, PR, stop for review, no merge without explicit approval. Keep original Wanderer and Wander Studio untouched. Integrate progress in Phase 1 onward, not deferred to Phase 8.
+
+## 8. Acceptance checklist
+
+- All five workspaces reachable and no duplicate planning workspace.
+- No action/control lost; ownership map and deep links verified.
+- Existing approved projects and assets preserved; independent scene production and targeted invalidation tested.
+- Layout matches the approved reference at specified widths and actual aspect ratios.
+- Every batch scoped and preflighted; no silent costs, fallbacks, replacements or script rewrites.
+- Preview and export use same timing and playback logic; actual movement and sound verified separately from technical readiness.
+- No completion claim without recorded evidence.
+
+Implementation remains pending. No app code, database, local machine, generation, renderer or main branch modified by this documentation phase.
