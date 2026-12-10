@@ -1971,3 +1971,8 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 /* Scene Production: the selected scene's title, length and shot count above its artwork (CR-014). */
 .scene-gallery-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 8px}
 .scene-gallery-head small{color:var(--muted)}
+/* CR-017: graphical master timeline. Each shot's width is its trimmed share of the whole video. */
+.master-timeline{display:grid;gap:4px;margin:6px 0}
+.master-strip{position:relative;height:34px;border-radius:8px;background:var(--control);border:1px solid var(--border);overflow:hidden}
+.master-segment{position:absolute;top:0;bottom:0;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 6px;font-size:12px;background:linear-gradient(90deg,var(--accent),var(--good));color:var(--bg);border-right:2px solid var(--bg)}
+.master-timeline small{color:var(--muted)}

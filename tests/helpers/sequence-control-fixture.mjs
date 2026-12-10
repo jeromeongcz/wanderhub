@@ -4,7 +4,7 @@ import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
 import {encodePng} from '../../app/server/imagegen/matte.mjs';
 import {until,job} from './imagegen-fixtures.mjs';
 
-export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,fullFrame=false,objects=false,shotLengths=null,duration=8}={}){
+export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:'16:9',premise:'A quiet forest.'});
   assert.equal(result.status,201);
   const base='/projects/'+result.body.id,draft=forestPlan({shotLengths});
@@ -25,8 +25,11 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
   const scope=base+'/sequences';
   const sheet=await f.get(scope);
   if(prepare){
-    for(const requirement of sheet.body.assets){
-      const bytes=encodePng({width:32,height:32,rgba:Buffer.alloc(32*32*4,255)});
+    for(const [index,requirement] of sheet.body.assets.entries()){
+      // distinct: each artwork differs in colour and gradient, so a comparison can tell frames apart. The default stays plain white.
+      const rgba=Buffer.alloc(32*32*4,255);
+      if(distinct)for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4;rgba[i]=(index*67+x*6)%256;rgba[i+1]=(index*131+y*7)%256;rgba[i+2]=(index*29+(x+y)*3)%256;}
+      const bytes=encodePng({width:32,height:32,rgba});
       const uploaded=await fetch(f.url()+'/api'+scope+'/import/'+requirement.fingerprint,
         {method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'forest.png'},body:bytes});
       assert.equal(uploaded.status,201,await uploaded.clone().text());

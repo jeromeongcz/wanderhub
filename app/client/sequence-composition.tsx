@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {request} from './api.ts';
 import {Progress} from './progress.tsx';
+import {masterSegments} from '../shared/master-timeline.ts';
 
 type Edit={id:string;start:number;end:number;hidden:string[];audio:Record<string,number>};
 type Shot={id:string;title:string;seconds:number;layers:{id:string;kind:string;start:number;end:number}[];audio:{id:string;kind:string;start:number;end:number}[]};
@@ -45,6 +46,10 @@ export function SequenceComposition({base,fps,disabled,onSaved,onDirty}:{base:st
         <button type="button" disabled={busy||!dirty&&!loaded.edits} onClick={()=>void save(true)}>Reset to automatic composition</button>
         <small role="status">{message||(dirty?'Unsaved edits':Math.max(0,rows.reduce((n,r)=>n+r.end-r.start,0)).toFixed(2)+'s total')}</small>
       </div>
+      {(()=>{const {segments,total}=masterSegments(rows,loaded.shots);return <div className="master-timeline" role="group" aria-label={`Master timeline, ${total.toFixed(2)} seconds`}>
+        <div className="master-strip">{segments.map(s=><span key={s.id} className="master-segment" data-shot={s.id} title={`${s.title} · ${s.seconds.toFixed(2)} s`} style={{left:s.leftPct+'%',width:s.widthPct+'%'}}>{s.title}</span>)}</div>
+        <small>0 s · {total.toFixed(2)} s</small>
+      </div>;})()}
       <ol className="form" aria-label="Shot timeline">{rows.map((row,i)=>{
         const q=loaded.shots.find(x=>x.id===row.id);if(!q)return <li key={row.id}>A removed shot is in this timeline. Reset to automatic composition.</li>;
         const tracks=[...new Map(q.audio.map(t=>[t.id,t])).values()];
