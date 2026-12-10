@@ -87,10 +87,12 @@ function ShotRepairDialog({title,label,close,children}:{title:string;label:strin
   </dialog>;
 }
 
-export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,setKind,onContinue,onApproved,work,newVideo,library=[],requirements=[],images=[]}:{
+export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,setKind,onContinue,onApproved,work,newVideo,library=[],requirements=[],images=[],scopedTab,sceneIndex,onSceneChange}:{
   newVideo?:{config:[CreativeConfig,Dispatch<SetStateAction<CreativeConfig>>];generate:(config:CreativeConfig)=>void;save:()=>void};
   project:Project;document:Creative|undefined;routes:Routes;limits:Provider[];active:Job|undefined;jobs?:readonly Job[];
   online:boolean;dirtyNotes:boolean;refresh:()=>void;openAI:()=>void;titleField?:ReactNode;notes?:ReactNode;setFormat?:(format:Project['format'])=>void;setKind?:(kind:Project['kind'])=>void;onContinue?:()=>void;onApproved?:()=>void;work?:Work;library?:LibraryEntry[];requirements?:ImageGenRequirement[];images?:ImageGenResult[];
+  // CR-004: embedded in Scene Production, the planner shows only one section (the scene and shot plan) for the scene it is given.
+  scopedTab?:Tab;sceneIndex?:number;onSceneChange?:(index:number)=>void;
 }){
   const persisted=document??empty;
   const [restored,setRestored]=useState(()=>newVideo?null:planStash.read<CreativeConfig,Draft>(project.id,persisted.version));
@@ -136,11 +138,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
-  const [selected,setSelected]=useRemembered(project.id+'.planScene',0,index);
+  const [rememberedScene,setRememberedScene]=useRemembered(project.id+'.planScene',0,index);
+  const selected=sceneIndex??rememberedScene;
+  const setSelected=(value:number|((current:number)=>number))=>{
+    const next=typeof value==='function'?value(selected):value;
+    if(onSceneChange)onSceneChange(next);else setRememberedScene(next);
+  };
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
   const [confirmed,setConfirmed]=useState(false);
-  const [tab,setTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
+  const [rememberedTab,setTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
+  const tab=scopedTab??rememberedTab;
   const [refineOpen,setRefineOpen]=useState(false);
   const [allRenderingStyles,setAllRenderingStyles]=useState(false);
   const featuredStyles:RenderingStyle[]=['Photorealistic','Semi-realistic','Graphic Novel','Anime','Stylized 3D','Illustrated'];
@@ -607,14 +615,14 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const prevTab=tabIndex>0?tabs[tabIndex-1]:undefined;
   const barWork=work??(busy?{label:busy}:null);
   return <section className="panel form creative-planner" aria-label="Creative plan">
-    <header className="plan-head">
+    <header className="plan-head" hidden={!!scopedTab}>
       <span className="plan-mark" aria-hidden="true"><Sparkles size={22}/></span>
       <div className="plan-title" title="Research, write, plan and approve your video in one place."><span className="eyebrow">CREATIVE STUDIO</span><h2>Story and creative plan</h2></div>
       <ol className="plan-progress" aria-label="Progress">{([['Story notes',!!project.premise.trim()],['Brief saved',persisted.version>0],
         ['Script drafted',!!persisted.draft],...(staging?[['Script approved',scriptLocked],['Scene shots planned',staging.complete]]:[]),['Plan approved',persisted.approved!=null]] as [string,boolean][]).map(([label,done],i)=>
         <li key={label} className={done?'done':''}><span aria-hidden="true">{done?<Check size={13}/>:i+1}</span>{label}</li>)}</ol>
     </header>
-    <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections">{tabs.map(([id,label,Icon],i)=>
+    <div className="plan-tabs" role="tablist" aria-label="Creative Studio sections" hidden={!!scopedTab}>{tabs.map(([id,label,Icon],i)=>
       <button key={id} role="tab" aria-selected={tab===id} aria-pressed={tab===id} disabled={(id==='review'&&(stagePending||!persisted.draft?.scenes.length))||(id==='timing'&&!persisted.draft?.scenes.length)} title={id==='review'&&stagePending?'Approve the script first.':undefined} onClick={()=>setTab(id)}><span className="plan-tab-icon"><Icon size={16}/></span><span className="plan-tab-text"><small>{id==='script'&&staging?(scriptLocked?'Approved':persisted.draft?'Review script':'Not started'):id==='scenes'&&staging?`${plannedCount}/${staging.scenes.length} planned`:(id==='research'?persisted.version>0:id==='script'?!!persisted.draft?.logline:id==='scenes'?!!persisted.draft?.scenes.length:id==='identity'?!!persisted.draft?.artDirection?.approved:locked)?'Ready':'Step '+(i+1)}</small>{label}</span></button>)}</div>
     {active&&<JobProgress job={active}/>}
     {busy&&<Progress label={busy}/>}

@@ -390,6 +390,26 @@ export function Studio() {
                 {projectJobs.length?jobRows(projectJobs.slice(0,3)):<p className="muted">No jobs yet. Imported previews will appear here.</p>}
               </section>
   </>:null;
+  // CR-004: one planner element for both places it appears. Creative Studio shows every section; Scene Production embeds only
+  // the scene and shot plan for the scene it is given (scope), so the planning engine is not duplicated.
+  const renderPlanner=(scope?:{sceneIndex:number;onSceneChange:(index:number)=>void})=>project?(
+            <CreativePlanner key={scope?project.id+':scenes':project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
+              limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
+              newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
+              online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
+              work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setKind={kind=>isNew?setNewProject(p=>({...p,kind})):update({kind},'Saving content type')} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
+              titleField={isNew?<div className="project-title-field"><label><span>Project title <small>(optional)</small></span>
+                <input maxLength={100} value={project.title} placeholder="Named from your creative plan" disabled={!!pending}
+                  onChange={e=>setNewProject(p=>({...p,title:e.target.value}))}/></label></div>:<ProjectTitle key={JSON.stringify([project.title,project.title_custom])} project={project} busy={!online||!!pending}
+                save={title=>update({title},'Saving title')} followPlan={()=>update({followPlan:true},'Saving title')}/>}
+              notes={<div className="project-title-field story-notes">
+                {state.series.some(s=>s.episodes.some(e=>e.project_id===project.id))&&<small>Series-linked: an explicit AI draft request includes selected Bible details and approved earlier episodes, never media files.</small>}
+                <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={8000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
+                {!isNew&&<div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!dirty} onClick={()=>update({premise:draft})}>Save notes</button>{!dirty&&!!project.premise&&<small>Saved</small>}</div>}
+                {pending==='Saving project'&&<Progress label={pending}/>}
+              </div>}{...(scope?{scopedTab:'scenes' as const,sceneIndex:scope.sceneIndex,onSceneChange:scope.onSceneChange}:{})}/>
+  ):null;
+
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
     <JobToasts jobs={state.jobs} projects={state.projects} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
@@ -481,26 +501,12 @@ export function Studio() {
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
         {project.step===0&&!legacyArchived&&<div className="creative-studio">
           <div className="studio-col">
-          <CreativePlanner key={project.id} project={project} document={state.creative[project.id]} routes={state.aiRoutes}
-            limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
-            newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
-            online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
-            work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setKind={kind=>isNew?setNewProject(p=>({...p,kind})):update({kind},'Saving content type')} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
-            titleField={isNew?<div className="project-title-field"><label><span>Project title <small>(optional)</small></span>
-              <input maxLength={100} value={project.title} placeholder="Named from your creative plan" disabled={!!pending}
-                onChange={e=>setNewProject(p=>({...p,title:e.target.value}))}/></label></div>:<ProjectTitle key={JSON.stringify([project.title,project.title_custom])} project={project} busy={!online||!!pending}
-              save={title=>update({title},'Saving title')} followPlan={()=>update({followPlan:true},'Saving title')}/>}
-            notes={<div className="project-title-field story-notes">
-              {state.series.some(s=>s.episodes.some(e=>e.project_id===project.id))&&<small>Series-linked: an explicit AI draft request includes selected Bible details and approved earlier episodes, never media files.</small>}
-              <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={8000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
-              {!isNew&&<div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!dirty} onClick={()=>update({premise:draft})}>Save notes</button>{!dirty&&!!project.premise&&<small>Saved</small>}</div>}
-              {pending==='Saving project'&&<Progress label={pending}/>}
-            </div>}/>
+          {renderPlanner()}
           </div>
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout">
-            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined} onApproveScene={approveScene} onGenerateScene={generateScene}/>
+            <SequenceProduction key={project.id} project={project} renderPlanner={(index,onChange)=>renderPlanner({sceneIndex:index,onSceneChange:onChange})} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} statsSlot={statsSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:false}))}:undefined):undefined} onApproveScene={approveScene} onGenerateScene={generateScene}/>
             <div className="production-side"><div ref={setStatsSlot}/><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} refresh={()=>refresh.current()} online={online}/>}

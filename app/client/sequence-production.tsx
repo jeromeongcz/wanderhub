@@ -19,7 +19,7 @@ import {referenceBatch,referenceCounts as batchCounts,referencesOutsideScope} fr
 import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.ts';
 import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,ListChecks,Music} from 'lucide-react';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -154,7 +154,7 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,renderPlanner,planning,onApproveScene,onGenerateScene}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(index?:number)=>void;renderPlanner?:(sceneIndex:number,onSceneChange:(index:number)=>void)=>ReactNode;planning?:{approvable:boolean;scenes:{id:string;title:string;planned:boolean;approved?:boolean}[]};onApproveScene?:(sceneId:string,approved:boolean)=>void;onGenerateScene?:(sceneId:string)=>void}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
@@ -486,7 +486,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     {!reviewOnly&&<>
       <div className="seq-tabs">
         <div className="seq-views is-steps" aria-label="Production workspaces">{workspaceSteps.map(({id,label,Icon})=>
-          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work||(id==='Planning'&&!onPlanShots)} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
+          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work||(id==='Planning'&&!onPlanShots&&!renderPlanner)} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
       {sheet&&workspace!=='References'&&(view==='Visuals'?null:<details className="sequence-more-tools"><summary>Advanced animation tools</summary><nav className="sequence-sections" aria-label="Workspace sections">{actions.map(name=><button type="button" key={name} aria-pressed={tab===name} disabled={!!work} onClick={()=>{setTab(name);setViewing('');setPreview(null);}}>{name}</button>)}</nav></details>)}
       </div>
     </>}
@@ -502,9 +502,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
             {planning.approvable&&s.planned&&!s.approved&&onApproveScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,true)}>Approve shots</button>}
             {planning.approvable&&s.approved&&onApproveScene&&<button type="button" disabled={!!work||!online} onClick={()=>onApproveScene(s.id,false)}>Revoke approval</button>}
             {planning.approvable&&!s.planned&&onGenerateScene&&<button type="button" className="primary" disabled={!!work||!online} onClick={()=>setAsking({title:`Plan shots for ${s.title}?`,confirm:'Confirm generation',run:()=>onGenerateScene(s.id),lines:['One AI request plans this scene\'s shots. Other scenes and approved shots are kept.','Uses the AI route set in AI settings.']})}>Generate shots</button>}
-            {onPlanShots&&<button type="button" disabled={!!work} onClick={()=>onPlanShots(i)}>{s.planned?'Edit shots in Creative Studio':'Plan shots in Creative Studio'}</button>}
+            {!renderPlanner&&onPlanShots&&<button type="button" disabled={!!work} onClick={()=>onPlanShots(i)}>{s.planned?'Edit shots in Creative Studio':'Plan shots in Creative Studio'}</button>}
           </div>
         </li>)}</ol>
+        {renderPlanner&&planning.scenes.length>0&&<div className="seq-planning-editor" aria-label="Selected scene shot plan">
+          {renderPlanner(Math.max(0,planning.scenes.findIndex(s=>s.id===scene)),index=>{const id=planning.scenes[index]?.id;if(id)setScene(id);})}
+        </div>}
       </section>}
       <div className={reviewOnly?'direction-grid':'seq-filters sequence-scope-filters'} aria-label="Production selection">
         <label>Scene<select aria-label="Scene" disabled={!!work} value={scene} onChange={e=>{setScene(e.target.value);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}>

@@ -45,7 +45,9 @@ test('scene production shows six sequential steps and each step opens its worksp
   // Planning opens the scene approval panel in place; approval and revocation are per scene (CR-004).
   await panel.getByRole('button',{name:'Scene & Shot Planning',exact:true}).click();
   const planning=panel.getByRole('region',{name:'Scene shot planning'});
-  await planning.getByRole('button',{name:/^Edit shots in Creative Studio|^Plan shots in Creative Studio/}).first().waitFor();
+  // CR-004: the scene and shot plan is embedded here, so the step no longer returns to Creative Studio.
+  await planning.locator('.seq-planning-editor').waitFor();
+  assert.equal(await planning.getByRole('button',{name:/Shots in Creative Studio|shots in Creative Studio/}).count(),0);
   // A draft without staging has no per-scene approval: the controls stay hidden (the approval path is tested server-side).
   assert.equal(await planning.getByRole('button',{name:'Approve shots',exact:true}).count(),0);
   assert.deepEqual(errors,[]);
