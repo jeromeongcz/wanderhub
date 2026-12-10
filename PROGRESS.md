@@ -1,3 +1,12 @@
+## Scene Production stabilization, Phase 0: baseline, findings and plan (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: Phase 0 complete at the documentation level; stopped at the review gate. No code changed. Not pushed, no PR. Tests and browser reproduction not run (per the instruction in effect this session).
+
+- Baseline: `main` at `1d851e0`; review baseline `1d851e06` is an ancestor. No open stabilization branch.
+- Findings: all seven (CR-SP-001 to CR-SP-007) confirmed by reading the code. CR-SP-005 is partly confirmed; the stale shot-selection fallback still needs tracing in Phase 1. Record: `docs/SCENE-PRODUCTION-STABILIZATION.md`.
+- Phase 0 deliverable still pending: fixtures F1 to F5 are described but not built, and the baseline test run has not been done.
+- Decisions needed before Phase 1: D1 (scene edit after plan approval), D2 (regenerate one planned scene on an approved plan), D3 (scope of the planning banner).
+
 ## Name: WanderHub in the product text (2026-12-10) — branch feature/rename-wanderhub-ui
 
 Status: implemented on a branch from `main`. Not merged. Behaviour is unchanged: text and comments only.
