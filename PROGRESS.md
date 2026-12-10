@@ -1621,3 +1621,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Scene Assets refreshes when Wanderer saves a new image, even if the batch is still running. Results show as drafts under the existing filters; sampling steps do not refetch the gallery.
 - Typecheck, production build, and a 390px Chrome test with simulated ComfyUI passed. The test loaded the first thumbnail while the second image was held, then verified both drafts without a refresh. No live generation or deployment was performed.
+
+## Scene Production Redesign V2 — documentation/design phase (2026-12-10)
+
+- User approved the V2 workflow, illustrative layouts and implementation direction. Updated draft PR #49 with the [specification](docs/SCENE-PRODUCTION-REDESIGN.md), [interactive layout reference](docs/design/scene-production-v2/index.html) and authoritative target amendments.
+- Initial source inspection identified existing scene navigator, creative editor, SequenceProduction, artwork/reference components, composition, confirmation and progress helpers for reuse. Complete route/handler inventory, persistence audit and runtime acceptance remain pending.
+- No application code, database, local Mac, live generation, rendering, deployment or main merge performed. No browser/build tests run; the HTML is an illustrative design reference only. Review stop before implementation per AGENTS.md.

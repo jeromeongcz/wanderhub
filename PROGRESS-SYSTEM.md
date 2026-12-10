@@ -1,4 +1,9 @@
 # Universal Action Progress System
+
+## Scene Production V2 target amendment (2026-12-10)
+
+The [approved V2 contract](docs/SCENE-PRODUCTION-REDESIGN.md) requires scoped preflight and confirmations for every batch, inline error/progress beside the action, progressive candidate display, persistent Jobs, targeted retry and shared dependency-aware readiness. Integrate the existing universal progress mechanism from the first implementation phase. Estimated usage must be labelled; never invent percentages, counts or ETAs. No new progress system or runtime completion claimed by this amendment.
+
 Mandatory from phase 1. Every asynchronous generation, regeneration, research, import, save, correction, preview, inspection, audio, composition, rendering, export, series and asset processing action has visible progress and completion/error feedback. Instant actions need no artificial delay. Inline at action button, asset, scene, step, project and persistent global indicator; expandable queue accessible from all pages.
 Determinate: completed units/total (e.g. 1350/1800 frames). Stage-based: actual stage and completed stages. Indeterminate: animated bar and elapsed time when provider gives no percentage. Never fabricate percentages or ETA; explicitly label estimates. Aggregate from real dependency-aware work, avoid double counting. Local events, zero extra AI calls.
 States: queued, running, paused, awaiting approval/import, limit reached, completed, failed, cancelled. Show task, scene, provider/model, elapsed, ETA if justified, input/output tokens and image usage if reported, completed components, diagnostic logs. Pause/resume/cancel only where supported; prevent duplicates, targeted retry, restore persisted state on refresh/interruption.

@@ -1,5 +1,10 @@
 # Simplified UI/UX
 
+## Scene Production V2 — approved visual baseline (2026-12-10)
+
+Use the [V2 design contract](docs/SCENE-PRODUCTION-REDESIGN.md) and [interactive responsive wireframes](docs/design/scene-production-v2/index.html) as the authoritative target for Scene Production. Five workspaces, artwork-first galleries, persistent scene/shot selection, contextual settings, on-demand motion/audio editors, desktop scene sidebar, mobile scene selector and sticky primary action. No duplicate planning workspace or permanent right inspector. Retain the existing theme and global progress/header. The six-step layout and prior target instructions below are superseded where conflicting; they describe historical/current behavior until implementation is verified.
+
+
 ## Simplicity revision (2026-12-10): design standard
 
 Simple by default. Powerful when needed. Artwork and the actual video come before technical configuration. This revision is documented here and in `SCENE-FIRST-PRODUCTION.md` (Phase 10). It is not yet implemented; implementation waits for that phase's approval.

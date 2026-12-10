@@ -1,5 +1,10 @@
 # WanderHub — Scene-first production enhancement
 
+## Approved V2 redesign amendment (2026-12-10)
+
+The user approved the [Scene Production V2 specification](docs/SCENE-PRODUCTION-REDESIGN.md) and its [responsive layouts](docs/design/scene-production-v2/index.html). This amendment supersedes conflicting planning ownership and six-step Scene Production targets below, including the Phase 10 layout: all editable scene/shot planning and timing belong in Creative Studio; Scene Production has five execution workspaces, with a scoped return link for corrections. Preserve scene independence, pinned approved versions, output-first quality gates, progressive disclosure and all existing functions. Follow the V2 phased roadmap for this redesign; prior phase records remain historical evidence, not authorization to skip review gates. No application code has changed in this documentation PR.
+
+
 Status: Phase 0 preparation only. Application import, build, tests, and motion feasibility are not yet verified. No production changes or live generation authorized.
 
 ## Source and target
