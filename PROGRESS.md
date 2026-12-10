@@ -1,3 +1,13 @@
+## CR-007: RIFE 4.25 download and check (2026-12-10)
+
+Status: model downloaded and checked. The ComfyUI compatibility test is prepared but not run, because memory pressure was at warning level (level 2), which is the stop condition.
+
+- Downloaded: `rife_v4.25.safetensors` from sisniha/frame_interpolation, 22,674,688 bytes (matches the metadata). Location: `/Users/jerome/ComfyUI-Shared/models/frame_interpolation/`.
+- Header check (local, no ComfyUI run): 158 tensors, all F32. Contains `encode.cnn3.weight` and `blocks.0` to `blocks.4` with `conv0.1.0` keys. Those are the keys ComfyUI's RIFE detector requires.
+- Licence: RIFE MIT (hzwer/Practical-RIFE), per the repackage card (mit-and-apache-2.0).
+- Test prepared: two blank 768x432 frames (black and white), ImageBatch, FrameInterpolationModelLoader, FrameInterpolate at multiplier 2, PreviewImage. Expected output: 3 frames. The script refuses to start at pressure level 2 or above, and it stops with an interrupt if pressure reaches 2 or swap rises more than 512 MB.
+- Not verified yet: ComfyUI actually loads the model and returns intermediate frames, and the time and peak memory of that run. These are the items the run would measure.
+
 ## CR-007: source findings on ComfyUI memory, loading and cancellation (2026-12-10, source reading only)
 
 Status: CR-007 stays open as a hardware feasibility blocker. No generation, no downloads, no restarts, no unloads, no interrupts.
