@@ -227,6 +227,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','auto',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','auto',value=>typeof value==='string'),[sequence,setSequence]=useState('');
   // Audio & Effects presents the existing audio handlers in a focused workspace.
   const [motionEditId,setMotionEditId]=useState('');
+  const [audioEditId,setAudioEditId]=useState(''),[waveformWork,setWaveformWork]=useState('');
   const [timelinePosition,setTimelinePosition]=useState(0);
   const [timelineSeek,setTimelineSeek]=useState<{at:number;serial:number}>();
   const seekPreview=(at:number)=>setTimelineSeek(old=>({at,serial:(old?.serial??0)+1}));
@@ -253,8 +254,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     ?Math.max(0,Math.min(100,Math.round(artworkDone/artworkTotal*100))):undefined;
   // The global StepBar mirrors every actual local operation, not just artwork preparation.
   const activeValue=active&&typeof active.done==='number'&&typeof active.total==='number'&&active.total>0?Math.min(100,Math.max(0,Math.round(100*active.done/active.total))):undefined;
-  const operationLabel=artworkLabel||work||(localCheck.loading?'Checking local capabilities':active?.stage??'');
-  const operationValue=artworkLabel?artworkValue:work||localCheck.loading?undefined:activeValue;
+  const operationLabel=artworkLabel||work||waveformWork||(localCheck.loading?'Checking local capabilities':active?.stage??'');
+  const operationValue=artworkLabel?artworkValue:work||waveformWork||localCheck.loading?undefined:activeValue;
   useEffect(()=>{onWorkChange?.(operationLabel?{label:operationLabel,value:operationValue}:null);},[operationLabel,operationValue,onWorkChange]);
   useEffect(()=>()=>onWorkChange?.(null),[onWorkChange]);
   const jobsKey=[...relevant.slice(0,4),...relevant.slice(4).filter(j=>j.state==='running'||j.state==='queued')].map(j=>[j.id,j.state]).join('|');
@@ -438,7 +439,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     !rows.length?'No images are required for this selection. Motion and audio sequences do not generate still artwork.':
     missing?missing+' missing '+(missing===1?'image':'images')+'. Already generated or approved artwork is kept.':
     unprepared||prepared?'No missing images. Prepare or review your existing artwork.':'All artwork in this selection is approved.';
-  function resetScopeFeedback(){setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setPreview(null);setError('');setStatus('');setReferenceFocus([]);setShowAllReferences(false);setRefBatch(null);}
+  function resetScopeFeedback(){setAudioEditId('');setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setPreview(null);setError('');setStatus('');setReferenceFocus([]);setShowAllReferences(false);setRefBatch(null);}
 
   // The estimate follows the Scene, Shot and Sequence filters: the server's time per image times what is still missing here.
   const perImage=sheet?.summary.missing?sheet.summary.estimatedSeconds/sheet.summary.missing:180;
@@ -514,7 +515,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const stepPressed=(id:string)=>id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
   function openStep(id:string){
     // Keep scene and shot selection, but clear filters belonging to a different production workspace.
-    if(id!==activeWorkspace){setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});setRefBatch(null);setError('');setStatus('');}
+    if(id!==activeWorkspace){setAudioEditId('');setMotionEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});setRefBatch(null);setError('');setStatus('');}
     if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
     setAudioFocus(false);show(id);
   }
@@ -967,19 +968,27 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         <p className="muted">Frame timing follows your approved shot plan. Full-frame keyframe cadence is authored in Creative Studio; action-frame seeking and adjusted-frame timing use the actual player scrubber. Frame interpolation is not available. Select a motion clip above to edit supported timing and intensity.</p></details>
         <button type="button" onClick={()=>openStep('Audio')}>Open Audio &amp; Effects</button></>}
         {audioFocus&&<><p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
-        {preview&&<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format}/>}
+        {preview&&<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}
         <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
         <div className="v2-audio-timeline" aria-label="Planned audio timeline">
-          {(['narration','dialogue','ambience','sound','music'] as const).map(kind=>{let offset=0;const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);const clips=scopedShots.flatMap(q=>{const start=offset;offset+=q.seconds;return q.sequences.filter(s=>s.kind===kind&&(!sequence||sequence===s.id)).map(s=>({id:s.id,title:s.name,start:start+s.start,end:start+s.end,ready:displayAudio.find(a=>a.id===s.id)?.hasAudio}));});return <div className="v2-audio-lane" key={kind}><strong>{({narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'})[kind]}</strong><div className="v2-audio-track">{clips.map(c=><span className={c.ready?'is-ready':''} key={c.id} title={c.title+' · '+c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s · '+(c.ready?'Ready':'Not prepared')} style={{left:duration?100*c.start/duration+'%':'0%',width:duration?100*Math.max(0,c.end-c.start)/duration+'%':'0%'}}>{c.title}</span>)}</div></div>;})}
-          <small>Planned cue timing · {scopedShots.reduce((n,q)=>n+q.seconds,0)}s · actual audio length is verified by the existing production engine.</small>
+          {preview&&<label className="v2-timeline-scrub">Audio playhead<input type="range" min={0} max={preview.seconds} step={.01} value={Math.min(timelinePosition,preview.seconds)} onChange={e=>seekPreview(Number(e.target.value))}/><span>{timelinePosition.toFixed(2)}s</span></label>}
+          {(['narration','dialogue','ambience','sound','music'] as const).map(kind=>{
+            let offset=0;const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
+            const clips=scopedShots.flatMap(q=>{const start=offset;offset+=q.seconds;return q.sequences.filter(s=>s.kind===kind&&s.method==='audio'&&(!sequence||sequence===s.id)).map(s=>{const a=displayAudio.find(a=>a.id===s.id),length=a?.duration!=null?Math.max(0,(a.mix.trimEnd??a.duration)-a.mix.trimStart):s.end-s.start;return {id:s.id,title:s.name,start:start+s.start,end:start+s.start+length,ready:a?.hasAudio};});});
+            return <div className="v2-audio-lane" key={kind}><strong>{({narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'})[kind]}</strong><div className="v2-audio-track">
+              {clips.map(c=><button type="button" className={'v2-timeline-clip'+(c.ready?' is-ready':'')} key={c.id} aria-pressed={audioEditId===c.id} title={c.title+' · '+c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s · '+(c.ready?'Ready':'Not prepared')} style={{left:duration?100*c.start/duration+'%':'0%',width:duration?100*Math.max(0,c.end-c.start)/duration+'%':'0%'}} onClick={()=>{setAudioEditId(c.id);if(preview)seekPreview(c.start);document.getElementById('cue-'+project.id+'-'+c.id)?.scrollIntoView({block:'nearest'});}}>{c.title}</button>)}
+              {preview&&duration>0&&<span className="v2-playhead" aria-hidden="true" style={{left:100*Math.min(timelinePosition,duration)/duration+'%'}}/>}
+            </div></div>;
+          })}
+          <small>Saved cue timing and source trim · {scopedShots.reduce((n,q)=>n+q.seconds,0)}s. Select a clip to locate its recording and mix controls.</small>
         </div>
         <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
         {!displayAudio.length&&<p role="status" className="muted">No audio cues in the current selection.</p>}
         {!!displayAudio.length&&<details open><summary>Audio sources</summary>{displayAudio.map(a=>{
           const planShot=sheet.shots.find(q=>q.id===a.shotId);
           const localScene=scenes.find(s=>s.id===planShot?.localSceneId);
-          return <div className="form" key={a.id}><strong>{a.title} · {a.hasAudio?'Ready':'Not prepared'}</strong>
-            {a.assetId&&<CueMixEditor key={a.id+':'+a.assetId+':'+a.mix.revision} src={media(a.assetId)} title={a.title} duration={a.duration} mix={a.mix} speech={['dialogue','narration'].includes(a.kind)} disabled={busy} onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}
+          return <div className="form v2-cue-card" id={'cue-'+project.id+'-'+a.id} data-selected={audioEditId===a.id} key={a.id}><strong>{a.title} · {a.hasAudio?'Ready':'Not prepared'}</strong>
+            {a.assetId&&<CueMixEditor key={a.id+':'+a.assetId+':'+a.mix.revision} src={media(a.assetId)} title={a.title} duration={a.duration} mix={a.mix} speech={['dialogue','narration'].includes(a.kind)} disabled={busy||!!waveformWork} onWaveformWork={setWaveformWork} onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:a.id,assetId:a.assetId,revision:a.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}
             {!!a.versions.length&&<details><summary>Recording history ({a.versions.length})</summary>{a.versions.map((v,i)=><div key={v.id??v.assetId+i} className="form">
               <small>{v.source} · {v.duration.toFixed(2)}s · {v.compatible?'Matches current cue':'Earlier script, voice or timing'}</small>
               <audio controls preload="none" src={media(v.assetId)} aria-label={a.title+' earlier recording'}/>
