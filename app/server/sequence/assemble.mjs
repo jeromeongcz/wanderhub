@@ -53,6 +53,9 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       const cam={pan:panMove?(panDirection===-1?-.09:.09)*amount:0,tilt:tiltMove?(tiltDirection===-1?-.065:.065)*amount:0,
         zoom,
         shake:mainMove(camText,'shake')?.005*amount:0,focus:/\bfocus\b/i.test(camText)?.8*amount:0,start:camera?.start??0,end:camera?.end??shot.seconds};
+      // Optional execution-only camera override; authored camera direction remains untouched.
+      const cameraOverride=adjustments.get(camera?.id)?.camera;
+      if(cameraOverride)Object.assign(cam,cameraOverride);
       const effects=[];
       const actionEvents=[],actionWarnings=[];
       shot.sequences=layers.flatMap(s=>{
