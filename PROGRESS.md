@@ -1,6 +1,6 @@
 ## Stabilization batch 3: approved versions protected (2026-12-10) — branch feature/scene-first-batch-3
 
-Status: implemented and verified locally; awaiting the user's acceptance at the batch boundary. Stacked on `feature/scene-first-batch-2`. Not merged.
+Status: accepted by the user (2026-12-10). Batch 4 has not been started. Stacked on `feature/scene-first-batch-2`. Not merged.
 
 - CR-008 done. The approved composition is the master whenever one exists. `masterShots` returns the pinned shots and lists as pending each shot whose working revision differs from its approved signature, or whose working version no longer compiles. Editing, the basis check and export all use the approved master, so a working revision no longer makes the timeline stale. Shot previews still show the working revision. Test: `tests/approved-versions.test.mjs` (the approved master and basis stay unchanged while a revision is pending, and a timeline save and preview still work).
 - CR-009 done for the deletion path. `DELETE /assets/:id` refuses artwork whose id appears in an approved composition snapshot (409, "part of an approved composition"). The snapshot is JSON, so foreign keys do not see it. Test: `tests/approved-versions.test.mjs`.
