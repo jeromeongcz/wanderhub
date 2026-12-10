@@ -1,3 +1,18 @@
+## Scene-first Phase 5: motion gate evaluated, not passed (2026-12-10) — branch feature/scene-first-phase-5
+
+Phase 5 asked whether an automatic pixel check can reject crossfades used for required subject movement and accept real movement. It cannot, and no gate was added.
+
+- `benchmarks/phase0/src/motion-diagnostic.mjs` is a diagnostic only. Per 4×4 tile it checks whether a shifted copy of the previous 192×108 frame matches (up to ±6 px). It tests translation.
+- On the six existing renders it detects the walk's scrolling background. It does not detect the press arm or the door panels, which are rotating or occluded, and it classifies their real motion the same as a crossfade. A pixel gate would be wrong in both directions.
+- `benchmarks/phase0/motion-diagnostic.test.mjs` (3 tests) checks translation, crossfade, exposure change and identical frames. The phase0 suite passes, 7 of 7.
+- `benchmarks/phase0/MOTION-FEASIBILITY.md` has the sweep table, the findings and three options for the next decision: per-frame rig state for procedural rigs, a sub-pixel method for imported clips (needs a justified dependency), or human review with the metrics as support.
+
+Decision (per-frame rig state): `motion/scene.js` now exposes the articulated state of the three prototypes through `window.__rigState(t)`, and the drawing uses the same values. `motion/verify-rig.mjs` (`npm run verify:rig`) samples it at 30 fps and checks each action's own rules. The walk, press and doors rig variants pass. The keyframe-crossfade variants fail on the same data: feet lift, arms and hips stall, the button is missed, and holds of 0.5–1 s appear. A negative control (zero walk amplitude) fails. Re-rendering the rig variants gives the same continuity numbers as before the refactor. Results are in `motion/results/rig-*.json`, and the report is in MOTION-FEASIBILITY.md.
+
+Limits: this verifies the authored state of procedural prototypes. Pixels were not verified automatically. Imported clips and the production renderer's sequence methods have no state export yet, so the gate does not cover them.
+
+Not done: continuous-movement improvements in the production renderer, motion editing, and changes to clip import. Scene import already accepts MP4 and WebM (README); it was not re-tested here. No app code changed, so the app suites were not re-run in this phase.
+
 ## Scene-first Phase 4: artwork and keyframe actions named by scope (2026-12-10) — branch feature/scene-first-phase-4
 
 Phase 4 started from existing generation: scope-based artwork generation, per-frame "Generate a new version", the reference batches (missing, updated, regenerate) and the approval-keeping confirmations already exist. The change is the naming and scope of the artwork actions.

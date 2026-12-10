@@ -1,0 +1,37 @@
+{
+  "name": "doors:keys",
+  "id": "doors",
+  "mode": "keys",
+  "keys": 3,
+  "seconds": 3,
+  "samples": 91,
+  "pass": false,
+  "checks": [
+    {
+      "name": "doors open monotonically",
+      "pass": true,
+      "detail": "monotonic"
+    },
+    {
+      "name": "doors are fully open by 2.2 s",
+      "pass": false,
+      "detail": "open 0.967 at 2.2 s"
+    },
+    {
+      "name": "panels travel their full distance",
+      "pass": false,
+      "detail": "travel 172.2"
+    },
+    {
+      "name": "no hold longer than 0.1 s while opening",
+      "pass": false,
+      "detail": "longest hold 0.50 s"
+    },
+    {
+      "name": "floor indicator changes 2 to 3",
+      "pass": false,
+      "detail": "floor 2 before 0.6 s, 3 after"
+    }
+  ],
+  "verifiedFrom": "per-frame rig state (window.__rigState), 30 fps"
+}

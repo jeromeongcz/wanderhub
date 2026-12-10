@@ -1,0 +1,41 @@
+{
+  "name": "walk:rig",
+  "id": "walk",
+  "mode": "rig",
+  "seconds": 4,
+  "samples": 121,
+  "pass": true,
+  "checks": [
+    {
+      "name": "feet stay on the ground",
+      "pass": true,
+      "detail": "largest gap from ground 0.000 px"
+    },
+    {
+      "name": "hip swing covers a full stride",
+      "pass": true,
+      "detail": "hip range 0.84 rad"
+    },
+    {
+      "name": "gait period matches the authored cycle",
+      "pass": true,
+      "detail": "period 0.956 s"
+    },
+    {
+      "name": "arms swing opposite the legs",
+      "pass": true,
+      "detail": "arm correlation -1.00"
+    },
+    {
+      "name": "knee flexes during swing",
+      "pass": true,
+      "detail": "peak knee 0.91 rad"
+    },
+    {
+      "name": "no hold longer than 0.1 s",
+      "pass": true,
+      "detail": "longest hold 0.00 s"
+    }
+  ],
+  "verifiedFrom": "per-frame rig state (window.__rigState), 30 fps"
+}
