@@ -447,3 +447,15 @@ export function sceneScopedChange(before,after){
   }
   return changed;
 }
+
+/**
+ * Phase 3 (CR-SP-003): whether a scene's shot plan is approved for shot approval. A staged plan needs the scene's own approval,
+ * and the approval lapses when that scene's production content changes. An unstaged plan has no per-scene plan approval, so the
+ * creative approval alone covers it (those drafts never had scene approval).
+ */
+export function scenePlanApproved(draft,planId){
+  const stage=draft?.stagedPlanning;
+  if(!stage)return true;
+  const scene=draft.scenes?.find(s=>s.production?.id===planId);
+  return !!scene&&!!planId&&stage.approvedScenes?.[planId]===scenePlanFingerprint(scene);
+}

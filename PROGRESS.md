@@ -1,3 +1,12 @@
+## Scene Production stabilization, Phase 3: scene readiness and approval dependencies (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 3 review gate. Not merged. Browser checks not run (memory at warning).
+
+- CR-SP-003: on a staged plan, a new shot approval needs its scene's plan approval (`scenePlanApproved`, `approveShots`). Each shot row reports `scenePlanApproved`. Already-approved shots keep their approval (D1).
+- Client: the shot approval button is disabled with the reason while a scene's plan approval is missing.
+- Tests: `tests/scene-plan-readiness.test.mjs` 2 pass; regression set 70 pass, 2 voice skips. Typecheck passes.
+- Open: CR-SP-006 and CR-SP-007 (Phase 4); browser checks; the choice to keep or invalidate lapsed scenes' shot approvals needs a decision.
+
 ## Scene Production stabilization, Phase 2: scene-scoped editing, locking and regeneration (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: implemented; stopped at the Phase 2 review gate. Not merged. Browser checks not run (memory at warning).

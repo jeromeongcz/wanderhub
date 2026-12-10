@@ -192,3 +192,35 @@ Status: implemented; stopped at the Phase 2 review gate. Not merged. Browser che
 - **Narration in the shot editor.** The server refuses a shot's narration or dialogue change on an approved plan, but the refusal reads `Unlock the approved plan before editing.` The editor does not yet show those fields as locked.
 - **AI refine on an approved scene** stays locked (its gate is unchanged).
 - **Unplanned scenes** are identified by title, as recorded in Phase 1.
+
+## Phase 3 record: unified server-side scene readiness and approval dependencies
+
+Status: implemented; stopped at the Phase 3 review gate. Not merged. Browser checks not run (memory at warning).
+
+### What changed (CR-SP-003)
+
+- **The rule** (`app/server/creative/staged.mjs`, `scenePlanApproved`). On a staged plan, a scene's shot plan counts as approved only when its approval matches the scene's current production content (the same fingerprint Phase 2 uses). On an unstaged plan there is no per-scene plan approval, so the creative approval covers it, as before.
+- **Approval status** (`production.mjs`, `approvalStatus`). Each shot row reports `scenePlanApproved`, whether or not the shot is ready.
+- **Shot approval** (`production.mjs`, `approveShots`). A new shot approval is refused while its scene's plan approval is missing, with `Approve this scene's shot plan in Scene Production before approving its shots.` The check runs before the readiness check, so the scene reason is the one shown. Shots already approved keep their approval. This applies to scoped and unscoped requests.
+- **Composition.** Unchanged. The composition still needs every shot approved, so it does not gain a second gate.
+- **Client** (`sequence-production.tsx`). The shot approval button is disabled while a shot awaits its scene's plan approval, with the same reason shown.
+
+### A choice to review
+
+When a scene's plan approval lapses, its already-approved shots keep their approval. That follows D1 (unchanged content must not lose approval). The only thing blocked is a new approval for that scene until its plan is approved again. The alternative is to invalidate those shot approvals too; that would make the composition lapse with them. Say if you want that.
+
+### Tests
+
+- `tests/scene-plan-readiness.test.mjs` (new, 2 pass). Unit rule: unstaged, approved, changed, unknown. Server: a staged scene's rows report its approval; changing scene 1 lapses only scene 1; a new approval for scene 1 is refused with the scene reason; re-approving the scene restores it.
+- Regression set: `sequence-production`, `approved-versions`, `scene-shot-approval`, `scene-scoped-editing`, `creative-v2`, `scene-planning-after-approval`, `creative`, `creative-approval-boundary`, `scene-selection`, `scene-plan-readiness` and `video-production-pin`: 70 pass, 2 voice skips.
+- Typecheck passes.
+
+### Not verified
+
+- The shot approval button in the browser (fixture F6). Not run.
+- The approval path with ready shots: the server test checks the refusal, but a full staged approval with prepared artwork is not covered; the existing approval tests use unstaged plans.
+
+### Still open
+
+- CR-SP-006 (action lifecycle) and CR-SP-007 (scene-scoped banner) are Phase 4.
+- The narration-in-shot message from Phase 2 is still generic.
