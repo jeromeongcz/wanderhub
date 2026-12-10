@@ -1,11 +1,11 @@
 ## Stabilization batch 4: audio focus and scene audio (2026-12-10) — branch feature/scene-first-batch-4
 
-Status: partly done, awaiting the user's acceptance at the batch boundary. Stacked on `feature/scene-first-batch-3`. Not merged. CR-007 is not started: it needs a motion decision from the user.
+Status: CR-013 and CR-016 (sequence audio) done; CR-007 not started. Awaiting the user's acceptance at the batch boundary. Stacked on `feature/scene-first-batch-3`. Not merged. CR-007 is not started: it needs a motion decision from the user.
 
 - CR-013 done. The Audio & Effects step scrolled to `document.querySelector('audio')`, the first audio element on the whole page. It now searches only this production's root element (`productionRoot`). Verified by typecheck and by `browser-simple-steps` and `browser-sequence-controls` (16 of 16). No test isolates the scoping itself.
-- CR-016 open. `tests/scene-audio-acceptance.test.mjs` checks that an exported 12-second scene carries an audio stream of the scene length. Run against a real local export, it failed: the file has no audio stream. Cause: sequence projects export through `sequences.exportSnapshot`, which sets `sound: null` on every shot, so a scene ambience bed (`/scenes/:id/sound/synthesize`) never reaches a sequence export. The client has no bed synthesis for sequence projects; it only imports scene sound. The test is kept as skipped with that reason. Decision needed: test sequence audio (an imported WAV through Audio & Effects) instead, or carry scene beds into sequence exports.
+- CR-016 done for sequence audio. `tests/sequence-audio-acceptance.test.mjs` imports a 1-second local WAV into the project, prepares every narration cue from it (no speech engine), composes and exports the 12-second scene, and checks the file: an AAC audio stream of 12.0 s, and the export's own quality report shows a real peak (-20.3 dB) and no clipping. The earlier attempt used a scene ambience bed. That path is legacy only: sequence exports set `sound: null` on every shot, and the client has no bed synthesis for sequence projects. Scene beds are not carried into sequence exports; that stays a documented limitation unless you ask for it. The fixture gained an `audio` option (default off).
 - CR-007 not started (motion decision pending).
-- Verification: typecheck passes. Unit suite: 512 pass, 0 fail, 4 skipped (three speech-voice tests that depend on local voices, and the CR-016 test). Browser: `browser-simple-steps` and `browser-sequence-controls` pass (16 of 16).
+- Verification: typecheck passes. Unit suite: 514 pass, 0 fail, 2 skipped (the local speech-voice tests). Browser: `browser-simple-steps` and `browser-sequence-controls` pass (16 of 16).
 
 ## Stabilization batch 3: approved versions protected (2026-12-10) — branch feature/scene-first-batch-3
 
