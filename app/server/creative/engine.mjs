@@ -632,9 +632,11 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     if(c.approved)return c;
     if(!c.draft)throw error(400,'Save a valid draft before approval.');
-    if(c.staging&&!c.staging.complete)throw error(409,'Approve the script and complete Scene & Shot Planning for every scene before approving the production plan.');
-    const draft=retainStaging(c.draft,validatePlan(c.draft,c.config,p.kind,false,validation(id,{requireSequences:wantsSequences(c.config.details?.fields)})));
-    if(c.staging)for(const scene of draft.scenes)assertSceneSpeech(draft,scene);
+    // Creative approval needs the approved script and scene outlines. Shot plans are per scene and may stay open until Scene Production.
+    if(c.staging&&!c.staging.scriptApproved)throw error(409,'Approve the script before approving the creative plan.');
+    const openScenes=new Set((c.staging?.scenes??[]).flatMap((scene,i)=>scene.planned?[]:[i]));
+    const draft=retainStaging(c.draft,validatePlan(c.draft,c.config,p.kind,false,validation(id,{requireSequences:wantsSequences(c.config.details?.fields),openScenes})));
+    if(c.staging)for(const [i,scene] of draft.scenes.entries())if(!openScenes.has(i))assertSceneSpeech(draft,scene);
     const library=all(`SELECT l.*, a.mime,a.bytes FROM library_entries l JOIN assets a ON a.id=l.asset_id WHERE l.approved IS NOT NULL`);
     const review=inspectProduction({draft,previous:c.previousApproved,config:c.config,kind:p.kind,concept:p.premise,library,existingSceneAssets:c.existingSceneAssets});
     const blocking=review.issues.find(issue=>issue.severity==='Blocking');

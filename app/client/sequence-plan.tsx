@@ -163,7 +163,7 @@ export function SequencePlan({seconds,items,subjects,change,quality,refine,scene
 
     {fullFrames.length>0&&<div className="form" aria-label="Full-frame visual progression">
       <h4>Visual state progression · {visualCount}</h4>
-      <p className="muted">Each state describes the complete visible shot. Images are generated later in Visuals &amp; Animation.</p>
+      <p className="muted">Each state describes the complete visible shot. Images are generated later in Scene Production.</p>
       {fullFrames.map(s=><section key={s.id} className="panel form">
         <div className="line"><strong>{s.method==='static'?'Still composition':'Animated composition'}</strong><small>{s.start}–{s.end}s · {images(imageCount(s))} planned</small></div>
         {s.method==='static'?<label>Complete composition<textarea rows={3} maxLength={fullFrameDescriptionMax} value={s.description} onChange={e=>patch(s.id,{description:e.target.value})}/></label>:<>

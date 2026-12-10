@@ -1,3 +1,21 @@
+## Scene-first Phase 2: creative approval no longer waits for every scene's shots (2026-12-10) — branch feature/scene-first-phase-2
+
+Phase 2 only, branched from `feature/scene-first-phase-1` (stacked: PR #2 carries Phases 0–1 until merged).
+
+- Creative approval needs the approved script and scene outlines. It no longer needs every scene's shot plan. `approve` checks `staging.scriptApproved`; scenes whose shots are still open are validated without the sequence requirement (`validateProduction` `openScenes`) and skip the speech match. The Review tab, approve button and forward button follow script approval. Per-scene shot planning stays in Creative Studio until Scene Production takes it over in Phase 3.
+- Labels: "Approve & Continue to Scene Production" and "Continue to Scene Production". The "Scene shots planned" count is informational only.
+- Approved script immutability was already enforced on the server (narrative edits, refinement and rebalancing are refused until unlock). It is now tested.
+- The Scene Production sequence sheet returns 200 with open scenes.
+- New test: `creative approval needs the approved script and scene outlines, not every scene shot plan` in `tests/creative-v2.test.mjs`.
+
+Verification: typecheck and build pass. `npm test` 491 tests, 490 pass, 0 fail, 1 skipped (speech-voice variance). `npm run test:browser` 15 of 15 pass. CI browser suites `browser-repair-render`, `browser-text-overlay`, `browser-project-menu`, `browser-speech-approval` pass.
+
+Not verified or pre-existing:
+- `tests/browser-production-capability.mjs` fails at its first repair check on the Phase 1 commit too (waiting for "Scene 1 · Shot 1" in a scene row). Not in CI.
+- `tests/browser-workflow.mjs` still fails (Phase 1 note).
+- The Scene Production UI with open scenes was not exercised in a browser; only the sequence sheet's server response was checked.
+- The Scene & Shot Planning tab still edits shots in Creative Studio. The spec moves that to Scene Production (Phase 3).
+
 ## Scene-first Phase 1: four-stage workflow and compatible persistence (2026-12-10) — branch feature/scene-first-phase-1
 
 Phase 1 only, branched from `feature/scene-first-phase-0`. Until PR #1 merges, the PR diff against `main` also contains the Phase 0 commits.

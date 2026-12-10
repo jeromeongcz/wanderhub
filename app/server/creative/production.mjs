@@ -89,7 +89,8 @@ export function validateShot(raw,cast,props,options={}){
   return shot;
 }
 const distinct=(values,label)=>{if(new Set(values).size!==values.length)bad('Duplicate '+label+' IDs.');};
-export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],baseline=null,ai=false,requireV2=false,allowTimingMismatch=false,requireSequences=false}={}){
+// openScenes: indexes of scenes whose shot plans are still open (per-scene Scene Production). Their placeholder shots are checked without the sequence requirement.
+export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],baseline=null,ai=false,requireV2=false,allowTimingMismatch=false,requireSequences=false,openScenes=new Set()}={}){
   if(raw.schemaVersion!==undefined&&raw.schemaVersion!==2)bad('Unsupported creative plan schema version.');
   if(requireV2&&raw.schemaVersion!==2)bad('The provider did not return a V2 production plan.');
   const upgrade=(profiles,source,kind)=>profiles.map((p,i)=>({...p,identity:source[i]?.identity?identity(source[i].identity,kind,ai):freshIdentity(kind,p.name,namespace)}));
@@ -100,6 +101,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   const issues=[];
   const scenes=plan.scenes.map((s,i)=>collectValidation(issues,`Scene ${i+1} (${s.title})`,()=>{
     const legacy=raw.scenes[i].production==null;
+    const requireSceneSequences=requireSequences&&!openScenes.has(i);
     if(requireV2&&legacy&&!ai)bad('Missing shot plan for '+s.title+'.');
     const cast=s.characters.map(name=>characters.find(c=>c.name===name).identity.id);
     const matches=baseline?.scenes.filter(x=>x.title===s.title)??[];
@@ -108,7 +110,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
       id:fallbackId(id,'shot:0'),title:'Main shot',seconds:s.seconds,characterIds:cast,camera:'Static',
       dialogue:s.dialogue.map(line=>({speakerId:characters.find(c=>c.name===line.speaker)?.identity.id,line:line.line})).filter(line=>line.speakerId),
       fields:{Objective:s.beat,Framing:s.shot,Poses:s.motion,Narration:s.narration,'Image generation instructions':s.art,'Ambient audio':s.audio,Transition:s.transition},
-      ...(requireSequences?{sequences:[]}:{}),
+      ...(requireSceneSequences?{sequences:[]}:{}),
     }]}:obj(raw.scenes[i].production,'scene production');
     const originalShots=Array.isArray(v.shots)?v.shots:[];
     const recoverMissingShots=ai&&originalShots.length===0;
@@ -121,7 +123,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
     }]:originalShots;
     const shotIssues=[];
     const shotRows=list(ai?repairPlanLengths(shotsForValidation,s.seconds):v.shots,24,'shots',(x,index)=>collectValidation(shotIssues,`Shot ${index+1} (${String(x?.title??'').slice(0,100)})`,()=>validateShot(x,cast,props.map(p=>p.id),
-      {ai,subjectAliases,editing:allowTimingMismatch,complete:requireSequences,environment:environments.find(e=>e.name===s.environment)?.identity.id,
+      {ai,subjectAliases,editing:allowTimingMismatch,complete:requireSceneSequences,environment:environments.find(e=>e.name===s.environment)?.identity.id,
         ...(ai&&Number.isFinite(shotsForValidation[index]?.seconds)?{sourceSeconds:shotsForValidation[index].seconds}:{})})),1);
     throwValidation(shotIssues);
     const shots=shotRows;
