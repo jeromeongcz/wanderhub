@@ -1,3 +1,4 @@
+import {cueFadeFilters} from '../../shared/cue-envelope.ts';
 import {sequenceLayerFrames} from '../../shared/sequence-frame.ts';
 import { spawn } from 'node:child_process';
 import { cp,link,writeFile,mkdir,stat } from 'node:fs/promises';
@@ -117,6 +118,16 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
     files.set(key,file);return file;
   };
+  const fadedSources=new Map();
+  const stageFaded=async(src,fade,name)=>{
+    if(!fade)return src;
+    const key=JSON.stringify([src,fade]);if(fadedSources.has(key))return fadedSources.get(key);
+    const filters=cueFadeFilters(fade);if(!filters.length)return src;
+    const out='media/'+name+'-fade.wav';
+    progress('Preparing audio fade envelopes');
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-t',sec(fade.end),'-c:a','pcm_s16le','-y',join(dir,out)],{signal,timeout:120_000});
+    fadedSources.set(key,out);return out;
+  };
   const scenes=[];
   for(let i=0;i<snapshot.scenes.length;i++){
     signal.throwIfAborted();
@@ -129,7 +140,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
       }
       for(const [j,t] of shot.sequence.audio.entries()){
-        t.src=await stage(t.asset,prefix+'-seq-audio-'+j);delete t.asset;
+        t.src=await stageFaded(await stage(t.asset,prefix+'-seq-audio-'+j),t.fade,prefix+'-seq-audio-'+j);delete t.asset;
       }
     }
     if(s.asset){
