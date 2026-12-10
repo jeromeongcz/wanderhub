@@ -147,3 +147,64 @@ test('mobile reference headings stay readable and production dock stays compact 
   mock.release();
   await until(async()=>(await job(f,second.body.id))?.state==='completed','held reference did not finish',20000);
 });
+
+test('required reference approval gates every downstream workspace and reference controls stay in Reference Artwork',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const initial=(await f.get(setup.scope)).body;
+  const required=initial.referenceReadiness.filter(r=>r.stage!=='approved');
+  assert.ok(required.length>0,'fixture must have required unapproved references');
+  assert.ok(required.every(r=>r.id));
+  const denied=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,shotId:setup.shot.id,requireSceneReferences:true,confirm:true});
+  assert.equal(denied.status,409,JSON.stringify(denied.body));
+  assert.match(denied.body.error,/Approve all required references in Reference Artwork/);
+  assert.equal(mock.state.submissions,0);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  const stage=name=>panel.getByRole('button',{name,exact:true});
+  const gate=async()=>{
+    await panel.getByRole('group',{name:'Reference tools'}).waitFor();
+    assert.equal(await stage('Reference Artwork').getAttribute('aria-pressed'),'true');
+    for(const name of ['Artwork & Keyframes','Motion & Animation','Audio & Effects','Scene Preview & Approval'])assert.equal(await stage(name).isDisabled(),true,name+' should be locked');
+    assert.equal(await panel.getByRole('button',{name:'Next workspace',exact:true}).isDisabled(),true);
+    assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
+    assert.equal(await panel.locator('.scene-assets-gallery').count(),0);
+  };
+  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+  await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+  await gate();
+  // Reopening a saved downstream workspace may not bypass the reference gate.
+  await page.evaluate(id=>{
+    localStorage.setItem('wanderer.view.'+id+'.production.view',JSON.stringify('Visuals'));
+    localStorage.setItem('wanderer.view.'+id+'.production.tab',JSON.stringify('Scene Assets'));
+  },setup.id);
+  await page.reload();
+  await gate();
+  for(const reference of required){
+    const started=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
+    assert.equal(started.status,202,JSON.stringify(started.body));
+    await until(async()=>(await job(f,started.body.id))?.state==='completed','reference candidate did not finish',20000);
+  }
+  await page.reload();
+  await gate();
+  const withDrafts=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,requireSceneReferences:true,confirm:true});
+  assert.equal(withDrafts.status,409,'draft references are not approvals');
+  for(const reference of required){
+    const candidate=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
+    assert.ok(candidate);
+    assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:candidate.id})).status,200);
+  }
+  await page.reload();
+  await panel.getByRole('group',{name:'Reference tools'}).waitFor();
+  await stage('Artwork & Keyframes').click();
+  await panel.getByRole('group',{name:'Artwork actions'}).waitFor();
+  assert.equal(await panel.getByRole('group',{name:'Reference tools'}).count(),0);
+  assert.equal(await panel.locator('.reference-review-card').count(),0);
+  assert.equal(await stage('Artwork & Keyframes').getAttribute('aria-pressed'),'true');
+  await stage('Reference Artwork').click();
+  await panel.getByRole('group',{name:'Reference tools'}).waitFor();
+  assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
+});

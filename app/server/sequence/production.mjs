@@ -571,6 +571,17 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(actionId&&!selected.some(s=>s.actions?.some(a=>a.id===actionId)))throw err(404,'Action scope not found.');
     if(requirementId&&!selected.some(s=>s.actions?.length))throw err(404,'Action requirement scope not found.');
   }
+  // The Scene Production workspace requires every required reference in its selected scene,
+  // including dependencies of deferred/existing frames, not merely those in the current generation batch.
+  // Preserve historical API contracts for other generation callers; the workspace always opts into this strict gate.
+  function checkSceneReferenceGate(id,loaded,body={}){
+    if(body.requireSceneReferences!==true)return;
+    const sceneIds=new Set(loaded.shots.filter(q=>(!body.sceneId||q.sceneId===body.sceneId)&&(!body.shotId||q.id===body.shotId)&&(!body.sequenceId||q.sequences.some(s=>s.id===body.sequenceId))).map(q=>q.sceneId));
+    const frames=loaded.plan.assets.filter(a=>a.uses.some(u=>sceneIds.has(u.sceneId)));
+    const refs=imagegen.requirements?.list().filter(r=>r.project_id===id)??[];
+    const blockers=requiredReferences(id,loaded,frames,refs,imagegen.referenceResults(id),false,true).filter(r=>r.stage!=='approved');
+    if(blockers.length)throw err(409,'Approve all required references in Reference Artwork before generating artwork: '+blockers.map(r=>r.name).join(', ')+'. No generation was started.');
+  }
   function checkGenerationBudget(loaded,count){
     const {project,plan,budget}=loaded,pending=imageOperations(project.id);
     if(count+plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration||pending.get(x.fingerprint)==='generating').length>budget)
@@ -595,6 +606,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(body.referenceKeys!==undefined&&(!Array.isArray(body.referenceKeys)||body.referenceKeys.length>120||body.referenceKeys.some(key=>typeof key!=='string'||key.length>240)))throw err(400,'Choose valid reference keys.');
     if(!imagegen.requirements)throw err(501,'Reference requirements are unavailable.');
     checkGenerationScope(loaded,body);
+    if(body.referencesOnly!==true&&body.reviewFirst!==true)checkSceneReferenceGate(id,loaded,body);
     const {sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame}=body;
     const selected=generationScope(loaded.plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:body.referencesOnly!==true})
       .filter(a=>body.referencesOnly===true||lifecycle(loaded,a).needsGeneration&&imageOperations(id).get(a.fingerprint)!=='generating');
@@ -635,6 +647,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const {project,plan,shots,byKey,bindings}=loaded;
     const {sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,confirm}=body??{};
     checkGenerationScope(loaded,body??{});
+    if(!inspectOnly)checkSceneReferenceGate(id,loaded,body??{});
     // A batch redo names each frame and the prompt to remake it with.
     const corrections=body?.corrections;
     if(corrections!==undefined){
