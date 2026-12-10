@@ -2047,3 +2047,13 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 @media(max-width:620px){.scene-production-v2 .seq .scene-assets-grid,.scene-production-v2 .reference-review-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scene-production-v2 .frame-card,.scene-production-v2 .reference-review-card{padding:8px;min-width:0}.scene-production-v2 .reference-scope{grid-template-columns:repeat(2,minmax(0,1fr))}.scene-production-v2 button:not(.frame-open):not(.icon),.scene-production-v2 select{min-height:44px}.scene-production-v2 .seq-head{align-items:start}.scene-production-v2 .seq-views.is-steps button{flex-basis:118px;min-height:64px}.scene-production-v2 .v2-stage-footer span{flex:1 0 100%;order:-1}.scene-production-v2 .v2-stage-footer button{flex:1 1 0;white-space:normal}.scene-production-v2 .v2-audio-lane{grid-template-columns:72px minmax(0,1fr)}.scene-production-v2 .v2-audio-lane strong{font-size:12px}.scene-production-v2 .seq-head label{width:100%}}
 @media(max-width:390px){.scene-production-v2 .seq .scene-assets-grid,.scene-production-v2 .reference-review-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.scene-production-v2 *{scroll-behavior:auto!important}}
+
+/* V2 uses the existing sticky project StepBar, with a real stage-specific action. */
+.scene-navigator-head>div{display:grid;min-width:0}
+.scene-navigator-head small{font-size:11px}
+.scene-nav-scene progress{width:100%;height:5px;margin:3px 0 0}
+.step-bar:has(.scene-primary-action){flex-wrap:wrap;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+.scene-primary-action{min-width:0;flex:0 1 auto;display:flex}
+.scene-primary-action button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.step-bar:has(.scene-primary-action)>.plan-bar-continue{white-space:normal}
+@media(max-width:870px){.step-bar:has(.scene-primary-action){gap:6px;padding:8px}.step-bar:has(.scene-primary-action) .plan-bar-spacer{display:none}.step-bar:has(.scene-primary-action)>.plan-bar-status{flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}.step-bar:has(.scene-primary-action) .scene-primary-action{flex:1 0 100%}.scene-primary-action button{width:100%}.step-bar:has(.scene-primary-action)>.plan-bar-back{flex:0 1 auto}.step-bar:has(.scene-primary-action)>.plan-bar-continue{flex:1 1 0;min-width:0;min-height:44px}}
