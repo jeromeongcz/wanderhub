@@ -24,6 +24,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
+import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
 import type {SequenceShot} from '../shared/sequence-frame.ts';
 import type {Asset,Job,Project,Scene,ImageGenRequirement,ImageGenResult,ImageGenStatus} from '../shared/model.ts';
@@ -422,11 +423,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   });
   async function act(name:string,path:string,params:unknown,previewMode=false){
     if(operation.current)return;
-    operation.current=true;setError('');setStatus('');setWork(name);
     const reportArtwork=path==='/prepare'||path==='/approve-frames'||path==='/approve-shots'||path.endsWith('/sequence-retry');
-    if(reportArtwork)setArtworkAction(name);
-    if(previewMode)setPreview(null);
-    try{
+    // CR-SP-006: the same lifecycle as Creative Studio (runLifecycle). The request body below is unchanged.
+    await runLifecycle({
+      begin:()=>{operation.current=true;setError('');setStatus('');setWork(name);if(reportArtwork)setArtworkAction(name);if(previewMode)setPreview(null);},
+      // A failed shot approval reloads the sheet, so the reviewed state is current when the user retries.
+      fail:message=>{setError(message);if(path==='/approve-shots'){setPreview(null);void reload().catch(()=>{});}},
+      end:()=>{operation.current=false;setWork('');if(reportArtwork)setArtworkAction('');},
+    },async()=>{
       if(previewMode)setPreview(await request<Preview>(base+path,params));
       else{
         const result=await request<{message?:string;referenceIds?:string[];id?:string;needsInspection?:boolean;requirementIds?:string[]}>(path.startsWith('/imagegen/')||path.startsWith('/jobs/')||path.startsWith('/projects/')?path:base+path,params);
@@ -441,11 +445,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         refresh();await reload();
         setStatus(result.message??(result.id&&path==='/production-assets'?'Artwork generation queued for this selection. Track it in Jobs.':name+' submitted. See Jobs for any background work.'));
       }
-    }catch(e){
-      setError(e instanceof Error?e.message:'The sequence action did not finish.');
-      if(path==='/approve-shots'){setPreview(null);await reload().catch(()=>{});}
-    }
-    finally{operation.current=false;setWork('');if(reportArtwork)setArtworkAction('');}
+    },'The sequence action did not finish.');
   }
   async function cancelProductionJob(id:string){
     try{await request('/jobs/'+id+'/cancel',{});refresh();}catch(e){setError((e as Error).message);}

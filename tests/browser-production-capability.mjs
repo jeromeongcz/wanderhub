@@ -167,6 +167,8 @@ test('bulk repair skips prior unusable shots and bulk approval applies only revi
   });
   await page.goto(f.url()+'/#project='+id);
   await page.getByRole('tab',{name:/Scene & Shot Planning/i}).click();
+  // Phase 4 (D3): the bulk actions live in the project-wide summary, which is collapsed until opened.
+  await page.locator('details.scene-project-summary').evaluate(e=>{e.open=true;});
   await page.getByRole('button',{name:'Repair all',exact:true}).click();
   const repair=page.getByRole('dialog',{name:'Repair all',exact:true});
   await repair.getByText(/1 safe visual coverage repair/).waitFor();

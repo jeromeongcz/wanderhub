@@ -1,3 +1,12 @@
+## Scene Production stabilization, Phase 4: scene-scoped UX and the shared action lifecycle (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 4 review gate. Not merged. Browser checks not run (memory at warning).
+
+- CR-SP-007 / D3: the planning banner shows the selected scene; global blockers stay visible; a collapsible project-wide summary (collapsed by default) lists counts per scene and navigates to the affected scene and shot; creative approval and production readiness are labelled separately.
+- CR-SP-006: `runLifecycle` (`app/client/action-lifecycle.ts`) used by Creative Studio `send` and Scene Production `act`. Message channels are not unified.
+- Tests: `scene-banner-lifecycle` 3 pass; regression set 65 pass, 2 voice skips. Typecheck passes. The capability browser test opens the summary before the bulk actions.
+- Open: browser checks (F6); Phase 5.
+
 ## Scene Production stabilization, Phase 3: scene readiness and approval dependencies (2026-12-10) — branch feature/scene-production-stabilization
 
 Status: implemented; stopped at the Phase 3 review gate. Not merged. Browser checks not run (memory at warning).

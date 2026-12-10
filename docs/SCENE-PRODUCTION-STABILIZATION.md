@@ -224,3 +224,33 @@ When a scene's plan approval lapses, its already-approved shots keep their appro
 
 - CR-SP-006 (action lifecycle) and CR-SP-007 (scene-scoped banner) are Phase 4.
 - The narration-in-shot message from Phase 2 is still generic.
+
+## Phase 4 record: scene-scoped UX and the shared action lifecycle
+
+Status: implemented; stopped at the Phase 4 review gate. Not merged. Browser checks not run (memory at warning).
+
+### Scene-scoped planning banner (CR-SP-007, D3)
+
+- The blocking and warning lists show the selected scene by default (`scopedIssues` in `app/shared/scene-banner.ts`). Issues with no scene are genuine global blockers and stay visible in those lists.
+- A collapsible **project-wide planning summary** (`details.scene-project-summary`, collapsed by default) shows the blocking and warning counts, one row per scene with its own counts, and a **Show scene** button that selects the scene and scrolls to the first affected shot. The bulk actions (Repair all, Approve all, the warning repairs) moved into this summary, because they act on the whole project.
+- **Creative planning approval and production readiness** are labelled separately in the summary (`Creative plan: approved / not approved` and `Production readiness: N blocking`).
+
+### Shared action lifecycle (CR-SP-006)
+
+- `app/client/action-lifecycle.ts` (`runLifecycle`): begin (busy state and cleared messages), run the request, record a failure with a fallback message, and always end (clear the busy state, refresh).
+- Creative Studio's `send` and Scene Production's `act` both use it. Each keeps its own state setters and messages. Scene Production's request body is unchanged. A failed shot approval still reloads the sheet, now in the lifecycle's failure step.
+- Not unified: the two studios still show status through different channels (`feedback` in Creative Studio, `status` in Scene Production). Merging the channels would change what the user sees and was not needed for the lifecycle itself.
+
+### Tests
+
+- `tests/scene-banner-lifecycle.test.mjs` (new, 3 pass): scoping keeps the selected scene and global blockers; per-scene counts; the lifecycle runs begin, work and end, records a failure, and falls back for a non-Error.
+- `tests/browser-production-capability.mjs`: the bulk repair steps open the project-wide summary first, since the actions are now inside it.
+- Regression set (scene selection, readiness, scene-scoped editing, creative, approval boundary, sequence production): 65 pass, 2 voice skips. Typecheck passes.
+
+### Not verified
+
+- The banner, the summary and the lifecycle in the browser (fixture F6). Not run. The capability browser suite is not run either.
+
+### Remaining
+
+- Phase 5 (end-to-end validation) is not started. Browser runs and the full suite wait for memory.

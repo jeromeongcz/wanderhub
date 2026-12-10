@@ -4,6 +4,8 @@ import { ReviewV2, useProductionReview } from './creative-review-v2.tsx';
 import { TabBlockers } from './creative-blockers.tsx';
 import {TimingRepairDialog,type TimingRepairPreview} from './timing-repair-dialog.tsx';
 import { oneOf, useRemembered } from './remember.ts';
+import { runLifecycle } from './action-lifecycle.ts';
+import { countsByScene, scopedIssues } from '../shared/scene-banner.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { planStash } from './plan-stash.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
@@ -112,11 +114,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const visual=migrateVisualConfig(config,(persisted.approved||draft?.artDirection?.approved?draft?.artDirection:persisted.previousApproved?.artDirection)?.fields);
   const blocked=report?.issues.some(x=>x.severity==='Blocking');
   const sceneBlocks=report?.issues.filter(x=>x.severity==='Blocking'&&x.area==='scenes')??[];
-  const sceneBlockGroups=sceneBlocks.reduce<{sceneId?:string;shotId?:string;issues:typeof sceneBlocks}[]>((groups,item)=>{
-    const group=groups.find(x=>x.sceneId===item.sceneId&&x.shotId===item.shotId);
-    if(group)group.issues.push(item);else groups.push({sceneId:item.sceneId,shotId:item.shotId,issues:[item]});
-    return groups;
-  },[]);
   const [timingPreview,setTimingPreview]=useState<TimingRepairPreview|null>(null);
   const [backgroundProposal,setBackgroundProposal]=useState<{version:number;proposal:string;shotId?:string;changes:{shotId:string;title:string;description:string;seconds:number}[]}|null>(null);
   const sceneRepairOpener=useRef<HTMLElement|null>(null);
@@ -147,6 +144,14 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     const next=typeof value==='function'?value(selected):value;
     if(onSceneChange)onSceneChange(next);else setRememberedKey(draft?.scenes[next]?sceneKey(draft.scenes[next]):'');
   };
+  // The planning banner shows the selected scene (D3). Global blockers (no scene) stay visible; the project-wide summary lists the rest.
+  const selectedSceneId=draft?.scenes[selected]?.production?.id??'';
+  const scopedSceneBlocks=scopedIssues(sceneBlocks,selectedSceneId);
+  const sceneBlockGroups=scopedSceneBlocks.reduce<{sceneId?:string;shotId?:string;issues:typeof sceneBlocks}[]>((groups,item)=>{
+    const group=groups.find(x=>x.sceneId===item.sceneId&&x.shotId===item.shotId);
+    if(group)group.issues.push(item);else groups.push({sceneId:item.sceneId,shotId:item.shotId,issues:[item]});
+    return groups;
+  },[]);
   const [editJson,setEditJson]=useState<string|null>(restored?.editJson??null);
   const [change,setChange]=useState('');
   const [confirmed,setConfirmed]=useState(false);
@@ -234,18 +239,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     if(draft&&draft.scenes[at])setDraft({...draft,scenes:draft.scenes.map((s,i)=>i===at?{...s,...value}:s)});
   }
   const pendingScenePlans=staging?.scenes.filter(x=>!x.planned&&!!x.id).length??0;
+  // CR-SP-006: the same lifecycle as Scene Production (runLifecycle). Busy state and messages are this studio's own.
   async function send(action:string,label:string,body:unknown,updates=true,onSaved?:()=>void){
     if(newVideo)return;
-    setBusy(label);setError('');setFeedback('');
-    try {
+    await runLifecycle({begin:()=>{setBusy(label);setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
       const response=await request<Creative & {cached?:boolean; confirmation?:ScenePlanConfirmation}>(`/projects/${project.id}/creative/${action}`,body);
       if(updates)reset(response);
       if(action==='approve'&&(body as {continue?:boolean}).continue)onApproved?.();
       setFeedback(action==='confirm-scene-plans'?scenePlanConfirmationNote(response.confirmation):response.cached?'Reused a matching validated draft. No provider request.':
         action==='generate'?'Creative job started. See progress and Jobs.':action==='approve'?'Plan approved. Scenes are available in Scene Production.':'Saved.');
       onSaved?.();
-    }catch(e){setError(e instanceof Error?e.message:'Creative Studio action failed.');}
-    finally{setBusy('');refresh();}
+    },'Creative Studio action failed.');
   }
   const resultsUnavailable=!online||stale||draftDirty||configDirty;
   const repairUnavailable=disabled||resultsUnavailable||waitingForRepair;
@@ -303,6 +307,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const scopedBackground=sceneRepair?.kind==='background'&&backgroundProposal?.shotId===repairShot?.id&&backgroundProposal?.version===seenVersion?backgroundProposal:null;
   // Shot warnings do not block approval, but they are fixed in the same place as blockers.
   const sceneWarnings=report?.issues.filter(x=>x.severity==='Warning'&&x.area==='scenes')??[];
+  const scopedSceneWarnings=scopedIssues(sceneWarnings,selectedSceneId);
   const hasLocalWarnings=sceneWarnings.some(x=>x.repairability==='local');
   const hasBackgroundBlocks=sceneBlocks.some(item=>item.repair==='background');
   const hasMotionBlocks=sceneBlocks.some(item=>item.repair==='motion')||sceneWarnings.some(item=>item.repair==='motion');
@@ -786,11 +791,21 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   </div>
   {staging.scenes[selected]&&!staging.scenes[selected].planned&&draft.scenes[selected]?.production?.shots.every(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))&&<details className="soft-details scene-attention" open><summary>Keep existing scene artwork requirements <span className="attention-badge">Needs attention</span></summary><p>Inspect the saved production and updated visual identity or brief before confirming. This validates the existing shot structure and speech without calling AI; it does not certify image quality.</p><button type="button" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>{const item=staging.scenes[selected];if(item)saveThenRun('Confirming existing shot plan','confirm-scene-plan',{sceneId:item.id,confirm:true});}}>Confirm existing scene plan</button></details>}
 </>}</section>}
-        {sceneBlocks.length>0&&draft&&<div className="ready-block scene-blocks" role="alert"><h4><OctagonAlert size={15}/> {sceneBlocks.length} blocking {sceneBlocks.length===1?'issue':'issues'} in scene planning</h4>
+        {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> · {sceneBlocks.length} blocking · {sceneWarnings.length} warnings</summary>
+          <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
           {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
             <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Repair all</button>
             <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
           </div>}
+          <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
+        <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
+          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
+          {repairVisible&&hasWarningRepairs&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review all shot repairs · AI</button>}
+          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
+          {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
+        </div>
+        </details>}
+        {scopedSceneBlocks.length>0&&draft&&<div className="ready-block scene-blocks" role="alert"><h4><OctagonAlert size={15}/> {scopedSceneBlocks.length} blocking {scopedSceneBlocks.length===1?'issue':'issues'} in this scene</h4>
           <ul className="scene-block-list">{sceneBlockGroups.map((group,n)=>{
             const at=draft.scenes.findIndex(s=>s.production?.id===group.sceneId);
             const scene=draft.scenes[at];
@@ -811,14 +826,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               </div>
             </li>;
           })}</ul></div>}
-      {draft&&sceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {sceneWarnings.length} shot {sceneWarnings.length===1?'warning':'warnings'} · not blocking plan approval</h4>
-        <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
-          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
-          {repairVisible&&hasWarningRepairs&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review all shot repairs · AI</button>}
-          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
-          {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
-        </div>
-        <ul className="scene-block-list">{sceneWarnings.map((issue,i)=>{
+      {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene · not blocking plan approval</h4>
+        <ul className="scene-block-list">{scopedSceneWarnings.map((issue,i)=>{
           const at=draft.scenes.findIndex(s=>s.production?.id===issue.sceneId);
           const scene=draft.scenes[at];
           const shotIndex=scene?.production?.shots.findIndex(s=>s.id===issue.shotId)??-1;
