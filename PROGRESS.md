@@ -1,3 +1,22 @@
+## Stabilization batch 6: request checks, CI coverage and repository identity (2026-12-10) — branch feature/scene-first-batch-6
+
+Status: partly done, awaiting the user's acceptance at the batch boundary. Stacked on `feature/scene-first-batch-5`. Not merged. CR-007 and the open items from batches 4 and 5 are still open.
+
+- CR-019 done. `requestAccess` returned early for every method except POST, so DELETE, PUT and PATCH skipped the origin and `X-Wanderer` checks. All state-changing methods (POST, PUT, PATCH, DELETE) now get the same checks; reads still need neither. Test: `tests/remote-access.test.mjs` "every state-changing method uses the same origin and Wanderer-header checks, including DELETE". On the original code a PUT without the header returned 404 instead of 403, so the test fails there and passes now. Client requests all send `X-Wanderer`, so the app is unaffected.
+- CR-020 partly done.
+  - `tests/browser-workflow.mjs` was stale: it used the retired draft shape, a project created without a Creative config, and labels that no longer exist ("Timeline editor", "Visuals and animation workspaces"). Rewritten around the current flow: gating before approval, then the four stages at 1440 and 390 px with no overflow. Passes.
+  - `tests/browser-speech-warnings.mjs` matched two `.speech-warnings` elements after the "Keep or lengthen" group was added. It now selects the status panel. Passes.
+  - `tests/browser-production-capability.mjs` is still failing and is NOT in CI. Cause: a shot with no background gets severity "Unverified" in `creative-review.ts` (`add(issue.blocking?'Blocking':'Unverified', …)`), so its row is in the warnings list, not the blocking list the test reads. Whether missing background should block (and show Repair) is a product decision, so the three dialog tests were not rewritten. Decision needed.
+  - CI: `npm run test:browser` now runs `browser.mjs` and 17 browser suites (the `tests/browser-*.mjs` files that pass, including the new export-parity, master-timeline and workflow suites). `.github/workflows/ci.yml` runs `npm run test:browser` once instead of the four explicit files. The job timeout went from 20 to 45 minutes. This has not been run on the GitHub runner; the Linux runner may differ.
+  - Baseline on this Mac mini, before the CI change: all 16 suites passed except `browser-speech-warnings` (fixed above) and the capability suite (not in CI).
+- CR-021 partly done.
+  - `package.json` repository, homepage and bugs URLs now point at `jeromeongcz/wanderhub`. The package name `wanderer` is kept because it is internal. `docs/PHASE-10.md` PR links now point at the WanderHub repository.
+  - README: the provenance line no longer says "not yet validated by build or tests". The original repository stays named as the source of the import.
+  - Node requirement: `engines` stays `>=24` (CI uses 24). Measured: the unit suite passes on Node 25.2.1 (518 pass, 0 fail, 2 skipped) and on Node 22.23.1 (518, 0, 2). The Mac mini's default `node` in a new shell is 22.23.1, which does not match the declared requirement. The README now says so and names Homebrew `node@25`. Decision needed: keep `>=24` and use Node 24 or newer, or lower the requirement to what was verified.
+  - Not changed: the UI name "Wanderer" (page title `Wanderer • AI Cinematic Studio`, in-app text), `WANDERER_*` environment names, the data file name `wanderer.sqlite` and the workspace folder. These are inherited behaviour that the startup scripts and existing data depend on. Renaming the product in the UI is a decision for the user.
+  - Historical docs (ROADMAP-*, SCENE-FIRST-PRODUCTION, the PR references in this file) still name the original repository where they describe its history.
+- Verification: typecheck passes. Unit suite on Node 25.2.1: 518 pass, 0 fail, 2 skipped (the two speech-voice tests). `npm run test:browser` on the rebuilt client: 36 of 36 browser tests pass.
+
 ## Stabilization batch 5: export parity and the master timeline (2026-12-10) — branch feature/scene-first-batch-5
 
 Status: accepted by the user (2026-12-10). CR-018 done for the sampled times; CR-017 partly done (master timeline only). Remaining CR-017 items are open. Batch 6 has not been started. Stacked on `feature/scene-first-batch-4`. Not merged.

@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -37,8 +37,4 @@ jobs:
               ip link set lo up
               npm test
               npm run test:browser
-              node --test tests/browser-repair-render.mjs
-              node --test tests/browser-text-overlay.mjs
-              node --test tests/browser-project-menu.mjs
-              node --test tests/browser-speech-approval.mjs
             '

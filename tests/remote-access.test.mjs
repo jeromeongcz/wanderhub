@@ -101,3 +101,16 @@ test('remote API, SSE job events, generated asset reads and approvals use the ex
     assert.equal(approved.status,200,await approved.clone().text());
   }finally{controller.abort();}
 });
+
+// CR-019: DELETE, PUT and PATCH are state-changing like POST. From a remote host they need the Wanderer header and the exact origin.
+test('every state-changing method uses the same origin and Wanderer-header checks, including DELETE',async t=>{
+  const call=await fixture(t,remote);
+  const send=(path,method,headers={})=>call(path,{method,headers:{host,...headers}});
+  assert.equal((await send('/state','GET')).status,200);
+  for(const method of ['POST','PUT','PATCH','DELETE']){
+    assert.equal((await send('/projects/missing',method,{origin})).status,403,method+' without the Wanderer header is refused');
+    assert.equal((await send('/projects/missing',method,{'x-wanderer':'1',origin:'https://another.example.net'})).status,403,method+' from another origin is refused');
+  }
+  // With the header and the exact origin the request reaches its route; the project does not exist, so the answer is 404.
+  assert.equal((await send('/projects/missing','DELETE',{'x-wanderer':'1',origin})).status,404);
+});
