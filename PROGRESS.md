@@ -12,7 +12,9 @@ Verification: typecheck and build pass. `npm run test:browser` 15 of 15. The CI 
 Remaining revision items (approved 2026-12-10), status:
 - Done: the jobs queue sits behind a "Jobs and progress" disclosure in the right column. It opens while a job is running and stays closed otherwise. The progress bar stays visible. Covered in `browser-simple-steps`.
 - Already present, now standard: the approval pill on each artwork thumbnail, the "Frame N" label, the full-size preview, and the Generate All and Generate Missing counts. Existing tests cover them, not new ones.
-- Not done: timestamps on thumbnails. Frames carry a state index, not a time; a time needs a lookup into the sequence timing. The selection card and the statistics panel stay visible; prompts, identity settings, conditioning, AI reviews and history were not moved into dialogs; the composition timeline was not moved on demand (it was already collapsed under Multitrack timeline). Video Production is unchanged.
+- Done (continued): each gallery thumbnail shows its time within the shot ("Frame N · t s"). It is computed in the client from the sequence span and the number of states, so no server data or approvals change. Frames without per-state timing show only the frame number. The AI review on each card is an expandable "AI review" section, closed by default. Prompts, seeds, version comparison and artwork import were already inside the closed "Advanced frame tools" disclosure. Covered in `browser-simple-steps` (uses a full-frame fixture).
+- Kept visible by design: the "Generate artwork for selection" card (Generate All and Generate Missing with counts) and the progress statistics, which the revision requires.
+- Not done: the composition timeline is not moved on demand (it was already collapsed under Multitrack timeline). Video Production is unchanged. Identity settings and conditioning are not in their own dialog; they remain inside the Advanced frame tools disclosure.
 
 ## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
 

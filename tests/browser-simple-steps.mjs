@@ -6,7 +6,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 10: Scene Production is a six-step sequence. Each step opens its workspace; planning returns to Creative Studio.
 test('scene production shows six sequential steps and each step opens its workspace',async t=>{
-  const f=await app(t),setup=await sequenceControlFixture(f);
+  const f=await app(t),setup=await sequenceControlFixture(f,{fullFrame:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1280,height:900}});
@@ -22,6 +22,11 @@ test('scene production shows six sequential steps and each step opens its worksp
   assert.equal(await pressed('Reference Artwork'),'true');
   await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
   assert.equal(await pressed('Artwork & Keyframes'),'true');
+  // Thumbnails carry their time in the shot; the AI review opens only on request.
+  const labels=await page.locator('.scene-assets-grid .frame-n').allInnerTexts();
+  assert.ok(labels.length>0,'the gallery lists frames');
+  assert.ok(labels.every(text=>/^Frame \d+ · [\d.]+ s$/.test(text.trim())),JSON.stringify(labels));
+  assert.equal(await page.locator('.scene-assets-grid details.frame-review').first().evaluate(el=>el.open),false);
   assert.equal(await pressed('Reference Artwork'),'false');
   await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   assert.equal(await pressed('Motion & Animation'),'true');
