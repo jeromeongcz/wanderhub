@@ -136,4 +136,21 @@ test('manual and edited scripts require confirmation and survive a failed genera
   assert.ok(after.history.some(item=>item.version===saved.version));
   assert.deepEqual(artwork(),beforeArtwork);
   assert.equal(snapshot(),beforeSnapshot);
+
+  await page.setViewportSize({width:1440,height:800});
+  await page.getByRole('button',{name:'Approve Script',exact:true}).click();
+  await page.getByRole('tab',{name:/Visual Identity/}).and(page.locator('[aria-selected="true"]')).waitFor();
+  const actions=page.getByRole('region',{name:'Creative plan actions'});
+  const artDirection=page.getByText('Project Art Direction',{exact:true}).locator('..');
+  for(const width of [1024,1738]){
+    await page.setViewportSize({width,height:800});
+    const layout=await actions.evaluate((footer,art)=>{
+      const bounds=footer.getBoundingClientRect();
+      return {position:getComputedStyle(footer).position,belowArt:bounds.top>=art.getBoundingClientRect().bottom,
+        fits:footer.scrollWidth<=footer.clientWidth};
+    },await artDirection.elementHandle());
+    assert.deepEqual(layout,{position:'relative',belowArt:true,fits:true},`Visual Identity at ${width}px`);
+  }
+  await actions.getByRole('button',{name:'Approve all visual specifications'}).click();
+  await actions.getByRole('button',{name:'Save Visual Identity'}).click();
 });
