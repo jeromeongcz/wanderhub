@@ -564,7 +564,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating action visibility','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
     </header>
     {statsSlot?createPortal(stats,statsSlot):stats}
-    {!reviewOnly&&sheet&&actionSlot&&createPortal(<><button type="button" className="primary v2-primary-action" disabled={primaryAction.disabled} onClick={primaryAction.run}>{primaryAction.label}</button>{error&&<button type="button" className="v2-feedback-link" onClick={()=>productionRoot.current?.querySelector('[data-production-error]')?.scrollIntoView({block:'center',behavior:'auto'})}>See production error</button>}</>,actionSlot)}
+    {!reviewOnly&&sheet&&actionSlot&&createPortal(<><button type="button" className="primary v2-primary-action" disabled={primaryAction.disabled} onClick={primaryAction.run}>{primaryAction.label}</button>{error&&<button type="button" className="v2-feedback-link" aria-label="See production error" title="See production error" onClick={()=>productionRoot.current?.querySelector('[data-production-error]')?.scrollIntoView({block:'center',behavior:'auto'})}><CircleAlert size={16} aria-hidden="true"/><span>See production error</span></button>}</>,actionSlot)}
     {!reviewOnly&&<>
       <div className="seq-tabs">
         <div className="seq-views is-steps" aria-label="Production workspaces">{workspaceSteps.map(({id,label,Icon})=>
