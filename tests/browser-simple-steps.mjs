@@ -30,6 +30,10 @@ test('scene production shows six sequential steps and each step opens its worksp
   assert.equal(await pressed('Motion & Animation'),'false');
   await panel.getByRole('button',{name:'Preview & Approval',exact:true}).click();
   assert.equal(await pressed('Preview & Approval'),'true');
+  // Jobs and progress sit behind a disclosure that stays closed while nothing is running.
+  const jobs=page.locator('details.production-jobs');
+  await jobs.waitFor({state:'attached'});
+  assert.equal(await jobs.evaluate(el=>el.open),false);
   // Planning is not duplicated here: the step opens Creative Studio, where the shots are planned.
   await panel.getByRole('button',{name:'Scene & Shot Planning',exact:true}).click();
   await page.locator('.stepper button[aria-current=step]').filter({hasText:'Creative Studio'}).waitFor();
