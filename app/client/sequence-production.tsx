@@ -243,7 +243,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const artworkDone=activeArtworkJob?.done,artworkTotal=activeArtworkJob?.total;
   const artworkValue=!artworkAction&&!referenceAction&&typeof artworkDone==='number'&&typeof artworkTotal==='number'&&artworkTotal>1
     ?Math.max(0,Math.min(100,Math.round(artworkDone/artworkTotal*100))):undefined;
-  useEffect(()=>{onWorkChange?.(artworkLabel?{label:artworkLabel,value:artworkValue}:null);},[artworkLabel,artworkValue,onWorkChange]);
+  // The global StepBar mirrors every actual local operation, not just artwork preparation.
+  const activeValue=active&&typeof active.done==='number'&&typeof active.total==='number'&&active.total>0?Math.min(100,Math.max(0,Math.round(100*active.done/active.total))):undefined;
+  const operationLabel=artworkLabel||work||(localCheck.loading?'Checking local capabilities':active?.stage??'');
+  const operationValue=artworkLabel?artworkValue:work||localCheck.loading?undefined:activeValue;
+  useEffect(()=>{onWorkChange?.(operationLabel?{label:operationLabel,value:operationValue}:null);},[operationLabel,operationValue,onWorkChange]);
   useEffect(()=>()=>onWorkChange?.(null),[onWorkChange]);
   const jobsKey=[...relevant.slice(0,4),...relevant.slice(4).filter(j=>j.state==='running'||j.state==='queued')].map(j=>[j.id,j.state]).join('|');
   // Reload for newly saved drafts and for creative plan changes (planVersion), not on every sampling step of a running job.
@@ -367,12 +371,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   }
   function previewSelectedMovement(){
     const q=chosenShot;if(!q)return;
-    setView('Animation');setTab('Scene Preview');
+    setAudioFocus(false);setView('Animation');setTab('Scene Preview');
     void act('Assembling movement preview','/preview',{shotId:q.id,all:false},true);
   }
   function inspectShotComposition(){
     const q=chosenShot??scopedShots[0];if(!q)return;
-    setView('Animation');setTab('Scene Preview');
+    setAudioFocus(false);setView('Animation');setTab('Scene Preview');
     void act('Inspecting shot composition','/preview',{shotId:q.id,composition:true,all:false},true);
   }
   const scopeFrames=new Set(rows.map(r=>r.fingerprint));
@@ -384,34 +388,39 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const sceneReferenceReadiness=(sheet?.referenceReadiness??[]).filter(r=>r.frames.some(key=>sceneReferenceFrames.has(key)));
   const requiredSceneIds=new Set(sceneReferenceReadiness.flatMap(r=>r.id?[r.id]:[]));
   const referenceStage=view==='Visuals'&&tab==='References';
+  const referenceActionScope:Scope=referenceStage?(scene&&!showAllReferences?{sceneId:scene}:{}):scope;
+  const displayRefNeeds=referenceStage?(sheet?.referenceNeeds??[]).filter(r=>showAllReferences||!scene||r.frames.some(key=>sceneReferenceFrames.has(key))):refNeeds;
+  const displayReferenceReadiness=referenceStage?(showAllReferences||!scene?(sheet?.referenceReadiness??[]):sceneReferenceReadiness):referenceReadiness;
   const galleryReferences=scene&&referenceStage&&!showAllReferences&&sheet?.referenceReadiness?sheet.references.filter(r=>requiredSceneIds.has(r.id)||referenceFocus.includes(r.id)):(sheet?.references??[]);
-  const referenceCounts=Object.fromEntries((['missing','outdated','review','failed','approved'] as const).map(stage=>[stage,referenceReadiness.filter(r=>r.stage===stage).length]));
+  const referenceCounts=Object.fromEntries((['missing','outdated','review','failed','approved'] as const).map(stage=>[stage,displayReferenceReadiness.filter(r=>r.stage===stage).length]));
   // Scoped reference batches: Generate all missing covers every kind; the selector narrows the single action and More actions.
   // With nothing selected, the batch covers every project reference, the same list the cards show. Otherwise it covers what the selected shots require.
   // Shared identities are approved on their owner's card, so they are not batch items.
   const projectReferenceRows=(sheet?.references??[]).filter(r=>!r.identity_source).map(r=>({key:r.id,kind:r.kind,name:r.name,stage:r.referenceStatus??'missing'}));
   const sceneReferenceRows=(referenceStage?sceneReferenceReadiness:referenceReadiness).flatMap(r=>r.id?[{key:r.id,kind:r.kind,name:r.name,stage:r.stage}]:[]);
-  const batchRows=scopeKind==='project'||referenceStage&&showAllReferences?projectReferenceRows:sceneReferenceRows;
+  const batchRows=[...new Map((scopeKind==='project'||referenceStage&&(showAllReferences||!scene)?projectReferenceRows:sceneReferenceRows).map(row=>[row.key,row])).values()];
   const allCounts=batchCounts(batchRows,'required'),scopedCounts=batchCounts(batchRows,refKind);
   const referenceKindLabel={required:'required',background:'environment',character:'character',object:'object'} as const;
   const referenceScopeName={required:'Required',background:'Environments',object:'Objects',character:'Characters'} as const;
-  const outsideBatch=scopeKind==='project'?[]:referencesOutsideScope(sheet?.references??[],sceneReferenceRows,refKind);
+  const outsideBatch=scopeKind==='project'||referenceStage&&(showAllReferences||!scene)?[]:referencesOutsideScope(sheet?.references??[],sceneReferenceRows,refKind);
   const refLabel={'review':'Needs approval','missing':'Needs an image','outdated':'Needs an updated image',failed:'Failed: retry or replace',approved:'Approved'};
   // Choosing a batch only records its exact keys. Nothing runs until the user starts it.
   function askBatch(mode:ReferenceBatchMode,scope:ReferenceScope=refKind){
-    if(busy)return;
+    if(queueBusy)return;
     const batch=referenceBatch(batchRows,scope,mode);
     if(!batch.count){setError('');setStatus('No missing references in this selection. Existing drafts and approved references were kept.');return;}
     setRefBatch(batch);
   }
   // Confirmed batch: the same prompt inspection and generation path the reference cards use, so any project reference can run.
   function startBatch(batch:NonNullable<typeof refBatch>){
+    const current=referenceBatch(batchRows,batch.scope,batch.mode);
+    if(queueBusy||current.keys.length!==batch.keys.length||current.keys.some(k=>!batch.keys.includes(k))||current.keys.some(k=>pendingImages.has(k))){setRefBatch(null);setError('Reference batch changed or contains an active job. Review the current selection before confirming again.');return;}
     setRefBatch(null);
-    setReferenceInspect(batch.keys);
+    setReferenceInspect(current.keys);
   }
   function showDraftCards(){
     setReferenceFocus(batchRows.filter(r=>r.stage==='review').map(r=>r.key));
-    setTab('References');
+    setView('Visuals');setTab('References');
   }
   const overBudget=sheet?.budget!=null&&readyMissing>0&&sheet.assets.length-sheet.summary.missing+readyMissing>sheet.budget;
   const scopeHelp=!online?'Reconnect to WanderHub to generate artwork.':active?(active.imagegen?'Images are generating. New requests wait their turn in the queue.':'A local production job is running.'):overBudget?'This selection exceeds the saved image budget. Select a smaller scope or update the budget in Creative Studio.':
@@ -482,6 +491,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const workspaceSteps=[{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Scene Preview & Approval',Icon:Film}] as const;
   const stepPressed=(id:string)=>id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
   function openStep(id:string){
+    // Keep scene and shot selection, but clear filters belonging to a different production workspace.
+    if(id!==activeWorkspace){setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});setRefBatch(null);setError('');setStatus('');}
     if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
     setAudioFocus(false);show(id);
   }
@@ -497,7 +508,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const makePreview=()=>void act('Assembling preview','/preview',{...previewSelection,composition:reviewOnly,...(reviewOnly?{titles:readTitles(project.id)}:{})},true);
   const actions=view==='Visuals'?[]:['Generate Motion','Review & Approval','Scene Assets'];
   const scopeReady=sheet?.approvals.shots.filter(q=>scopedShots.some(s=>s.id===q.id))??[];
-  const blockedApproval=busy||!preview||!!preview.actionWarnings?.length||!scopeReady.some(q=>q.ready&&!q.approved)||scopeReady.some(q=>!q.approved&&!q.scenePlanApproved)||!!(scene||shot)&&scopeReady.some(q=>!q.ready);
+  const blockedApproval=busy||!preview?.reviewVersions||!!preview.actionWarnings?.length||!scopeReady.some(q=>q.ready&&!q.approved)||scopeReady.some(q=>!q.approved&&!q.scenePlanApproved)||!!(scene||shot)&&scopeReady.some(q=>!q.ready);
   const approveSelection=()=>void act('Approving shot versions','/approve-shots',{sceneId:scene||undefined,shotId:shot||undefined,fps,expectedVersions:preview?.reviewVersions??undefined});
   const approvedFrames=approved,withImage=rows.filter(a=>a.lifecycle.hasArtwork).length;
 
@@ -566,15 +577,15 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </div>
         </aside>
         <div className="selection-column selection-references" aria-label="References">
-          {!!refNeeds.length&&<details className="reference-attention-list" open={refNeeds.length<=3}><summary className="reference-attention" role="status"><CircleAlert size={16}/><strong>{refNeeds.length} {refNeeds.length===1?'reference requires':'references require'} attention</strong></summary>
+          {!!displayRefNeeds.length&&<details className="reference-attention-list" open={displayRefNeeds.length<=3}><summary className="reference-attention" role="status"><CircleAlert size={16}/><strong>{displayRefNeeds.length} {displayRefNeeds.length===1?'reference requires':'references require'} attention</strong></summary>
           <ul className="sequence-reference-blockers" aria-label="Required references">
-            {refNeeds.map(r=><li key={r.key}><button type="button" disabled={busy} className="reference-review-link" onClick={()=>{
+            {displayRefNeeds.map(r=><li key={r.key}><button type="button" disabled={busy} className="reference-review-link" onClick={()=>{
               if(r.id){setReferenceFocus([r.id]);setTab('References');setError('');setStatus('');}
-              else void act('Finding required references','/production-assets',{...scope,reviewFirst:true});
+              else void act('Finding required references','/production-assets',{...referenceActionScope,reviewFirst:true});
             }}><span className="reference-review-identity"><strong>{r.name}</strong><small>{r.kind==='background'?'Environment':r.kind==='character'?'Character':'Object'}</small></span>
               <span className={'reference-state reference-state-'+r.stage}>{r.stage==='review'?'Needs approval':r.stage==='outdated'?'Outdated':r.stage==='failed'?'Failed':'Missing'}</span></button></li>)}
           </ul></details>}
-          {!!refNeeds.length&&<button type="button" disabled={busy} onClick={()=>void act('Finding required references','/production-assets',{...scope,reviewFirst:true})}>Review required references</button>}
+          {!!displayRefNeeds.length&&<button type="button" disabled={busy} onClick={()=>void act('Finding required references','/production-assets',{...referenceActionScope,reviewFirst:true})}>Review required references</button>}
           {!!refNeeds.length&&overBudget&&<small>{scopeHelp}</small>}
         <div className="selection-step reference-selection-actions" role="group" aria-label="Reference tools">
           <h4>References</h4>
@@ -587,7 +598,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             {(['required','background','object','character'] as const).map(kind=>{const c=batchCounts(batchRows,kind);return <button key={kind} type="button" className="reference-scope-option" aria-pressed={refKind===kind} disabled={queueBusy} onClick={()=>{setRefKind(kind);setRefBatch(null);}}><strong>{referenceScopeName[kind]}</strong><small>{c.missing} missing · {c.drafts} to review · {c.all} total</small></button>;})}
           </div>
           <button type="button" className="primary" disabled={queueBusy||!scopedCounts.missing} onClick={()=>askBatch('missing')}>{scopedCounts.missing?`Generate ${scopedCounts.missing} missing ${referenceKindLabel[refKind]} ${scopedCounts.missing===1?'reference':'references'}`:`Nothing missing in ${referenceScopeName[refKind]}`}</button>
-          {!!outsideBatch.length&&<p className="muted">{outsideBatch.length} {outsideBatch.length===1?'reference shown is':'references shown are'} outside this batch: {outsideBatch.map(r=>r.name).join(', ')}.</p>}
+          {!!outsideBatch.length&&<details><summary>{outsideBatch.length} reference{outsideBatch.length===1?'':'s'} outside this batch</summary><p className="muted">{outsideBatch.map(r=>r.name).join(', ')}.</p></details>}
           {refBatch&&<section className="form reference-batch-confirm" role="region" aria-label="Confirm reference batch">
             <h4>{refBatch.mode==='regenerate'?'Regenerate':refBatch.mode==='outdated'?'Update outdated':'Generate missing'} {referenceKindLabel[refBatch.scope]} references?</h4>
             <ul>{refBatch.names.map(name=><li key={name}>{name}</li>)}</ul>
@@ -627,9 +638,9 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </div>
         </div>
       </section>}
-      {work&&(!artworkAction||!onWorkChange)&&<Progress label={work} done={upload?.done} total={upload?.total}/>}
+      {work&&<Progress label={work} done={upload?.done} total={upload?.total}/>}
       {active&&<div className="sequence-job-row">
-        {activePreparation&&onWorkChange?<small className="muted">Progress is shown in the bottom bar.</small>:<Progress label={active.stage} done={active.done} total={active.total}/>}
+        <Progress label={active.stage} done={active.done} total={active.total}/>
         <button type="button" disabled={!!work} onClick={()=>void cancelProductionJob(active.id)}>Cancel job</button>
       </div>}
       {status&&<p role="status">{status}</p>}
@@ -782,10 +793,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </>}
         {tab==='References'&&<>
           <div className="reference-workflow-banner">
-            <div><strong>{refNeeds.length?'References needed for '+scopeTitle:'References ready for '+scopeTitle}</strong>
-              <p>{refNeeds.length?'Create or choose the required references below, then approve them. This won’t start artwork generation.':'Use the Generate button above when you’re ready to make artwork.'}</p></div>
-            {(!!referenceFocus.length||!!scene&&!showAllReferences)&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(true);}}>Show all references</button>}
-            {scene&&showAllReferences&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(false);}}>Show only scene references</button>}
+            <div><strong>{showAllReferences||!scene?'Project reference artwork':(planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene')+' · Reference artwork'}</strong>
+              <p>{displayRefNeeds.length?'Create or choose the required references below, then approve them. This won’t start artwork generation.':'Review reference artwork, then open Artwork & Keyframes when you are ready.'}</p></div>
+            {(!!referenceFocus.length||!!scene&&!showAllReferences)&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(true);setRefBatch(null);}}>Show all references</button>}
+            {scene&&showAllReferences&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(false);setRefBatch(null);}}>Show only scene references</button>}
             {scene&&!showAllReferences&&!galleryReferences.length&&<small>No linked reference images in this scene. Check any unresolved requirements above.</small>}
             <ArtworkReview projectId={project.id} scene="" jobs={jobs} busy={reviewBusy} generateBusy={queueBusy} pending={pendingImages} version={sheet} only="references" toolbarOnly labels={false}
               batchLines={()=>[]} onBatchRedo={()=>{}} frameInspector={()=>null}/>
@@ -988,7 +999,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           </li>)}</ul></li>)}</ol></details>}
         {preview&&<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format}/>}
         {!reviewOnly&&scopeReady.some(q=>!q.approved&&!q.scenePlanApproved)&&<p className="muted" role="status">Approve this scene's shot plan in Creative Studio before approving its shots. Approved shots keep their approval.</p>}
-        {!reviewOnly&&<div className="v2-readiness" aria-label="Scene readiness"><h4>Production readiness</h4><p><strong>{scopeReady.filter(q=>q.scenePlanApproved).length}/{scopeReady.length}</strong> shot plans approved</p><p><strong>{approved}/{rows.length}</strong> artwork requirements approved</p><p><strong>{displayAudio.filter(a=>a.hasAudio).length}/{displayAudio.length}</strong> audio cues available</p><p><strong>{scopeReady.filter(q=>q.ready||q.approved).length}/{scopeReady.length}</strong> shots technically ready</p><p className="muted">Technical readiness does not prove visual continuity or intended movement. Review actual playback before approving.</p></div>}
+        {!reviewOnly&&<div className="v2-readiness" aria-label="Scene readiness"><h4>Production readiness</h4><p><strong>{scopeReady.filter(q=>q.scenePlanApproved).length}/{scopeReady.length}</strong> shot plans approved</p><p><strong>{approved}/{rows.length}</strong> artwork requirements approved</p><p><strong>{displayAudio.filter(a=>a.hasAudio).length}/{displayAudio.length}</strong> audio cues available</p><p><strong>{scopeReady.filter(q=>q.ready||q.approved).length}/{scopeReady.length}</strong> shots technically ready</p><p className="muted">Technical readiness does not prove visual continuity or intended movement. Review actual playback before approving.</p>{blockedApproval&&<p role="status">{busy?'Wait for the current operation to finish.':!preview?.reviewVersions?'Assemble a current shot or scene preview before approving.':preview.actionWarnings?.length?'Resolve action timing warnings first.':scopeReady.some(q=>!q.approved&&!q.scenePlanApproved)?'Approve the relevant shot plans in Creative Studio first.':scopeReady.some(q=>!q.ready)?'Resolve the shot readiness blockers listed below.':'No new shot versions are waiting for approval.'}</p>}</div>}
         {!reviewOnly&&<button type="button" className="primary" disabled={blockedApproval} onClick={approveSelection}>{shot?'Approve selected shot':scene?'Approve selected scene':'Approve all ready shots'}</button>}
         <ol className="seq-shots">{scopeReady.map(q=><li key={q.id}><strong>{scopedShots.find(s=>s.id===q.id)?.title}</strong> · <span className={'vi-pill '+(q.approved?'approved':q.ready?'locked':'')}>{q.approved?'Approved':q.ready?'Ready to review':q.reason}</span></li>)}</ol>
       </>}
