@@ -38,8 +38,8 @@ Reports and MP4s are written to `workspace/benchmarks/`. The smaller variants in
 - Target Mac export timing and an equivalent-quality side-by-side token/image/quality comparison to Wander Studio were not measured. No savings percentage is claimed. A review gate is not marked done merely because a branch or a fixture exists.
 
 ## Review stack
-- [Phase 0 PR #1](https://github.com/jeromeongcz/Wanderer/pull/1), [Phase 1 PR #2](https://github.com/jeromeongcz/Wanderer/pull/2), [Phase 2 draft PR #3](https://github.com/jeromeongcz/Wanderer/pull/3)
-- [Phase 3 PR #4](https://github.com/jeromeongcz/Wanderer/pull/4), [Phase 4 PR #5](https://github.com/jeromeongcz/Wanderer/pull/5), [Phase 5 PR #6](https://github.com/jeromeongcz/Wanderer/pull/6)
-- [Phase 6 PR #7](https://github.com/jeromeongcz/Wanderer/pull/7), [Phase 7 PR #8](https://github.com/jeromeongcz/Wanderer/pull/8), [Phase 8 PR #9](https://github.com/jeromeongcz/Wanderer/pull/9), [Phase 9 PR #10](https://github.com/jeromeongcz/Wanderer/pull/10)
+- [Phase 0 PR #1](https://github.com/jeromeongcz/wanderhub/pull/1), [Phase 1 PR #2](https://github.com/jeromeongcz/wanderhub/pull/2), [Phase 2 draft PR #3](https://github.com/jeromeongcz/wanderhub/pull/3)
+- [Phase 3 PR #4](https://github.com/jeromeongcz/wanderhub/pull/4), [Phase 4 PR #5](https://github.com/jeromeongcz/wanderhub/pull/5), [Phase 5 PR #6](https://github.com/jeromeongcz/wanderhub/pull/6)
+- [Phase 6 PR #7](https://github.com/jeromeongcz/wanderhub/pull/7), [Phase 7 PR #8](https://github.com/jeromeongcz/wanderhub/pull/8), [Phase 8 PR #9](https://github.com/jeromeongcz/wanderhub/pull/9), [Phase 9 PR #10](https://github.com/jeromeongcz/wanderhub/pull/10)
 
 All phase PRs target `develop`; the final feature branch is the integrated preview for review, not a merge to `develop` or `main`. Do not merge all stacked PRs independently without checking which commits have already landed.

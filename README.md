@@ -1,6 +1,6 @@
 # WanderHub
 
-> Based on the Wanderer application, imported from [jeromeongcz/Wanderer](https://github.com/jeromeongcz/Wanderer) at commit 852f1ab for the scene-first production enhancement. Phase 0 import: not yet validated by build or tests.
+> Based on the Wanderer application, imported from [jeromeongcz/Wanderer](https://github.com/jeromeongcz/Wanderer) at commit 852f1ab for the scene-first production enhancement. Typecheck, build and the unit and browser suites run in [CI](.github/workflows/ci.yml).
 
 AI Cinematic Video Studio — a separate, video-first project focused on high-quality storytelling, simple production and efficient AI usage.
 
@@ -22,7 +22,7 @@ Support original short stories and series, magic and superpowers, folklore, myst
 
 ## Run the local studio
 
-Requires Node.js 24 or newer. Install and start from this repository:
+Requires Node.js 24 or newer (CI runs Node 24). Check with `node -v`: on the Mac mini a new shell can find an older `node` first, such as Node 22, which does not match the declared requirement. Use Node 24 or newer, for example Homebrew `node@25` at `/opt/homebrew/opt/node@25/bin`. Install and start from this repository:
 
 ```sh
 npm ci
