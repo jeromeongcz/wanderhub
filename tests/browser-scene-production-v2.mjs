@@ -116,12 +116,13 @@ test('mobile reference headings stay readable and production dock stays compact 
       const box=el.getBoundingClientRect(),rect=selector=>el.querySelector(selector).getBoundingClientRect();
       const back=rect('.plan-bar-back'),primary=rect('.v2-primary-action'),next=rect('.plan-bar-continue'),status=rect('.plan-bar-status');
       return {height:box.height,width:box.width,left:box.left,right:box.right,back:back.width,next:next.width,
-        primary:primary.width,aligned:Math.abs(back.y+back.height/2-primary.y-primary.height/2)<3&&Math.abs(next.y+next.height/2-primary.y-primary.height/2)<3,statusHeight:status.height,
+        primary:primary.width,primaryHeight:primary.height,statusHeight:status.height,
         viewport:document.documentElement.clientWidth,pageWidth:document.documentElement.scrollWidth};
     });
     assert.ok(m.height<=120,'dock exceeds 120 CSS px at '+width+': '+JSON.stringify(m));
-    assert.ok(m.aligned,'navigation and primary action must share one row');
-    assert.ok(m.back>=44&&m.next>=44&&m.primary>=88,'touch targets must stay usable');
+    assert.equal(m.back,0,'mobile dock must not show redundant Back navigation');
+    assert.equal(m.next,0,'mobile dock must not show redundant Next navigation');
+    assert.ok(m.primary>=m.width-65&&m.primaryHeight>=44,'primary action must fill the compact dock and remain tappable');
     assert.ok(m.statusHeight<=36,'long progress status must not grow the dock');
     assert.ok(m.left>=-1&&m.right<=m.viewport+1&&m.pageWidth<=m.viewport+2,'no horizontal overflow');
     const ref=await card.evaluate(el=>{
