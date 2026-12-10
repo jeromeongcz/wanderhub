@@ -1,3 +1,8 @@
+## Creative Studio — Scene & Shot Planning layout (2026-12-11)
+
+- The header brings scene progress and confirmation counts together. The selected scene groups approval, generation and saved-response reuse. The All scenes card groups batch generation and local confirmation. Cards stack on narrow screens, and scene warnings sit in a bordered panel.
+- Typecheck, production build and the focused Chrome regression passed. The test verified action placement, desktop columns and phone stacking without horizontal overflow. No live AI request was used.
+
 ## Scene & Shot Planning — constrain generated identity references (2026-12-11)
 
 - Each scene request supplies the provider with explicit choices for cast, props, speakers, visible subjects, primary references, subject overrides and movement subjects. Single-scene requests and each scene in a batch use the same constraints. The saved plan and approved script remain authoritative during validation.

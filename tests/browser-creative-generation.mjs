@@ -180,4 +180,21 @@ test('manual and edited scripts require confirmation and survive a failed genera
   for(const name of ['Generate missing scenes','Regenerate all scenes','Generate selected scene','Approve all scenes']){
     await assertFilled(page.getByRole('button',{name,exact:true}));
   }
+  const scenePlan=page.getByRole('region',{name:'Scenes & Shots',exact:true});
+  const selectedScene=scenePlan.getByRole('region',{name:'Selected scene plan approval'});
+  const allScenes=scenePlan.getByRole('region',{name:'All scenes'});
+  await selectedScene.getByRole('button',{name:'Generate selected scene'}).waitFor();
+  await selectedScene.getByRole('button',{name:'Reuse saved response for selected scene'}).waitFor();
+  await allScenes.getByRole('button',{name:'Generate missing scenes'}).waitFor();
+  const panelPosition=async()=>({
+    selected:await selectedScene.boundingBox(),
+    all:await allScenes.boundingBox(),
+  });
+  const desktop=await panelPosition();
+  assert.ok(desktop.all.x>=desktop.selected.x+desktop.selected.width);
+  assert.ok(Math.abs(desktop.all.y-desktop.selected.y)<1);
+  await page.setViewportSize({width:390,height:844});
+  const phone=await panelPosition();
+  assert.ok(phone.all.y>=phone.selected.y+phone.selected.height);
+  assert.ok(await scenePlan.evaluate(el=>el.scrollWidth<=el.clientWidth));
 });
