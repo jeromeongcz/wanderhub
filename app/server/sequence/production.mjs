@@ -10,6 +10,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {describeFrame} from './prepare.mjs';
+import {defaultSound} from '../../shared/sound.ts';
+import {musicPlan,sceneSoundCues,speechIntervals} from '../export/master-audio.mjs';
 import {CreativeError} from '../creative/providers.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingGate} from './opening-gate.mjs';
@@ -1096,9 +1098,25 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
     return {shots:pinned.shots,pending};
   }
+  // The audio of the master video as the composition editor shows it (approved master): lanes for speech, sound effects,
+  // scene sound and music. The rules are the export's rules, so what the editor shows is what the export plays.
+  function masterAudioView(projectId,shots){
+    const entries=[];let at=0;
+    for(const q of shots){
+      entries.push({start:at,seconds:q.seconds,sceneId:q.sceneId,sequence:{audio:q.audio.map(t=>({kind:t.kind,start:t.start,duration:t.duration}))}});
+      at+=q.seconds;
+    }
+    const seconds=at;
+    const assetOf=x=>get('SELECT id,mime FROM assets WHERE id=?',x)??{id:x,mime:'audio/wav'};
+    const {sceneSound,music}=masterSoundFor(projectId,entries,assetOf);
+    const cues=entries.flatMap(e=>e.sequence.audio.map(t=>({kind:t.kind,start:e.start+t.start,duration:t.duration})));
+    const sceneCues=sceneSoundCues(entries,sceneSound,seconds).map(c=>({slot:c.slot,start:c.start,duration:c.duration}));
+    const musicSegments=music?musicPlan(entries,seconds,music,'music').map(s=>({start:s.start,duration:s.duration,volume:s.volume})):[];
+    return {seconds,cues,sceneCues,music:musicSegments,hasMusic:!!music,speech:speechIntervals(entries)};
+  }
   function composition(id,{fps=outputRate(id)}={}){
     const row=compositionRow(id),master=masterShots(id,load(id,{fps}),fps),shots=master.shots;
-    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(shots),pending:master.pending,edits:row?.edits?JSON.parse(row.edits):null,
+    return {version:row?.version??0,stale:!!row?.edits&&row.basis!==basisOf(shots),pending:master.pending,edits:row?.edits?JSON.parse(row.edits):null,audio:masterAudioView(id,shots),
       shots:shots.map(q=>({id:q.id,title:q.title,seconds:q.seconds,layers:q.layers.map(l=>({id:l.id,kind:l.kind,start:l.start,end:l.end})),
         audio:q.audio.map(t=>({id:t.id,kind:t.kind,start:t.start,end:t.start+t.duration}))}))};
   }
@@ -1142,6 +1160,23 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const shots=scene?status.shots.filter(s=>s.sceneId===planId):status.shots;
     return shots.length&&shots.every(s=>s.approved)&& (scene||status.compose)?(scene?hash(shots.map(x=>x.fingerprint)):compositionSignature(id,shots)):null;
   }
+  // Master audio (Phase 3): scene sound (beds and effects) and the project's background music, for full-project exports only.
+  function masterSoundFor(projectId,scenes,asset){
+    const planIds=[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))];
+    const links=new Map(all('SELECT plan_id,scene_id FROM creative_scene_keys WHERE project_id=? AND present=1',projectId).map(r=>[r.plan_id,r.scene_id]));
+    const sceneSound={};
+    for(const planId of planIds){
+      const recordId=links.get(planId);
+      if(!recordId)continue;
+      const cfg=get('SELECT spec FROM scene_sound WHERE scene_id=?',recordId);
+      const spec=cfg?JSON.parse(cfg.spec):{...defaultSound};
+      const tracks=all('SELECT slot,asset_id,duration FROM sound_tracks WHERE scene_id=?',recordId).map(t=>({slot:t.slot,duration:t.duration,asset:asset(t.asset_id)}));
+      if(tracks.length)sceneSound[planId]={spec,tracks};
+    }
+    const row=get('SELECT * FROM project_music WHERE project_id=? ORDER BY created LIMIT 1',projectId);
+    const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out}}:null;
+    return {sceneSound,music};
+  }
   function exportSnapshot(id,opts){
     const fps=opts?.fps??outputRate(id),loaded=load(id,{fps}),status=approvalStatus(id,fps);
     let sceneId;
@@ -1155,11 +1190,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return a;
     };
     const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).map(q=>({
-      id:q.id,seconds:q.seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
+      id:q.id,sceneId:q.sceneId,seconds:q.seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
       sequence:{...q,layers:q.layers.map(l=>mapSequenceLayerFrames(l,f=>({...f,asset:asset(f.src)}))),
         audio:q.audio.map(t=>({...t,asset:asset(t.src)}))}
     }));
-    return {format:loaded.project.format,options:opts,scenes,sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
+    const masterSound=sceneId?null:masterSoundFor(id,scenes,asset);
+    return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
   }
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}
   async function close(){const tasks=[...active.values()];for(const x of tasks)x.controller.abort();await Promise.allSettled(tasks.map(x=>x.promise));}

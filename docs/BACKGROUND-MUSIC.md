@@ -140,3 +140,20 @@ Still not done, because they change the master export and the master timeline:
 - Phase 4 part 2: the audio timeline strip, and the preview with the same schedule.
 
 Both need the stabilization PRs (#13 to #23) merged to `main` and this branch rebased onto them (D2). Merging to `main` needs explicit approval, which has not been given. Browser and render checks remain pending memory recovery.
+
+## 13. Phase 3 (implemented: export wiring) and Phase 4 part 2 (audio lanes)
+
+Gate: the stabilization PRs (#13 to #18 and #20 to #23) were merged to `main` with approval. PR #19 (the postponed procedural CR-007 code) was left unmerged. This branch was rebased onto the updated `main`. Two conflicts came up and were resolved as instructed: the server entry point kept both the CR-002 lock line and the music instance line; the Video Production panel kept both the scene library and the music panel. Both are noted in the PR.
+
+**Export (full-project exports only).** `app/server/sequence/production.mjs` adds `masterSound` to the snapshot: scene sound per planning scene (beds and effects with their spec gains; voice excluded) and the project's background music (file id, duration, settings). Each timeline entry now carries its planning scene id. `app/server/export/native.mjs` stages those files, places scene sound on the master timeline (D3), builds the music segments from the same schedule as the preview would (D4: only narration and dialogue duck the music), and writes the audio elements on mixer tracks 3 (scene sound) and 5 (music). The music file is part of the snapshot, so changing the music changes the export fingerprint and the cache is not reused by mistake.
+
+**Audio lanes (Phase 4 part 2).** The composition response includes `audio`: speech, sound effects, scene sound and music on the master timeline, computed with the export's rules. The composition editor shows them as read-only lanes under the timeline strip.
+
+**Tests.** `tests/master-audio.test.mjs` (4 pass): speech selection, scene-sound grouping and clipping, no ducking from sound effects, and mixer track markup. Regression set (composition, sequence, approvals, workflow and music files): 65 pass, 1 voice skip. Typecheck passes.
+
+**Not verified.** No render has run, so the rendered audio (levels, sync, and that the master video contains the music and scene sound) is unchecked. The browser checks for the lanes and the panel are pending. Memory was at warning, so nothing was rendered.
+
+**Still open.**
+- Preview playback of the schedule in the player: the preview does not play the music or scene sound yet. The lanes show the timing; the preview needs its own playback path.
+- Scene sound in single-scene exports: only full-project exports carry master audio.
+- Timeline editing of the music (dragging loops or trims) is not part of Phase 4 part 2; the controls are in the panel.
