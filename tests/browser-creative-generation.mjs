@@ -151,6 +151,12 @@ test('manual and edited scripts require confirmation and survive a failed genera
     },await artDirection.elementHandle());
     assert.deepEqual(layout,{position:'relative',belowArt:true,fits:true},`Visual Identity at ${width}px`);
   }
+  const artPanel=artDirection.locator('..');
+  const refineArt=artPanel.getByRole('button',{name:'Refine visual guidance with AI'});
+  await artDirection.getByRole('heading',{name:'Project Art Direction'}).click();
+  await refineArt.waitFor();
+  assert.equal(await actions.getByRole('button',{name:'Refine visual guidance with AI'}).count(),0);
+  assert.equal(await artPanel.getByRole('button',{name:'Lock identity or style'}).isDisabled(),true);
   await actions.getByRole('button',{name:'Approve all visual specifications'}).click();
   await actions.getByRole('button',{name:'Save Visual Identity'}).click();
 });

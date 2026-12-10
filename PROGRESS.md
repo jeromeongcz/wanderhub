@@ -1,7 +1,7 @@
 ## Creative Studio — inline desktop actions (2026-12-11)
 
-- The Creative Studio action row sits below its workspace and wraps when controls need more room. The desktop row uses the same surface and border treatment as the surrounding editor.
-- Production build and the Chrome regression passed. At 1024 and 1738 pixels, the Visual Identity actions stayed below Project Art Direction and fit their container. Bulk approval and saving worked from the new row. The test used a simulated provider.
+- The Creative Studio action row sits below its workspace and wraps when controls need more room. The desktop row uses the same surface and border treatment as the surrounding editor. Visual Identity keeps bulk approval, save and navigation in the row. The revision status, AI refinement and lock controls sit inside Project Art Direction.
+- Typecheck, production build and the Chrome regression passed. At 1024 and 1738 pixels, the Visual Identity actions stayed below Project Art Direction and fit their container. Bulk approval and saving worked from the new row. The test used a simulated provider.
 
 ## Creative Studio — gate Next to Script Writing (2026-12-11)
 
