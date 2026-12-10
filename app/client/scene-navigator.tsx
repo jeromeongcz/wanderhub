@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { sceneStatus } from '../shared/scene-status.ts';
 export { sceneStatus };
 
 /** One shot in the approved plan, as the Scene Production sheet lists it. */
@@ -20,11 +19,13 @@ export function SceneNavigator({ shots, scenes, composed = false, scene, shot, d
   const planned: NavigatorScene[] = scenes ?? [...new Map<string, NavigatorScene>(shots.map(q => [q.sceneId, { id: q.sceneId, title: q.sceneTitle, planned: true, approved: true }])).values()];
   const groups = planned.map(s => {
     const own = shots.filter(q => q.sceneId === s.id);
-    return { id: s.id, title: s.title, shots: own, status: sceneStatus(s, own, composed), seconds: s.seconds ?? own.reduce((sum, q) => sum + q.seconds, 0) };
+    const approvedShots=own.filter(q=>q.approved).length;
+    const complete=s.planned&&s.approved&&own.length>0&&approvedShots===own.length;
+    return { id:s.id,title:s.title,shots:own,approvedShots,complete,status:complete?(composed?'Completed':'Shots approved'):!s.planned?'Not planned':!s.approved?'Plan awaiting approval':'In production',seconds:s.seconds??own.reduce((sum,q)=>sum+q.seconds,0) };
   });
   return <nav className={'scene-navigator' + (open ? '' : ' is-collapsed')} aria-label="Scene navigator">
     <div className="scene-navigator-head">
-      {open && <strong>Scenes</strong>}
+      {open && <div><strong>Scenes</strong><small className="muted">{groups.filter(g=>g.complete).length} of {groups.length} scenes · shots approved</small></div>}
       <button type="button" className="icon" aria-expanded={open} aria-controls="scene-navigator-list"
         aria-label={open ? 'Collapse scene list' : 'Expand scene list'} title={open ? 'Collapse scene list' : 'Expand scene list'}
         onClick={() => setOpen(value => !value)}>{open ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}</button>
@@ -36,7 +37,7 @@ export function SceneNavigator({ shots, scenes, composed = false, scene, shot, d
       {groups.map((group, index) => <div key={group.id} className="scene-nav-scene">
         <button type="button" aria-pressed={scene === group.id} aria-label={`Open scene ${group.title}`} disabled={disabled} onClick={() => onScene(group.id)}>
           <span className="scene-nav-number">{index + 1}</span>
-          <span><strong>{group.title}</strong><small>{group.shots.length} {group.shots.length === 1 ? 'shot' : 'shots'} · {group.seconds}s · {group.status}</small></span>
+          <span><strong>{group.title}</strong><small>{group.seconds}s · {group.status}</small>{group.shots.length>0&&<><small>{group.approvedShots}/{group.shots.length} shots approved</small><progress aria-label={group.title+' approved shots'} value={group.approvedShots} max={group.shots.length}/></>}</span>
         </button>
         {scene === group.id && group.shots.length > 0 && <ol className="scene-nav-shots" aria-label={`Shots in ${group.title}`}>
           {group.shots.map((q, position) => <li key={q.id}>
