@@ -1,6 +1,6 @@
 // Master video audio (Phase 3): background music and scene sound (sound effects and beds) placed on the master timeline.
 // Pure functions. The native export stages the files and calls these; the same schedule rules will drive the preview.
-import {musicSchedule} from '../../shared/music-schedule.ts';
+import {musicSchedule,SCHEDULE_DUCK_LEVEL} from '../../shared/music-schedule.ts';
 import {musicAudioMarkup,musicSegments} from '../../shared/music-markup.ts';
 import {placeSceneSound} from '../../shared/scene-sound-timing.ts';
 
@@ -48,10 +48,36 @@ export function sceneSoundCues(timeline,sceneSound,videoSeconds){
 
 /** Background music segments: the schedule of Phase 2, with ducking from narration and dialogue only. */
 export function musicPlan(timeline,videoSeconds,music,src){
+  // The trimmed span is what plays: from the start to the end (or the end of the file), looped when the loop is on.
+  const start=music.settings.trimStart??0,end=music.settings.trimEnd??music.duration,length=end-start;
+  if(!(length>0))return [];
   const schedule=musicSchedule({seconds:videoSeconds,speech:speechIntervals(timeline),track:{
-    duration:music.duration,gain:music.settings.gain,loop:music.settings.loop,duck:music.settings.duck,
+    duration:length,gain:music.settings.gain,loop:music.settings.loop,duck:music.settings.duck,
     fadeIn:music.settings.fadeIn,fadeOut:music.settings.fadeOut}});
-  return musicSegments(schedule,src);
+  // musicSegments' offset is the position on the video; the trim is the position in the file, so it is added to each media start.
+  return musicSegments(schedule,src).map(s=>({...s,mediaStart:+(s.mediaStart+start).toFixed(4)}));
+}
+
+/**
+ * Narration and dialogue ducking for one scene cue (a bed or a sound effect). The cue is split where speech starts and stops,
+ * and its volume drops to the ducking level while someone speaks. Adjacent pieces at the same volume are joined.
+ */
+export function duckCue(cue,speech){
+  const start=cue.start,end=cue.start+cue.duration;
+  const points=[...new Set([start,end,...speech.flatMap(s=>[s.start,s.end]).filter(x=>x>start&&x<end)])].sort((a,b)=>a-b);
+  const pieces=[];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    if(b-a<1e-6)continue;
+    const mid=(a+b)/2;
+    const talking=speech.some(s=>mid>=s.start&&mid<s.end);
+    const volume=+(talking?cue.volume*SCHEDULE_DUCK_LEVEL:cue.volume).toFixed(4);
+    const piece={...cue,start:a,duration:b-a,mediaStart:cue.mediaStart+(a-start),volume};
+    const last=pieces.at(-1);
+    if(last&&last.volume===volume&&Math.abs(last.start+last.duration-a)<1e-6){last.duration+=b-a;}
+    else pieces.push(piece);
+  }
+  return pieces;
 }
 
 /**
@@ -59,7 +85,8 @@ export function musicPlan(timeline,videoSeconds,music,src){
  * asset reference (the caller supplies the file source) and the music segments with the music file's source left to the caller.
  */
 export function masterAudioPlan({timeline,masterSound,videoSeconds}){
-  const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds);
+  const speech=speechIntervals(timeline);
+  const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds).flatMap(cue=>duckCue(cue,speech));
   const music=masterSound.music;
   const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id):[];
   return {sceneCues,music:segments,musicAsset:music?.asset??null};

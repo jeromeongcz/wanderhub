@@ -2,6 +2,15 @@
 
 Read-only check of the local workspace: 0 approved creative plans, so 0 projects need timing correction. Recorded in `docs/MIGRATION-SPEECH-OVERFLOW-REPORT.md`.
 
+## Titles in the preview, music trims, scene-audio ducking (2026-12-10) — branch feature/music-mixing-titles
+
+Status: built; draft; not merged. Browser checks and renders not run. Record: `docs/FEATURES-TITLES-TRIMS-MIXING.md`.
+
+- Titles: one shared per-project setting for the export and the preview; the preview runs the cards on the export's clock.
+- Music: start and end trims (migration v5), loop inside the trimmed span.
+- Mixing: scene beds and sound effects duck under narration and dialogue, in export and preview.
+- Tests: music-trims-titles 4 pass; master-audio, background-music, sequence, export and gate suites pass; typecheck passes.
+
 ## Creative Studio stepper validation, Phases 3 and 4: navigation and server enforcement (2026-12-10) — branch feature/stepper-enforcement-navigation
 
 Status: implemented; stopped at the review gate. Not merged. Browser checks not run.

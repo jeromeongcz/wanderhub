@@ -34,13 +34,13 @@ test('the migration adds the music table and keeps existing rows',async t=>{
   raw.exec('DROP TABLE project_music; PRAGMA user_version=3;');
   raw.close();
   const upgraded=createStore(file);
-  assert.equal(upgraded.get('PRAGMA user_version').user_version,4);
+  assert.equal(upgraded.get('PRAGMA user_version').user_version,5);
   assert.equal(upgraded.get("SELECT title FROM projects WHERE id='p1'").title,'Keep me');
   assert.ok(upgraded.get("SELECT name FROM sqlite_master WHERE type='table' AND name='project_music'"));
   upgraded.close();
   // Running the migration again changes nothing.
   const again=createStore(file);
-  assert.equal(again.get('PRAGMA user_version').user_version,4);
+  assert.equal(again.get('PRAGMA user_version').user_version,5);
   assert.equal(again.get("SELECT COUNT(*) AS n FROM projects").n,1);
   again.close();
 });
@@ -73,7 +73,7 @@ test('upload validates the file, detects its duration and applies the default se
   assert.equal(body.name,'score.wav');
   assert.equal(body.mime,'audio/wav');
   assert.ok(Math.abs(body.duration-1)<.1,`duration ${body.duration}`);
-  assert.deepEqual(body.settings,{gain:0.25,loop:true,duck:true,fadeIn:1,fadeOut:2});
+  assert.deepEqual(body.settings,{gain:0.25,loop:true,duck:true,fadeIn:1,fadeOut:2,trimStart:0,trimEnd:null});
   const refused=[
     await uploadMusic(f,id,Buffer.from('plain text, not audio, nothing to hear here'),{name:'notes.wav'}),
     await uploadMusic(f,id,synthAmbience(1),{contentType:'text/plain'}),
@@ -103,7 +103,7 @@ test('settings persist across a restart and changes apply to the saved track',as
   await f.stop();
   await f.restart();
   const after=(await f.get('/projects/'+id+'/music')).body;
-  assert.deepEqual(after.settings,{gain:0.5,loop:false,duck:true,fadeIn:2,fadeOut:2});
+  assert.deepEqual(after.settings,{gain:0.5,loop:false,duck:true,fadeIn:2,fadeOut:2,trimStart:0,trimEnd:null});
 });
 
 test('replacing the track swaps the file, keeps the settings and removes the old file',async t=>{

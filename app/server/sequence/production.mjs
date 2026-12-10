@@ -1055,6 +1055,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     invalidate(id);publish();return {sequenceId:seq.id};
   }
+  // A title card in the preview: the same limits as the export (up to 120 characters, 1 to 6 seconds). Empty text means no card.
+  function previewTitle(raw,name){
+    if(raw===undefined||raw===null)return {text:'',seconds:2.5};
+    const text=typeof raw.text==='string'?raw.text.trim():null;
+    if(text===null||text.length>120||typeof raw.seconds!=='number'||!Number.isFinite(raw.seconds)||raw.seconds<1||raw.seconds>6)throw err(400,`Use an ${name} title of up to 120 characters and 1 to 6 seconds.`);
+    return {text,seconds:raw.seconds};
+  }
   function preview(id,body){
     if(!body?.shotId&&!body?.sceneId&&body?.all!==true)throw err(400,'Select a shot, scene or the whole project for preview.');
     const {shotId,sceneId}=body,fps=body.fps??outputRate(id);
@@ -1064,7 +1071,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       compile(id,{shotId,sceneId},loaded,fps);
     if(!shots.length)throw err(404,'Select a valid shot or scene.');
     let seconds=0;
-    const timeline=shots.map(s=>{const playStart=seconds;seconds+=s.seconds;return {...s,playStart,playEnd:seconds};});
+    const sceneTimeline=shots.map(s=>{const playStart=seconds;seconds+=s.seconds;return {...s,playStart,playEnd:seconds};});
+    // Title cards run on the same clock as the export: the scenes start after the intro, and the outro follows them.
+    const titles={intro:previewTitle(body.titles?.intro,'intro'),outro:previewTitle(body.titles?.outro,'outro')};
+    const lead=titles.intro.text?titles.intro.seconds:0,tail=titles.outro.text?titles.outro.seconds:0;
+    const sceneSeconds=seconds;
+    const timeline=sceneTimeline.map(s=>({...s,playStart:s.playStart+lead,playEnd:s.playEnd+lead}));
+    seconds=lead+sceneSeconds+tail;
     const reviewVersions=body.composition===true?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
     // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
     let master=null;
@@ -1078,7 +1091,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         music:plan.musicAsset?plan.music.map(m=>({src:`/api/projects/${encodeURIComponent(id)}/music/file`,start:m.start,duration:m.duration,mediaStart:m.mediaStart,volume:m.volume})):[],
       };
     }
-    return {seconds,fps,shots:timeline,reviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{})};
+    return {seconds,fps,shots:timeline,reviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
+      ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
   }
   function approveShots(id,body){
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
@@ -1195,7 +1209,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(tracks.length)sceneSound[planId]={spec,tracks};
     }
     const row=withMusic?get('SELECT * FROM project_music WHERE project_id=? ORDER BY created LIMIT 1',projectId):null;
-    const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out}}:null;
+    const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out,trimStart:row.trim_start??0,trimEnd:row.trim_end??null}}:null;
     return {sceneSound,music};
   }
   function exportSnapshot(id,opts){
