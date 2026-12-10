@@ -40,14 +40,14 @@ async function readBoundedAudio(src:string,signal:AbortSignal){
   const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
   return bytes.buffer;
 }
-export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onReset}:{src:string;title:string;duration:number|null;mix:Mix;speech:boolean;disabled:boolean;onSave:(edit:Edit)=>void;onReset:()=>void}){
+export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onReset,onWaveformWork}:{src:string;title:string;duration:number|null;mix:Mix;speech:boolean;disabled:boolean;onSave:(edit:Edit)=>void;onReset:()=>void;onWaveformWork?:(label:string)=>void}){
   const [gain,setGain]=useState(mix.gain),[start,setStart]=useState(mix.trimStart),[end,setEnd]=useState<number|null>(mix.trimEnd),[fadeIn,setFadeIn]=useState(mix.fadeIn),[fadeOut,setFadeOut]=useState(mix.fadeOut);
   const [peaks,setPeaks]=useState<number[]|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[mode,setMode]=useState<'seek'|'start'|'end'>('seek'),[position,setPosition]=useState(0);
   const audio=useRef<HTMLAudioElement>(null),task=useRef<AbortController|null>(null);
-  useEffect(()=>()=>task.current?.abort(),[]);
+  useEffect(()=>()=>{task.current?.abort();onWaveformWork?.('');},[onWaveformWork]);
   async function loadWave(){
     if(task.current)return;
-    const controller=new AbortController();task.current=controller;setLoading(true);setError('');
+    const controller=new AbortController();task.current=controller;setLoading(true);setError('');onWaveformWork?.('Decoding recording waveform');
     let ctx:AudioContext|undefined;
     try{
       const bytes=await readBoundedAudio(src,controller.signal);
@@ -56,16 +56,16 @@ export function CueMixEditor({src,title,duration,mix,speech,disabled,onSave,onRe
       if(controller.signal.aborted)return;
       const count=160,values=Array<number>(count).fill(0);
       for(let ch=0;ch<Math.min(buffer.numberOfChannels,2);ch++){
-        const data=buffer.getChannelData(ch);
+        const data=buffer.getChannelData(ch),samples=Math.min(data.length,Math.max(1,Math.ceil((duration??buffer.duration)*buffer.sampleRate)));
         for(let i=0;i<count;i++){
-          const a=Math.floor(i*data.length/count),b=Math.max(a+1,Math.floor((i+1)*data.length/count));
+          const a=Math.floor(i*samples/count),b=Math.max(a+1,Math.floor((i+1)*samples/count));
           const stride=Math.max(1,Math.floor((b-a)/512));
           for(let j=a;j<Math.min(b,data.length);j+=stride)values[i]=Math.max(values[i],Math.abs(data[j]));
         }
       }
       setPeaks(values);
     }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Waveform unavailable.');}
-    finally{if(ctx)await ctx.close().catch(()=>{});task.current=null;if(!controller.signal.aborted)setLoading(false);}
+    finally{if(ctx)await ctx.close().catch(()=>{});task.current=null;if(!controller.signal.aborted){setLoading(false);onWaveformWork?.('');}}
   }
   const length=duration??0,stop=end??length,span=stop-start;
   const valid=length>0&&start>=0&&stop<=length&&span>=Math.min(.05,length)&&fadeIn>=0&&fadeOut>=0&&fadeIn+fadeOut<=span+1e-8&&gain>=(speech ? .05 : 0)&&gain<=1;
