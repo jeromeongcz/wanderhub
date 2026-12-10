@@ -27,6 +27,8 @@ test('scene production shows six sequential steps and each step opens its worksp
   assert.ok(labels.length>0,'the gallery lists frames');
   assert.ok(labels.every(text=>/^Frame \d+ · [\d.]+ s$/.test(text.trim())),JSON.stringify(labels));
   assert.equal(await page.locator('.scene-assets-grid details.frame-review').first().evaluate(el=>el.open),false);
+  // Identity, conditioning and prompts sit in the Advanced frame tools disclosure, closed in the gallery.
+  assert.equal(await page.locator('details.seq-frames').evaluate(el=>el.open),false);
   assert.equal(await pressed('Reference Artwork'),'false');
   await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   assert.equal(await pressed('Motion & Animation'),'true');

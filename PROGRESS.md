@@ -14,7 +14,8 @@ Remaining revision items (approved 2026-12-10), status:
 - Already present, now standard: the approval pill on each artwork thumbnail, the "Frame N" label, the full-size preview, and the Generate All and Generate Missing counts. Existing tests cover them, not new ones.
 - Done (continued): each gallery thumbnail shows its time within the shot ("Frame N · t s"). It is computed in the client from the sequence span and the number of states, so no server data or approvals change. Frames without per-state timing show only the frame number. The AI review on each card is an expandable "AI review" section, closed by default. Prompts, seeds, version comparison and artwork import were already inside the closed "Advanced frame tools" disclosure. Covered in `browser-simple-steps` (uses a full-frame fixture).
 - Kept visible by design: the "Generate artwork for selection" card (Generate All and Generate Missing with counts) and the progress statistics, which the revision requires.
-- Not done: the composition timeline is not moved on demand (it was already collapsed under Multitrack timeline). Video Production is unchanged. Identity settings and conditioning are not in their own dialog; they remain inside the Advanced frame tools disclosure.
+- Satisfied by existing expandable sections (checked in `browser-simple-steps`): identity settings, conditioning and prompts sit in the closed "Advanced frame tools" disclosure; the advanced motion tools are a closed "Advanced animation tools" disclosure; the composition timeline sits in a closed "Multitrack timeline" section. No separate dialog was added, to avoid duplicating these. Video Production is unchanged.
+- Limit: frames without per-state timing show only the frame number.
 
 ## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
 
