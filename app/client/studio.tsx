@@ -442,7 +442,7 @@ export function Studio() {
         {state.projects.length?<div className="project-gallery">{state.projects.map(p=>{
           const projectScenes=state.scenes.filter(scene=>scene.project_id===p.id);
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
-          const current=p.step<=0?'Creative Studio':p.step===1?'Visuals & Animation':p.step===2?'Compose & Refine':'Export & Publish';
+          const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           return <article className="project-tile" key={p.id}>
             <span className="project-tile-art"><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.kind} · {p.format}</span>
@@ -502,14 +502,14 @@ export function Studio() {
             globalBusy={!online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} previewOnly={project.step===2} sequenceProduction onWorkChange={setSequenceWork}/>}
           {project.step===3&&<PublishKitPanel key={project.id} project={project} scenes={scenes} assets={state.assets} saved={state.publish[project.id]}
             plan={state.creative[project.id]} exports={state.exports} refresh={()=>refresh.current()}/>}
-          {project.step===1&&<StepBar icon={Film} step={2} title="Visuals & Animation" work={sequenceWork??work}
+          {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
             status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}
             back={{label:'Creative Studio',onClick:()=>jump(0)}}
-            next={{label:'Continue to Compose and Refine',onClick:()=>jump(2),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
-          {project.step===2&&<StepBar icon={Layers} step={3} title="Compose & Refine" work={sequenceWork??work}
+            next={{label:'Continue to Video Production',onClick:()=>jump(2),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
+          {project.step===2&&<StepBar icon={Layers} step={3} title="Video Production" work={sequenceWork??work}
             status={gate.compose?'Composition approved':`${scenes.length} scene${scenes.length===1?'':'s'} · not approved yet`}
-            back={{label:'Visuals & Animation',onClick:()=>jump(1)}}
-            next={{label:'Continue to Export & Publish',onClick:()=>jump(3),disabled:!!pending||!online||!canOpen(3),title:canOpen(3)?undefined:gateMessages[2]}}>
+            back={{label:'Scene Production',onClick:()=>jump(1)}}
+            next={{label:'Continue to Publish & Export',onClick:()=>jump(3),disabled:!!pending||!online||!canOpen(3),title:canOpen(3)?undefined:gateMessages[2]}}>
             {gate.compose
               ?<button type="button" className="plan-bar-save" disabled={!!pending||!online} onClick={()=>composeApprove(false)}>Withdraw approval</button>
               :<button type="button" className="primary plan-bar-approve" disabled={!!pending||!online||!gate.visuals} title={gate.visuals?undefined:gateMessages[1]} onClick={()=>composeApprove(true)}><Check size={16}/> Approve composition</button>}

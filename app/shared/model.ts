@@ -4,9 +4,17 @@ import type { ExportRecord } from './export.ts';
 import type { SceneSound } from './sound.ts';
 import type { MotionRecord } from './motion.ts';
 import type { AiMeta, Creative, Provider, Route, Routes } from './creative.ts';
-// Four workflow steps. Stored step values: 0 Creative Studio, 1 Visuals & Animation, 2 Compose and Refine, 3 Export & Publish.
-// (Schema version 2 migrated the former five-step values; see app/server/store.mjs.)
-export const steps = ['Creative Studio', 'Visuals & Animation', 'Compose & Refine', 'Export & Publish'] as const;
+// Four workflow stages. The stored project step is the stage index (0–3) and is never renumbered; schema version 2 set that
+// numbering (see app/server/store.mjs). Scope says what a stage works on: the whole project, one scene at a time, or the
+// master timeline built from approved scene versions. Scene Production is scene-scoped; later phases add its workspace.
+export const workflowStages = [
+  { label: 'Creative Studio', scope: 'project' },
+  { label: 'Scene Production', scope: 'scene' },
+  { label: 'Video Production', scope: 'timeline' },
+  { label: 'Publish & Export', scope: 'project' },
+] as const;
+export type WorkflowStageScope = typeof workflowStages[number]['scope'];
+export const steps = workflowStages.map(stage => stage.label) as readonly (typeof workflowStages)[number]['label'][];
 export const formats = ['16:9', '9:16', '1:1'] as const;
 export const kinds = ['Original short story','Original series','Facts & discoveries','Mysteries','Folklore','History & documentary','Science & education','Custom'] as const;
 export type Project = { id:string; title:string; format:typeof formats[number]; kind:typeof kinds[number]; premise:string; step:number; updated:number; title_custom:number };
@@ -19,7 +27,7 @@ export type LibraryEntry = {id:string;asset_id:string;digest:string;role:string;
 export type ArtLayer = {scene_id:string;item_id:string};
 import type { PublishKit } from './publish.ts';
 export type Gate = { plan:boolean; visuals:boolean; compose:boolean; max:number; issue?:string };
-export const gateMessages = ['Approve the creative plan in Creative Studio first.','Every scene needs artwork and approved motion in Visuals & Animation first.','Approve the composition in Compose and Refine first.'] as const;
+export const gateMessages = ['Approve the creative plan in Creative Studio first.','Every scene needs artwork and approved motion in Scene Production first.','Approve the composition in Video Production first.'] as const;
 export type ImageModel = string;
 export type ImageSampling={steps:number;cfg:number;sampler:string;scheduler:string};
 export type ImageGenSettings = { url:string; quality:'draft'|'standard'|'high'; customStyles?:Record<string,string[]>;explicitRoleDefaults?:string[];roleDefaults:Record<'background'|'character'|'object',ImageModel>;

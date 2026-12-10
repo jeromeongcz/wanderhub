@@ -1,5 +1,5 @@
 # Four-step production workflow
-Creative Studio → Visuals & Animation → Compose and Refine → Export & Publish. The stepper shows exactly these four steps. Internal tabs are separate from the stepper and keep their unsaved state while you switch between them.
+Creative Studio → Scene Production → Video Production → Publish & Export. The stepper shows exactly these four steps. Internal tabs are separate from the stepper and keep their unsaved state while you switch between them.
 
 ## V6 target and current transition
 
@@ -22,7 +22,7 @@ One confirmed **Generate Creative Plan** request returns a versioned script, sto
 - **Review & Approval**: production readiness, asset dependencies, local resource estimates and version-specific approval. **Approve & Continue to Visuals** is server-gated.
 Output: approved creative plan and shot production instructions. Full-frame sequence generation, readiness, timing, preview and native rendering use the existing sequence production path. See the [V2 roadmap and evidence](ROADMAP-CREATIVE-STUDIO-V2.md) and V6 roadmap.
 
-## 2 Visuals & Animation
+## 2 Scene Production
 The active full-frame workspace is organized around References, Artwork, Animation and Scene Preview, with sequence/action details available as advanced production controls. The old scene-picture editor, layer Motion Editor, scene timeline and related client components have been removed. Legacy server handlers and stored formats remain under dependency review; old-format saved projects are archived from editing.
 - **References**: character, environment and object identities, approved guides and reusable artwork.
 - **Artwork**: complete still illustrations and ordered full-frame states organized by scene and shot; missing-image generation, approval, targeted replacement and version history.
@@ -31,10 +31,10 @@ The active full-frame workspace is organized around References, Artwork, Animati
 
 Do not label camera-only motion or parallax full character animation. Local presets are preferred over AI requests. HyperFrames composition and rendering are reused as built.
 
-## 3 Compose and Refine
+## 3 Video Production
 Composition uses the approved shot order, sequence preview and existing HyperFrames preparation. Technical readiness checks saved timing, assets, narration, captions and render freshness; they do not rate visual consistency, character continuity or story quality. The old scene-based multitrack editor is not mounted for active projects. Never regenerate unaffected assets.
 
-## 4 Export & Publish
+## 4 Publish & Export
 - **Final render**: 720p/1080p, 24/30 fps, quality (draft/cinematic/high), captions (embed/separate SRT/off), scene cuts, whole project or one scene; native HyperFrames pipeline, real progress, cancel/retry/queue in Jobs, playable result with duration, resolution, fps, audio and file size, technical output checks, MP4 and SRT download. No AI call.
 - **Publishing kit** (stored per project, versioned): title, description, hashtags, thumbnail (a project image), SRT/MP4 links, and YouTube/TikTok/Facebook/Instagram text with each platform’s length limit shown. *Fill from plan* and *Build from description and hashtags* are deterministic and local. Nothing is posted to any platform; direct publishing would need a supported, authenticated integration and explicit authorization, and none exists. AI generation of metadata is not built; the “Publishing metadata” AI route can be configured in Settings.
 
@@ -45,16 +45,16 @@ Series Bible: characters/relationships/appearance, powers/limitations/progressio
 Resolve provider/model/reasoning per actual AI process using global defaults and overrides; unified creative plan remains one call unless explicitly split. Local rendering, effects, TTS and deterministic corrections do not invoke AI. See AI-PROVIDERS.md.
 
 ## Project migration (versioned, idempotent)
-Schema version 2 (`PRAGMA user_version`) converts the stored step of every existing project once: old Create (0) and Creative Studio (1) → **0** Creative Studio; old Visuals & Animation (2) → **1**; old Compose & Refine (3) → **2**; old Export (4) → **3**. Titles, notes, plans, artwork, motion, audio, timelines, jobs and exports are untouched. Existing project titles are marked as customised so a later plan cannot rename them. Opening a migrated database again does nothing (tested).
+Schema version 2 (`PRAGMA user_version`) converts the stored step of every existing project once: old Create (0) and Creative Studio (1) → **0** Creative Studio; old Scene Production (2) → **1**; old Video Production (3) → **2**; old Export (4) → **3**. Titles, notes, plans, artwork, motion, audio, timelines, jobs and exports are untouched. Existing project titles are marked as customised so a later plan cannot rename them. Opening a migrated database again does nothing (tested).
 
 ## Implementation status
 | Area | Existing and reused | New in this change | Pending |
 |---|---|---|---|
 | Stepper/navigation | stored per-project step | four steps, real completion marks (approved plan, every scene has media, assembled timeline, finished full render), free backward navigation, mobile layout | per-step approval gates enforced by the server in Guided mode |
 | Creative Studio | unified plan, brief, sources, scene refinement, approval | four internal tabs, script/scene editing split | separate AI brainstorming suggestions; richer fictional vs factual workflows |
-| Visuals & Animation | artwork, motion editor, effects, sound | six workspaces, undo/redo and duplicate in motion editor, character-capability panel, scene readiness | keyframes, drag-and-drop clips, rotation/opacity controls, easing, show/hide per animation, facial/body/hair animation |
-| Compose and Refine | timeline editor, versions, undo/redo | timeline strip, local quality review | multitrack video/audio/caption/overlay tracks, split clips, transitions per cut, timeline zoom, audio mixing at composition level, natural-language edits |
-| Export & Publish | local export, queue, SRT, quality checks | file size, publishing kit | AI metadata, thumbnail rendering, platform publishing integrations |
+| Scene Production | artwork, motion editor, effects, sound | six workspaces, undo/redo and duplicate in motion editor, character-capability panel, scene readiness | keyframes, drag-and-drop clips, rotation/opacity controls, easing, show/hide per animation, facial/body/hair animation |
+| Video Production | timeline editor, versions, undo/redo | timeline strip, local quality review | multitrack video/audio/caption/overlay tracks, split clips, transitions per cut, timeline zoom, audio mixing at composition level, natural-language edits |
+| Publish & Export | local export, queue, SRT, quality checks | file size, publishing kit | AI metadata, thumbnail rendering, platform publishing integrations |
 | Progress/AI | global progress, jobs, notifications, AI switcher | “Publishing metadata” process route | live provider verification (not authorized) |
 
 
@@ -76,6 +76,6 @@ Limitations: artistic output of new techniques has not been verified with live g
 
 ## Visual Production V5 — normal production flow
 
-Approve creative intent in Creative Studio, then inspect the Visuals & Animation preflight. Check local capabilities on demand; this does not generate artwork. Resolve the required primary reference, inspect the resolved specification and effective recipe, generate the opening artwork, prepare/review/approve it, and generate dependent states in guided mode. Fast mode remains available for rapid drafts.
+Approve creative intent in Creative Studio, then inspect the Scene Production preflight. Check local capabilities on demand; this does not generate artwork. Resolve the required primary reference, inspect the resolved specification and effective recipe, generate the opening artwork, prepare/review/approve it, and generate dependent states in guided mode. Fast mode remains available for rapid drafts.
 
 In Scene Assets, use visual-review, correction and outdated filters separately from technical approval. Keep old versions and regenerate only the selected affected state. Compare the approved artwork through preview, scrubbing and native HyperFrames export. A successful render is not proof of the intended physical action.

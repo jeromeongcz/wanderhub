@@ -689,7 +689,7 @@ dialog.ai-confirm.text-overlay{width:min(860px,calc(100vw - 24px))}
 .visual-tabbar button{min-height:52px}
 .visual-tabbar .plan-tab-text{line-height:1.2}
 .import-progress{max-width:420px}
-/* Visuals & Animation: consistent, full-width tab content with even spacing */
+/* Scene Production: consistent, full-width tab content with even spacing */
 .scenes{margin-bottom:22px}
 .visual-tabs{gap:0}
 .visual-tabbar{margin-bottom:18px}
@@ -1187,7 +1187,7 @@ div.shot-strip>button small .image-count{margin:0 4px 0 0;font-style:normal;padd
 .sequence-job-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;min-width:0}
 .sequence-job-row .progress{grid-template-columns:minmax(0,1fr)}
 .sequence-job-row .progress-meta span{white-space:normal;overflow-wrap:anywhere}
-/* sequence production (Visuals & Animation) */
+/* sequence production (Scene Production) */
 .seq{gap:16px}
 .seq-head{display:flex;gap:12px;align-items:center}.seq-head h2{margin:0;font-size:19px}.seq-head p{margin:2px 0 0}
 .seq-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}

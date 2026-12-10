@@ -3,7 +3,7 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/imagegen-fixtures.mjs';
 
-const labels=['Creative Studio','Visuals & Animation','Compose & Refine','Export & Publish'];
+const labels=['Creative Studio','Scene Production','Video Production','Publish & Export'];
 for(const width of [1440,390])test('four independent workflow stages at '+width+'px',async t=>{
   const f=await app(t);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
@@ -17,31 +17,31 @@ for(const width of [1440,390])test('four independent workflow stages at '+width+
   assert.equal(await nav.getByRole('button').count(),4);
   assert.equal(await nav.locator('[aria-current=step]').innerText(),'1\nCreative Studio');
   assert.equal(await page.getByRole('tab',{name:'Creative Plan',exact:true}).count(),0);
-  assert.equal(await page.getByRole('tab',{name:'Visuals & Animation',exact:true}).count(),0);
+  assert.equal(await page.getByRole('tab',{name:'Scene Production',exact:true}).count(),0);
   assert.equal((await f.state()).projects.length,0);
   await page.reload();await page.getByLabel('Story idea').waitFor();
   const made=await f.post('/projects',{title:'Workflow',kind:'Folklore',format:'16:9'}),id=made.body.id;
   await page.goto(f.url()+'/#project='+id);await page.getByLabel('Story idea').waitFor();
-  assert.equal(await nav.getByRole('button',{name:/Visuals & Animation/}).isDisabled(),true);
+  assert.equal(await nav.getByRole('button',{name:/Scene Production/}).isDisabled(),true);
   const draft={title:'Workflow',logline:'A journey.',storyArc:'A traveler arrives.',characters:[],environments:[{name:'Forest',description:'A forest.'}],scenes:[{title:'Arrival',seconds:30,beat:'Arrives',narration:'',dialogue:[],characters:[],environment:'Forest',shot:'Wide',art:'Trees',motion:'Leaves',transition:'Cut',audio:'Wind',sourceIds:[]}]};
   const saved=await f.post(`/projects/${id}/creative/draft`,{version:0,draft});
   assert.equal((await f.post(`/projects/${id}/creative/approve`,{version:saved.body.version})).status,200);
-  await nav.getByRole('button',{name:/Visuals & Animation/}).click();
+  await nav.getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('tablist',{name:'Visuals and animation workspaces'}).waitFor();
-  assert.equal(await nav.getByRole('button',{name:/Compose & Refine/}).isDisabled(),true);
+  assert.equal(await nav.getByRole('button',{name:/Video Production/}).isDisabled(),true);
   const scene=(await f.state()).scenes[0];
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7xQAAAAASUVORK5CYII=','base64');
   assert.equal((await fetch(f.url()+`/api/scenes/${scene.id}/import`,{method:'POST',headers:{'x-wanderer':'1','content-type':'image/png','x-file-name':'fixture.png'},body:png})).status,201);
   assert.equal((await f.post(`/scenes/${scene.id}/motion/approve`,{version:0,spec:{seconds:4,camera:'Locked',tracks:[]}})).status,200);
-  await nav.getByRole('button',{name:/Compose & Refine/}).click();
+  await nav.getByRole('button',{name:/Video Production/}).click();
   await page.getByRole('region',{name:'Timeline editor'}).waitFor();
-  assert.equal(await nav.getByRole('button',{name:/Export & Publish/}).isDisabled(),true);
+  assert.equal(await nav.getByRole('button',{name:/Publish & Export/}).isDisabled(),true);
   await page.getByRole('button',{name:'Approve composition',exact:true}).click();
-  await nav.getByRole('button',{name:/Export & Publish/}).click();
+  await nav.getByRole('button',{name:/Publish & Export/}).click();
   await page.getByRole('button',{name:'Render MP4',exact:true}).waitFor();
   for(const index of [2,1,0,1,2,3]){
     await nav.getByRole('button',{name:new RegExp(labels[index])}).click();
-    await page.waitForFunction(i=>document.querySelector('.stepper button[aria-current=step]')?.textContent?.includes(['Creative Studio','Visuals & Animation','Compose & Refine','Export & Publish'][i]),index);
+    await page.waitForFunction(i=>document.querySelector('.stepper button[aria-current=step]')?.textContent?.includes(['Creative Studio','Scene Production','Video Production','Publish & Export'][i]),index);
     assert.equal((await f.state()).projects[0].step,index);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
   }

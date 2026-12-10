@@ -1,12 +1,12 @@
 import { CreativeError } from './creative/providers.mjs';
 const err=(status,message)=>new CreativeError(status,message);
-const FIRST=['Approve the creative plan in Creative Studio first.','Every scene needs artwork and approved motion in Visuals & Animation first.','Approve the composition in Compose and Refine first.'];
+const FIRST=['Approve the creative plan in Creative Studio first.','Every scene needs artwork and approved motion in Scene Production first.','Approve the composition in Video Production first.'];
 
 /**
  * Workflow gates. A step can be opened only when every earlier step is approved:
- *  1 Visuals & Animation  <- the creative plan is approved
- *  2 Compose and Refine   <- every scene has media and approved, current motion
- *  3 Export & Publish     <- the composition is approved for the current timeline
+ *  1 Scene Production  <- the creative plan is approved
+ *  2 Video Production   <- every scene has media and approved, current motion
+ *  3 Publish & Export     <- the composition is approved for the current timeline
  * Going back is always allowed. Rules live here so the browser cannot skip them.
  */
 export function createGates({store,publish,creative,motion,timeline,sequences=null}){

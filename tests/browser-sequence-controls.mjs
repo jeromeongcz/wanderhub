@@ -333,7 +333,7 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await page.route('**'+setup.scope+'/prepare',async route=>{startPrepare();await prepareHold;await route.continue();});
     await draft.getByRole('button',{name:'Prepare for approval'}).click();
     await prepareStarted;
-    const bottomBar=page.getByRole('region',{name:'Visuals & Animation actions'});
+    const bottomBar=page.getByRole('region',{name:'Scene Production actions'});
     await bottomBar.getByText('Preparing scene asset',{exact:true}).waitFor();
     assert.equal(await bottomBar.evaluate(el=>el.classList.contains('working')),true);
     assert.equal(await page.locator('.floating-work').count(),0);
