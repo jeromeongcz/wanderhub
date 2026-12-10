@@ -1,3 +1,8 @@
+## Scene Production V2 — simplified mobile dock before merge (2026-12-11)
+
+- Following the mobile layout discussion, hide the redundant main-stage Back and Next arrows in the Scene Production dock at widths up to 870px. The project workflow stepper remains available; desktop and other stages retain their navigation. The dock shows status/progress and the full-width current workspace action, plus a contextual error shortcut when needed.
+- Updated phone regression assertions to require hidden arrows and an adequately sized primary action. CI #352 passed typecheck, production build and 627 unit tests (one skipped), but failed in the pre-existing browser smoke test at the Creative Studio visual identity gate before reaching the new mobile tests. Latest mobile layout and physical phone validation remain pending. User explicitly authorized merging PR #51.
+
 ## Scene Production V2 — phone reference cards and compact action dock (2026-12-11)
 
 - User screenshots show the reference category wrapping into individual letters, truncated reference names and a tall bottom bar during idle and local image generation. The old 391–620px two-column rule squeezed the cards; the mobile action bar wrapped its main and workflow navigation controls onto separate rows.
