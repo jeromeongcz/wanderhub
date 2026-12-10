@@ -1,3 +1,17 @@
+## CR-007 controlled experiment: run 1 stopped by the memory rule (2026-12-10)
+
+Status: experiment halted after run 1. Runs 2 to 4 and the four-keyframe walk were not started. No output image was saved.
+
+Run 1 (SDXL base + Xinsir OpenPose ControlNet, phase 0, 1024x576, seed 12345, 25 steps, CFG 6, dpmpp_2m, karras, ControlNet strength 1.0, one job).
+- Before the job: pressure level 2 (warning), swap 9,838 MB, free 34%.
+- Swap rose from about 9.8 GB to 18.7 GB within about 30 seconds of the job starting. The rule stops at critical pressure or swap above 10,862 MB. The stop fired at 11.7 GB, then an interrupt was sent. ComfyUI kept the job running for a further few seconds, and a second interrupt with a queue clear stopped it.
+- Peak measured during the window: swap 18,664.75 MB (the total swap grew to 18,432 MB), pressure level 2, ComfyUI resident size 2,716 MB. After the job: pressure level 1 (normal), free 63%, swap 10,093 MB used of 11,264 MB total, queue empty.
+- The machine stayed responsive during the check. No apps were closed by me.
+
+Conclusion: SDXL with ControlNet at 1024x576 does not fit this Mac's memory in its current state. The baseline already has about 9.8 GB of swap in use, so the model load forces heavy swapping. Options for you to decide: (1) restart the Mac to clear swap and retry run 1 with the same settings and stop rule; (2) test at a smaller size (for example 768x432) to reduce memory; (3) close the large apps first (Claude, Chrome, ChatGPT and Codex). Every option needs your authorization before the next job.
+
+Monitor log: session scratchpad exp/memory-log.csv (3-second samples, read-only sysctl and ps).
+
 ## CR-007 controlled ControlNet experiment: state before generation (2026-12-10)
 
 Status: downloads and setup done. Generation on hold because the Mac was already under memory warning before any job started.
