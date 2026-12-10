@@ -1,3 +1,16 @@
+## Scene-first Phase 10: six sequential Scene Production steps (2026-12-10) — branch feature/scene-first-phase-10
+
+Implements the first part of the UI/UX simplicity revision (`SCENE-FIRST-PRODUCTION.md`, Phase 10). Branched from the docs branch.
+
+- The four workspace buttons are now six sequential steps: Scene & Shot Planning, Reference Artwork, Artwork & Keyframes, Motion & Animation, Audio & Effects, Preview & Approval. Each step opens an existing workspace. Accessible names are the step labels, and the step bar has no numbers or hints.
+- Step 1 opens Creative Studio, where shots are planned. Step 5 opens the motion workspace and scrolls to its audio section. No separate audio workspace was built.
+- Test selectors were renamed to the step labels in `browser-scene-12s`, `browser-repair-render`, `browser-action-render` and `browser-sequence-controls`.
+- New test: `tests/browser-simple-steps.mjs`: the six steps in order, each step's pressed state, and the planning link back to Creative Studio.
+
+Verification: typecheck and build pass. `npm run test:browser` 15 of 15. The CI browser suites and the 12-second, navigator and artwork scope tests pass. `npm test` 494 tests, 491 pass, 0 fail, 3 skipped (speech-voice variance).
+
+Not done from the revision: the permanent right-hand queue and statistics panel and the selection card are still on screen; prompts, identity settings, conditioning, AI reviews and history are not yet behind contextual dialogs; thumbnails do not yet show timestamps and approval status in a new layout; the bottom timeline is not moved on demand; Video Production is unchanged. Full-size preview and the generate counts are covered by existing tests, not new ones.
+
 ## Scene-first Phase 9: local 60-second measurement, gate not met (2026-12-10) — branch feature/scene-first-phase-9
 
 Phase 9 measures a 60-second, six-scene, twelve-shot production run locally. The publishable-story gate needs live artwork and provider runs, which are not authorized, so it is not met.

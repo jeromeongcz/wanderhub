@@ -18,7 +18,7 @@ import {ComputeConfirmDialog,localImageEstimate,localImageUsage,localImageWork} 
 import {referenceBatch,referenceCounts as batchCounts,referencesOutsideScope} from '../shared/reference-batch.ts';
 import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.ts';
 import type {FrameShot} from './frame-viewer.tsx';
-import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3} from 'lucide-react';
+import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,ListChecks,Music} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
@@ -153,7 +153,7 @@ function SequencePlayer({data,format}:{data:Preview;format:string}){
   </section>;
 }
 
-export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void}){
+export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,refresh,online,openImageSettings,reviewOnly=false,statsSlot,onWorkChange,onPlanShots}:{project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];savedImagesKey:string;refresh:()=>void;online:boolean;openImageSettings?:()=>void;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:()=>void}){
   const base='/projects/'+project.id+'/sequences';
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
@@ -186,6 +186,9 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
   // '' lets each frame use the Settings default for its kind: places and objects one model, characters another.
   const [model,setModel]=useRemembered<''|'sdxl'|'animagine'>('sequenceModel','',oneOf('','sdxl','animagine'));
   const [scene,setScene]=useState(''),[shot,setShot]=useState(''),[sequence,setSequence]=useState('');
+  // Audio & Effects is the audio part of the Motion & Animation workspace. The step scrolls to the first audio element.
+  const [audioFocus,setAudioFocus]=useState(false);
+  useEffect(()=>{if(audioFocus)document.querySelector<HTMLElement>('audio')?.closest<HTMLElement>('section,div')?.scrollIntoView({block:'center'});},[audioFocus,tab,view]);
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   const sceneIds=new Set(scenes.map(s=>s.id));
@@ -420,6 +423,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
         `Image model: ${typeof params.checkpoint==='string'?params.checkpoint:model?modelLabel(model):'automatic by picture type'}${own?'; frame overrides are applied where set':''}.`,
         localImageUsage,localImageWork]});
   }
+  // Six sequential steps for the selected scene. Steps 1, 5 and 6 reuse existing workspaces; no function is removed.
+  const workspaceSteps=[{id:'Planning',label:'Scene & Shot Planning',Icon:ListChecks},{id:'References',label:'Reference Artwork',Icon:BookOpen},{id:'Artwork',label:'Artwork & Keyframes',Icon:Images},{id:'Animation',label:'Motion & Animation',Icon:Clapperboard},{id:'Audio',label:'Audio & Effects',Icon:Music},{id:'Scene Preview',label:'Preview & Approval',Icon:Film}] as const;
+  const stepPressed=(id:string)=>id==='Planning'?false:id==='Audio'?workspace==='Animation'&&audioFocus:id==='Animation'?workspace==='Animation'&&!audioFocus:workspace===id;
+  function openStep(id:string){
+    if(id==='Planning'){onPlanShots?.();return;}
+    if(id==='Audio'){setAudioFocus(true);show('Animation');return;}
+    setAudioFocus(false);show(id);
+  }
   function show(which:string){
     const destination:Record<string,[string,string]>={References:['Visuals','References'],Artwork:['Visuals','Scene Assets'],Animation:['Animation','Generate Motion'],'Scene Preview':['Animation','Scene Preview']};
     const [nextView,nextTab]=destination[which]??['Visuals','Scene Assets'];
@@ -453,8 +464,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     {statsSlot?createPortal(stats,statsSlot):stats}
     {!reviewOnly&&<>
       <div className="seq-tabs">
-        <div className="seq-views" aria-label="Production workspaces">{([['References','Manage identities and approved guides',BookOpen],['Artwork','Generate and approve complete images',Images],['Animation','Schedule movement and sound',Clapperboard],['Scene Preview','Review the assembled scene',Film]] as const).map(([name,hint,Icon])=>
-          <button type="button" key={name} aria-label={name} aria-pressed={workspace===name} disabled={!!work} onClick={()=>show(name)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{name}</strong><small>{hint}</small></span></button>)}</div>
+        <div className="seq-views is-steps" aria-label="Production workspaces">{workspaceSteps.map(({id,label,Icon})=>
+          <button type="button" key={id} aria-label={label} title={label} aria-pressed={stepPressed(id)} disabled={!!work||(id==='Planning'&&!onPlanShots)} onClick={()=>openStep(id)}><span className="asset-group-icon"><Icon size={17}/></span><span><strong>{label}</strong></span></button>)}</div>
       {sheet&&workspace!=='References'&&(view==='Visuals'?null:<details className="sequence-more-tools"><summary>Advanced animation tools</summary><nav className="sequence-sections" aria-label="Workspace sections">{actions.map(name=><button type="button" key={name} aria-pressed={tab===name} disabled={!!work} onClick={()=>{setTab(name);setViewing('');setPreview(null);}}>{name}</button>)}</nav></details>)}
       </div>
     </>}

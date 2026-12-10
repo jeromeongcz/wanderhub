@@ -20,7 +20,7 @@ test('the 12-second scene opens as a 12-second preview in the browser',async t=>
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await page.getByRole('navigation',{name:'Scene navigator'}).getByRole('button',{name:/^Open scene /}).first().click();
-  await panel.getByRole('button',{name:'Animation',exact:true}).click();
+  await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   await openMoreTools(panel);
   await panel.getByRole('button',{name:'Review & Approval',exact:true}).click();
   await panel.getByRole('button',{name:'Preview selected scene',exact:true}).click();
