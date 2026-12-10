@@ -125,3 +125,18 @@ Not built yet, and waiting for Phase 3: the audio timeline strip (narration, dia
 ## 10. Phase 3: export (not started, blocked by D2)
 
 Changing the master timeline or its export depends on the stabilization fixes being merged to `main` and this branch being rebased onto them. Those merges have not been approved, so Phase 3 has not started. Scene sound effects and beds reaching the master video (D3) also belong to Phase 3. The narration and dialogue that already reach the master export stay as they are until then.
+
+## 11. Phase 3 preparation (pure functions, not wired into the export)
+
+Done without touching the master timeline or the export, so they do not depend on the D2 merges:
+- `app/shared/music-markup.ts`: `musicSegments` turns the Phase 2 schedule into short audio segments, each with a constant volume taken at its midpoint. HyperFrames mixes each element at a fixed volume, so this is how smooth fades and ducking are built; GSAP volume tweens are not used. Flat stretches are joined, so a flat track is one element. `musicAudioMarkup` writes the audio elements, using the same attributes as the existing native audio.
+- `app/shared/scene-sound-timing.ts`: `placeSceneSound` places a scene's sound effects and beds on the master timeline (D3). A cue keeps its authored start, offset by its scene's position. It is cut only at the scene or video edge; overlaps are kept as authored.
+- Tests: `tests/music-markup.test.mjs` (5 pass), `tests/scene-sound-timing.test.mjs` (5 pass). Typecheck passes.
+
+## 12. Phases 3 and 4 part 2: waiting for approval
+
+Still not done, because they change the master export and the master timeline:
+- Phase 3: wire `musicSegments` into the sequence export snapshot and the native composition, and carry scene sound into the master export using `placeSceneSound`. This is the propagation fix (item 4 of the request).
+- Phase 4 part 2: the audio timeline strip, and the preview with the same schedule.
+
+Both need the stabilization PRs (#13 to #23) merged to `main` and this branch rebased onto them (D2). Merging to `main` needs explicit approval, which has not been given. Browser and render checks remain pending memory recovery.
