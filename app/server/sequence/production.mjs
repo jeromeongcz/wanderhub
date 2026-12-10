@@ -115,6 +115,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   `);
   // Additive: the approved composition keeps a snapshot of its shots. Approvals made before this column exist fall back to the current shots.
   if(!all('PRAGMA table_info(sequence_compose_approvals)').some(column=>column.name==='snapshot'))store.exec('ALTER TABLE sequence_compose_approvals ADD COLUMN snapshot TEXT');
+  // Additive and idempotent for databases created before cue fades.
+  for(const name of ['fade_in','fade_out'])if(!all('PRAGMA table_info(sequence_audio_mix)').some(c=>c.name===name))store.exec('ALTER TABLE sequence_audio_mix ADD COLUMN '+name+' REAL NOT NULL DEFAULT 0');
   const rememberJob=(job,id,kind,scope)=>run('INSERT INTO sequence_job_requests VALUES (?,?,?,?,?)',job,id,kind,creative.read(id).version,JSON.stringify(scope??{}));
   const outputRate=id=>get('SELECT fps FROM sequence_output_settings WHERE project_id=?',id)?.fps??30;
   function setOutputRate(id,body){
@@ -854,12 +856,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   // Non-destructive cue mix. Settings belong to this exact compatible recording, not a future replacement.
   function cueMix(id,seq,key,saved){
-    const row=saved?get('SELECT revision,gain,trim_start,trim_end FROM sequence_audio_mix WHERE project_id=? AND sequence_id=? AND key=? AND asset_id=?',id,seq.id,key,saved.asset_id):null;
-    return {revision:row?.revision??0,gain:row?.gain??1,trimStart:row?.trim_start??0,trimEnd:row?.trim_end??null};
+    const row=saved?get('SELECT revision,gain,trim_start,trim_end,fade_in,fade_out FROM sequence_audio_mix WHERE project_id=? AND sequence_id=? AND key=? AND asset_id=?',id,seq.id,key,saved.asset_id):null;
+    return {revision:row?.revision??0,gain:row?.gain??1,trimStart:row?.trim_start??0,trimEnd:row?.trim_end??null,fadeIn:row?.fade_in??0,fadeOut:row?.fade_out??0};
   }
   function saveAudioMix(id,body){
     if(lock.holder())throw err(409,'Wait for the current media job before changing the cue mix.');
-    const {sequenceId,assetId,revision,gain,trimStart=0,trimEnd=null}=body??{};
+    const {sequenceId,assetId,revision,gain,trimStart=0,trimEnd=null,fadeIn=0,fadeOut=0}=body??{};
     if(typeof sequenceId!=='string'||!sequenceId||typeof assetId!=='string')throw err(400,'Select the exact saved audio cue.');
     const row=audioRows(id,load(id),{sequenceId})[0];
     if(!row?.saved||row.saved.asset_id!==assetId)throw err(409,'The recording changed. Reload the cue before adjusting it.');
@@ -871,10 +873,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       (trimEnd!==null&&(typeof trimEnd!=='number'||!Number.isFinite(trimEnd)||trimEnd>duration||trimEnd<=trimStart)))throw err(400,'Choose a valid source trim inside the saved recording.');
     if(speech&&(trimStart!==0||trimEnd!==null))throw err(409,'Speech must preserve its approved words. Change speech timing in Creative Studio instead of trimming the recording.');
     if((trimEnd??duration)-trimStart<Math.min(.05,duration))throw err(400,'Keep at least 50 milliseconds of audio.');
-    if(gain===current.gain&&trimStart===current.trimStart&&trimEnd===current.trimEnd)return current;
-    run(`INSERT INTO sequence_audio_mix VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET
-      revision=excluded.revision,gain=excluded.gain,trim_start=excluded.trim_start,trim_end=excluded.trim_end`,id,sequenceId,row.key,assetId,revision+1,gain,trimStart,trimEnd);
-    invalidate(id);publish();return {revision:revision+1,gain,trimStart,trimEnd,message:'Cue mix saved. Review the affected shot again before approval.'};
+    if(![fadeIn,fadeOut].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||fadeIn+fadeOut>(trimEnd??duration)-trimStart+1e-8)throw err(400,'Fades must fit inside the selected source range.');
+    if(speech&&(fadeIn||fadeOut))throw err(409,'Fades on approved speech are disabled to preserve intelligibility.');
+    if(gain===current.gain&&trimStart===current.trimStart&&trimEnd===current.trimEnd&&fadeIn===current.fadeIn&&fadeOut===current.fadeOut)return current;
+    run(`INSERT INTO sequence_audio_mix(project_id,sequence_id,key,asset_id,revision,gain,trim_start,trim_end,fade_in,fade_out) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET
+      revision=excluded.revision,gain=excluded.gain,trim_start=excluded.trim_start,trim_end=excluded.trim_end,fade_in=excluded.fade_in,fade_out=excluded.fade_out`,id,sequenceId,row.key,assetId,revision+1,gain,trimStart,trimEnd,fadeIn,fadeOut);
+    invalidate(id);publish();return {revision:revision+1,gain,trimStart,trimEnd,fadeIn,fadeOut,message:'Cue mix saved. Review the affected shot again before approval.'};
   }
   function setVoice(id,body){
     const loaded=load(id);
@@ -998,7 +1002,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const raw=rows.map(({seq,saved,key})=>{
         if(!saved)throw err(409,'Prepare timed audio for '+seq.name+' before preview or approval.');
         const {phones,visemes,captions}=JSON.parse(saved.metadata),mix=cueMix(id,seq,key,saved);
-        settings.set(seq.id,mix);
+        settings.set(seq.id,{...mix,sourceEnd:mix.trimEnd??saved.duration});
         return {id:seq.id,kind:seq.kind,subjectId:seq.subjectId,src:saved.asset_id,start:seq.start,duration:(mix.trimEnd??saved.duration)-mix.trimStart,phones,visemes,captions};
       });
       const cues=loaded.config.captions===false?[]:raw.flatMap(a=>a.captions.map(c=>({start:Math.min(a.start+a.duration,a.start+c.start),end:Math.min(a.start+a.duration,a.start+c.end),text:c.text}))).filter(c=>c.end>c.start);
@@ -1009,7 +1013,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const existing=shot.layers.filter(x=>x.kind==='mouth'&&x.subjectId===l.subjectId);
         return {...l,autoMouthFrames:result.frames.map(r=>r.face),autoMouthExcluded:existing.map(x=>[x.start,x.end])};
       })};
-      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&& (mix.gain!==1||mix.trimStart!==0)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart}:x;}),cues};
+      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:x;}),cues};
     });
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
