@@ -105,3 +105,23 @@ Changes beyond the plan, found during testing:
 Test-harness note: `app().restart()` starts a new server without stopping the old one, so a test that restarts must call `stop()` first. The first run of the new file did not exit for this reason, not because of the server code.
 
 **Gate before Phase 3 (D2).** The master timeline and its export are changed by the stabilization fixes (PR #13 to #23, not on `main`). Master timeline integration must wait until those fixes are merged to `main` and this branch is rebased. If the rebase conflicts, the work stops and is reported.
+
+## 8. Phase 2: schedule (implemented)
+
+`app/shared/music-schedule.ts` (pure; shared by the preview and the native export, so timing and volume are computed once):
+- **Looping and trimming.** A track shorter than the video loops to fill it, and the last copy is cut at the video end. With loop off, the track plays once and stops. A track longer than the video is trimmed to it. Copies never overlap.
+- **Fades.** The fade-in starts at the beginning of the music. The fade-out ends at the end of the music (the video end, or the end of a track that stops early).
+- **Ducking (D4).** Only narration and dialogue cues count as speech. Sound effects and beds never trigger it. The music drops to 36% of its configured volume during speech, ramps down over 0.2 s before speech and back up over 0.5 s after it, and speech closer than 0.3 s is merged into one interval so the music does not rise and fall between lines. Turning ducking off keeps the music at its volume.
+- **Bounds.** Speech is clipped to the video. Clips and the envelope stay inside `[0, video length]`, in order.
+
+Tests: `tests/music-schedule.test.mjs`, 12 of 12 pass. Typecheck passes.
+
+## 9. Phase 4 (part 1): Audio panel, without timeline or preview
+
+`app/client/music-panel.tsx`, placed in the Video Production step above the master timeline. It covers upload (with progress), replace, remove, an audio preview of the file, volume, loop, ducking, and fade-in and fade-out, all saved through the Phase 1 API. The ducking and fade controls say that they apply to the export once it is connected, because the export does not use them yet.
+
+Not built yet, and waiting for Phase 3: the audio timeline strip (narration, dialogue, sound effects, music), the preview with ducking and fades, and visible progress for the export. Typecheck passes. The browser check is pending memory recovery and a client rebuild.
+
+## 10. Phase 3: export (not started, blocked by D2)
+
+Changing the master timeline or its export depends on the stabilization fixes being merged to `main` and this branch being rebased onto them. Those merges have not been approved, so Phase 3 has not started. Scene sound effects and beds reaching the master video (D3) also belong to Phase 3. The narration and dialogue that already reach the master export stay as they are until then.

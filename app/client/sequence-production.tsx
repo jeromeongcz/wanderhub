@@ -1,4 +1,5 @@
 import {SequenceComposition} from './sequence-composition.tsx';
+import {MusicPanel} from './music-panel.tsx';
 import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
@@ -494,6 +495,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,re
     {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
     {sheet&&<>
       {reviewOnly&&planning&&<SceneLibrary scenes={planning.scenes}/>}
+      {reviewOnly&&<MusicPanel projectId={project.id} online={online}/>}
       {reviewOnly&&sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
       {!reviewOnly&&planningOpen&&planning&&<section className="panel form seq-planning" aria-label="Scene shot planning">
         <h4>Scene shot planning</h4>
