@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-export { sceneStatus };
+export { sceneStatus } from '../shared/scene-status.ts';
 
 /** One shot in the approved plan, as the Scene Production sheet lists it. */
 export type NavigatorShot = { id: string; sceneId: string; sceneTitle: string; title: string; seconds: number; approved?: boolean };
