@@ -808,8 +808,10 @@ test('creative approval needs the approved script and scene outlines, not every 
   // Scene Production can still open the approved plan with two scenes unplanned.
   const sheet=await f.call(`/projects/${id}/sequences`);
   assert.equal(sheet.status,200,JSON.stringify(sheet.body).slice(0,300));
-  // The approved script is immutable without an explicit unlock. The whole approved plan is locked first, so unlock it to reach the script rule.
-  const locked=await f.doc(id,'draft',{version:doc.version,draft:structuredClone(doc.draft)});
+  // The approved script is immutable without an explicit unlock. Phase 2 (D1): an unchanged save is accepted, but a change outside the
+  // scenes (here the brief title) still needs an unlock.
+  const editedBrief=structuredClone(doc.draft);editedBrief.title='Changed while approved';
+  const locked=await f.doc(id,'draft',{version:doc.version,draft:editedBrief});
   assert.equal(locked.status,409);
   assert.match(locked.body.error,/Unlock the approved plan before editing/);
   const unlocked=await f.doc(id,'unlock',{version:doc.version});

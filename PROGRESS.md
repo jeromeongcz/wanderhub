@@ -1,3 +1,54 @@
+## Scene Production stabilization, Phase 5: end-to-end validation (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: blocked on memory; not run. Memory pressure at warning (level 2), about 346 MB free, 6.8 GB of 7.2 GB swap. The runbook is in `docs/SCENE-PRODUCTION-STABILIZATION.md`.
+
+## Scene Production stabilization, Phase 4: scene-scoped UX and the shared action lifecycle (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 4 review gate. Not merged. Browser checks not run (memory at warning).
+
+- CR-SP-007 / D3: the planning banner shows the selected scene; global blockers stay visible; a collapsible project-wide summary (collapsed by default) lists counts per scene and navigates to the affected scene and shot; creative approval and production readiness are labelled separately.
+- CR-SP-006: `runLifecycle` (`app/client/action-lifecycle.ts`) used by Creative Studio `send` and Scene Production `act`. Message channels are not unified.
+- Tests: `scene-banner-lifecycle` 3 pass; regression set 65 pass, 2 voice skips. Typecheck passes. The capability browser test opens the summary before the bulk actions.
+- Open: browser checks (F6); Phase 5.
+
+## Scene Production stabilization, Phase 3: scene readiness and approval dependencies (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 3 review gate. Not merged. Browser checks not run (memory at warning).
+
+- CR-SP-003: on a staged plan, a new shot approval needs its scene's plan approval (`scenePlanApproved`, `approveShots`). Each shot row reports `scenePlanApproved`. Already-approved shots keep their approval (D1).
+- Client: the shot approval button is disabled with the reason while a scene's plan approval is missing.
+- Tests: `tests/scene-plan-readiness.test.mjs` 2 pass; regression set 70 pass, 2 voice skips. Typecheck passes.
+- Decision (approved by the user): already-approved shots keep their approval when their scene's plan approval lapses (D1).
+- Open: CR-SP-006 and CR-SP-007 (Phase 4, not started); browser checks.
+
+## Scene Production stabilization, Phase 2: scene-scoped editing, locking and regeneration (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 2 review gate. Not merged. Browser checks not run (memory at warning).
+
+- D1: an approved plan accepts a save only if it changes production content of existing scenes (`sceneScopedChange`, `saveDraft`). Approvals and the composition are fingerprint-based, so unchanged content keeps its approval.
+- D2: one scene regenerated on an approved plan with `sceneId` and `confirmRegenerate` for an approved scene; a failure or stale revision changes nothing. Batch regeneration on an approved plan stays refused.
+- CR-SP-001 and CR-SP-002: the embedded editor and single-scene planning are open on an approved plan; `Save scene edits` added on the scenes tab.
+- Tests: `tests/scene-scoped-editing.test.mjs` 10 pass; `tests/creative-v2.test.mjs` 23 pass after one deliberate assertion change (unchanged saves are now accepted under D1). Typecheck passes.
+- Consequence: CR-SP-003 (production approval ignores lapsed scene approvals) is now reachable; Phase 3 should follow before this is merged.
+
+## Scene Production stabilization, Phase 1: state synchronization and selection (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: implemented; stopped at the Phase 1 review gate. Not merged. Browser fixtures F4 and F5 not run (memory at warning).
+
+- CR-SP-004: the production sheet reloads when the creative plan's version or approval changes (`planVersion`, `studio.tsx`, `sequence-production.tsx`).
+- CR-SP-005: Creative Studio remembers the scene by identity (plan id, or title when unplanned) via `app/shared/scene-selection.ts`; a removed scene falls back to the first scene and the stored key is replaced. The shot editor replaces a stored shot ID that is no longer in the scene.
+- Approved decisions D1 to D3 are recorded in `docs/SCENE-PRODUCTION-STABILIZATION.md` for Phases 2 to 4. Not implemented here.
+- Tests: `tests/scene-selection.test.mjs` 4 pass. Typecheck passes. No browser run.
+
+## Scene Production stabilization, Phase 0: baseline, findings and plan (2026-12-10) — branch feature/scene-production-stabilization
+
+Status: Phase 0 complete at the documentation level; stopped at the review gate. No code changed. Not pushed, no PR. Tests and browser reproduction not run (per the instruction in effect this session).
+
+- Baseline: `main` at `1d851e0`; review baseline `1d851e06` is an ancestor. No open stabilization branch.
+- Findings: all seven (CR-SP-001 to CR-SP-007) confirmed by reading the code. CR-SP-005 is partly confirmed; the stale shot-selection fallback still needs tracing in Phase 1. Record: `docs/SCENE-PRODUCTION-STABILIZATION.md`.
+- Phase 0 deliverable still pending: fixtures F1 to F5 are described but not built, and the baseline test run has not been done.
+- Decisions needed before Phase 1: D1 (scene edit after plan approval), D2 (regenerate one planned scene on an approved plan), D3 (scope of the planning banner).
+
 ## Export: caption styling, placement and intro and outro titles (2026-12-10) — branch feature/captions-titles
 
 Status: implemented on a branch from `main`. Not merged. Render validation pending: memory was at warning, so no export was rendered.

@@ -13,6 +13,7 @@ import {describeFrame} from './prepare.mjs';
 import {defaultSound} from '../../shared/sound.ts';
 import {masterAudioPlan,speechIntervals} from '../export/master-audio.mjs';
 import {CreativeError} from '../creative/providers.mjs';
+import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingGate} from './opening-gate.mjs';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
@@ -982,10 +983,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         if(loaded.plan.assets.some(a=>loaded.visualRejected.has(a.fingerprint)&&a.uses.some(u=>u.shotId===q.id)))throw err(409,'This shot has artwork marked Needs correction. Resolve or explicitly acknowledge the visual issue before approving the shot.');
         if(loaded.config.generation?.productionMode==='guided'&&loaded.plan.assets.some(a=>a.fullFrame&&a.uses.some(u=>u.shotId===q.id)&&!loaded.visualReviewed.has(a.fingerprint)))throw err(409,'Guided production requires a visual assessment for each active complete-shot artwork. Review or explicitly acknowledge the outstanding visual issue before approving the shot.');
         if(compiled.actionWarnings?.length)throw new CreativeError(409,compiled.actionWarnings[0].detail+' Adjust the action timing or select a frame rate where every state is visible.');
-        return {id:q.id,sceneId:q.sceneId,approved:prior.get(q.id)===fingerprint,ready:true,fingerprint};
+        return {id:q.id,sceneId:q.sceneId,approved:prior.get(q.id)===fingerprint,ready:true,fingerprint,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
       }catch(e){
         if(!(e instanceof CreativeError))throw e;
-        return {id:q.id,sceneId:q.sceneId,approved:false,ready:false,reason:e.message};
+        return {id:q.id,sceneId:q.sceneId,approved:false,ready:false,reason:e.message,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
       }
     });
     const visuals=!!status.length&&status.every(s=>s.approved);
@@ -1077,6 +1078,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
     if(!rows.length)throw err(404,'Choose a saved scene or shot.');
     const hasScope=body?.shotId||body?.sceneId;
+    // CR-SP-003: a new approval needs the scene's own shot plan approval (staged plans). Shots already approved keep their approval.
+    const awaiting=rows.filter(s=>!s.approved&&!s.scenePlanApproved);
+    if(awaiting.length)throw err(409,`Approve this scene's shot plan in Scene Production before approving its shots. ${new Set(awaiting.map(s=>s.sceneId)).size} scene(s) are not approved yet.`);
     if(hasScope&&rows.some(s=>!s.ready))throw err(409,rows.find(s=>!s.ready).reason);
     const approved=rows.filter(s=>s.ready);
     if(!approved.length)throw err(409,'No shots are ready for approval.');

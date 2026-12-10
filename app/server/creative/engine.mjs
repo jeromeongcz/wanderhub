@@ -9,7 +9,7 @@ import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-p
 import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
 import {planSpeechRebalance,planLengthen,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
-import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint} from './staged.mjs';
+import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint,sceneScopedChange} from './staged.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {planAssets} from '../sequence/assets.mjs';
 import {generateLongSequencePlan} from './continuation.mjs';
@@ -251,9 +251,11 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function saveDraft(id,body,afterPersist){
     const p=projectBy(id), c=read(id);requireVersion(body,c);
-    if(c.approved)throw error(409,'Unlock the approved plan before editing.');
     const opts=validation(id,{workInProgress:body.draft?.schemaVersion===2});
     const validated=validatePlan(body.draft,c.config,p.kind,false,opts);
+    // Phase 2 (D1): an approved plan accepts only production edits to existing scenes. The check compares what the client sent with
+    // the approved draft, before normalization, so a changed narration is refused rather than silently restored.
+    if(c.approved&&!sceneScopedChange(c.draft,body.draft))throw error(409,'Unlock the approved plan before editing.');
     const narrativeEdited=!!c.draft?.stagedPlanning&&scriptFingerprint(c.draft,p,c.config)!==scriptFingerprint(validated,p,c.config);
     if(narrativeEdited&&c.staging?.scriptApproved)throw error(409,'Unlock the approved script before changing its narrative. Existing scene plans and media will be kept.');
     const draft=retainStaging(c.draft,guardVisual(c.draft,validatePlan(narrativeEdited?validated:synchronizeSpeech(c.draft,validated,error),c.config,p.kind,false,opts)));
@@ -796,7 +798,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
     const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
     const openSceneRequest=(body.stage??null)==='scene-shots'&&!!c.staging?.scriptApproved&&requestedScenes.length>0&&requestedScenes.every(sid=>!c.staging.scenes.find(s=>s.id===sid)?.planned);
-    if(c.approved&&!openSceneRequest)throw error(409,'Unlock the approved plan before making a new draft.');
+    // Phase 2 (D2): one scene, named by sceneId and not by a batch, may be regenerated on an approved plan. An approved scene needs
+    // explicit confirmation. Its approval lapses only if the saved replacement differs.
+    const singleSceneRegeneration=(body.stage??null)==='scene-shots'&&body.sceneIds===undefined&&typeof body.sceneId==='string'&&!!c.staging?.scriptApproved&&!!c.staging.scenes.find(s=>s.id===body.sceneId);
+    if(c.approved&&singleSceneRegeneration&&stagedStatus(c.draft,p,c.config).scenes.find(s=>s.id===body.sceneId)?.approved&&body.confirmRegenerate!==true)
+      throw error(409,'Confirm regenerating this approved scene. Nothing changes until a valid replacement is saved, and its approval stays only if the new plan is identical.');
+    if(c.approved&&!openSceneRequest&&!singleSceneRegeneration)throw error(409,'Unlock the approved plan before making a new draft.');
     if(c.config.mode==='Manual'&&body.reuseSaved!==true)throw error(409,'Manual mode does not call an AI provider. Edit or import a draft locally.');
     const sourcesMode=body.sources===true;
     const stage=body.stage??null;
@@ -992,7 +999,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
-        const openSceneWrite=stage==='scene-shots'&&(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned);
+        const openSceneWrite=stage==='scene-shots'&&(singleSceneRegeneration||(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned));
         if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite)||seriesContext(current)!==continuity)
           throw error(409,'Project changed while the provider was working. The current plan was preserved.');
         tx(()=>{
