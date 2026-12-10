@@ -54,6 +54,17 @@ export function musicPlan(timeline,videoSeconds,music,src){
   return musicSegments(schedule,src);
 }
 
+/**
+ * The master audio timing, shared by the export and the browser preview so they cannot drift apart. Returns cues with their
+ * asset reference (the caller supplies the file source) and the music segments with the music file's source left to the caller.
+ */
+export function masterAudioPlan({timeline,masterSound,videoSeconds}){
+  const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds);
+  const music=masterSound.music;
+  const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id):[];
+  return {sceneCues,music:segments,musicAsset:music?.asset??null};
+}
+
 /** Audio elements for the master video. Cues and music segments are separate mixer tracks. */
 export function masterAudioMarkup({sceneCues,musicSegments:segments}){
   const sceneMarkup=musicAudioMarkup(sceneCues.map(cue=>({src:cue.src,start:cue.start,duration:cue.duration,mediaStart:cue.mediaStart,volume:cue.volume})),'master-scene',SCENE_SOUND_TRACK);

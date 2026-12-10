@@ -157,3 +157,19 @@ Gate: the stabilization PRs (#13 to #18 and #20 to #23) were merged to `main` wi
 - Preview playback of the schedule in the player: the preview does not play the music or scene sound yet. The lanes show the timing; the preview needs its own playback path.
 - Scene sound in single-scene exports: only full-project exports carry master audio.
 - Timeline editing of the music (dragging loops or trims) is not part of Phase 4 part 2; the controls are in the panel.
+
+## 14. Preview playback and single-scene scene sound
+
+- **One plan for preview and export.** `app/server/export/master-audio.mjs` `masterAudioPlan()` computes scene sound cues and music segments. The export and the browser preview both call it, so the preview hears what the export mixes.
+- **Preview.** The whole-project preview (`all: true`) and the scene preview return `master` (scene cues and music, on the whole-project clock). The browser plays them on the same clock as the shots. Shot-level previews carry no master audio, as before.
+- **Single-scene export.** Scene sound (beds and effects) is now carried by single-scene exports. Background music is still only in full-project exports, because it is project-level.
+- **Not changed.** Music timeline editing (dragging loops or trims) is not part of Phase 4 and is not built.
+
+**Tests.** `tests/master-audio.test.mjs` now has 5 tests, all passing; the shared plan test covers scene cues with their assets, music on and off, and ducking under narration. Regression set (composition, sequence, approvals, workflow, music): 61 pass, 1 voice skip. Typecheck passes.
+
+**Not verified.**
+- The preview's `master` response has not been requested from a running server, and the browser preview has not been played.
+- No render has run, so levels, sync, and the presence of the music and scene sound in a rendered file are unchecked.
+- Memory was at warning, so I did not run a client build, a browser check, or a render.
+
+**Known small difference.** The preview uses unrounded scene times, while the export rounds each scene to whole frames. The difference is under one frame per scene.

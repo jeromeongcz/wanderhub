@@ -11,7 +11,7 @@ import {readFile,writeFile,rename,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {describeFrame} from './prepare.mjs';
 import {defaultSound} from '../../shared/sound.ts';
-import {musicPlan,sceneSoundCues,speechIntervals} from '../export/master-audio.mjs';
+import {masterAudioPlan,speechIntervals} from '../export/master-audio.mjs';
 import {CreativeError} from '../creative/providers.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingGate} from './opening-gate.mjs';
@@ -1059,7 +1059,19 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     let seconds=0;
     const timeline=shots.map(s=>{const playStart=seconds;seconds+=s.seconds;return {...s,playStart,playEnd:seconds};});
     const reviewVersions=body.composition===true?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
-    return {seconds,fps,shots:timeline,reviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[])};
+    // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
+    let master=null;
+    if(body.all===true||sceneId){
+      const entries=timeline.map(s=>({start:s.playStart,seconds:s.seconds,sceneId:s.sceneId,sequence:{audio:s.audio.map(t=>({kind:t.kind,start:t.start,duration:t.duration}))}}));
+      const assetOf=x=>{const a=get('SELECT id,mime FROM assets WHERE id=?',x);if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');return a;};
+      const masterSound=masterSoundFor(id,entries,assetOf,{music:body.all===true});
+      const plan=masterAudioPlan({timeline:entries,masterSound,videoSeconds:seconds});
+      master={
+        sceneCues:plan.sceneCues.map(c=>({src:`/api/assets/${encodeURIComponent(c.asset.id)}`,start:c.start,duration:c.duration,mediaStart:c.mediaStart,volume:c.volume})),
+        music:plan.musicAsset?plan.music.map(m=>({src:`/api/projects/${encodeURIComponent(id)}/music/file`,start:m.start,duration:m.duration,mediaStart:m.mediaStart,volume:m.volume})):[],
+      };
+    }
+    return {seconds,fps,shots:timeline,reviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{})};
   }
   function approveShots(id,body){
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
@@ -1110,9 +1122,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const assetOf=x=>get('SELECT id,mime FROM assets WHERE id=?',x)??{id:x,mime:'audio/wav'};
     const {sceneSound,music}=masterSoundFor(projectId,entries,assetOf);
     const cues=entries.flatMap(e=>e.sequence.audio.map(t=>({kind:t.kind,start:e.start+t.start,duration:t.duration})));
-    const sceneCues=sceneSoundCues(entries,sceneSound,seconds).map(c=>({slot:c.slot,start:c.start,duration:c.duration}));
-    const musicSegments=music?musicPlan(entries,seconds,music,'music').map(s=>({start:s.start,duration:s.duration,volume:s.volume})):[];
-    return {seconds,cues,sceneCues,music:musicSegments,hasMusic:!!music,speech:speechIntervals(entries)};
+    const plan=masterAudioPlan({timeline:entries,masterSound:{sceneSound,music},videoSeconds:seconds});
+    return {seconds,cues,sceneCues:plan.sceneCues.map(c=>({slot:c.slot,start:c.start,duration:c.duration})),music:plan.music.map(s=>({start:s.start,duration:s.duration,volume:s.volume})),hasMusic:!!music,speech:speechIntervals(entries)};
   }
   function composition(id,{fps=outputRate(id)}={}){
     const row=compositionRow(id),master=masterShots(id,load(id,{fps}),fps),shots=master.shots;
@@ -1161,7 +1172,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return shots.length&&shots.every(s=>s.approved)&& (scene||status.compose)?(scene?hash(shots.map(x=>x.fingerprint)):compositionSignature(id,shots)):null;
   }
   // Master audio (Phase 3): scene sound (beds and effects) and the project's background music, for full-project exports only.
-  function masterSoundFor(projectId,scenes,asset){
+  function masterSoundFor(projectId,scenes,asset,{music:withMusic=true}={}){
     const planIds=[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))];
     const links=new Map(all('SELECT plan_id,scene_id FROM creative_scene_keys WHERE project_id=? AND present=1',projectId).map(r=>[r.plan_id,r.scene_id]));
     const sceneSound={};
@@ -1173,7 +1184,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const tracks=all('SELECT slot,asset_id,duration FROM sound_tracks WHERE scene_id=?',recordId).map(t=>({slot:t.slot,duration:t.duration,asset:asset(t.asset_id)}));
       if(tracks.length)sceneSound[planId]={spec,tracks};
     }
-    const row=get('SELECT * FROM project_music WHERE project_id=? ORDER BY created LIMIT 1',projectId);
+    const row=withMusic?get('SELECT * FROM project_music WHERE project_id=? ORDER BY created LIMIT 1',projectId):null;
     const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out}}:null;
     return {sceneSound,music};
   }
@@ -1194,7 +1205,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       sequence:{...q,layers:q.layers.map(l=>mapSequenceLayerFrames(l,f=>({...f,asset:asset(f.src)}))),
         audio:q.audio.map(t=>({...t,asset:asset(t.src)}))}
     }));
-    const masterSound=sceneId?null:masterSoundFor(id,scenes,asset);
+    // Scene sound is carried by every export; background music only by the complete project (it is project-level).
+    const masterSound=masterSoundFor(id,scenes,asset,{music:!sceneId});
     return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
   }
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}

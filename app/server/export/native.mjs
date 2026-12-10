@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { CreativeError } from '../creative/providers.mjs';
 import { qcArgs, qualityReport } from './quality.mjs';
 import { nativeAudio } from '../audio/native-track.mjs';
-import { sceneSoundCues, musicPlan, masterAudioMarkup } from './master-audio.mjs';
+import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=join(root,'node_modules','hyperframes','dist','cli.js');
@@ -162,15 +162,16 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     scenes.push(shot);
   }
   const timed=makeTimeline(scenes,fps);
-  // Master audio (Phase 3): scene sound and background music, staged like the other files. Only full-project exports carry it.
+  // Master audio (Phase 3): scene sound and background music, from the plan the browser preview also uses.
   let masterAudio='';
   if(snapshot.masterSound){
-    const videoSeconds=timed.duration;
-    const sceneCues=sceneSoundCues(timed.timeline,snapshot.masterSound.sceneSound,videoSeconds);
-    for(const [index,cue] of sceneCues.entries())cue.src=await stage(cue.asset,'m-scene-'+index);
-    const music=snapshot.masterSound.music;
-    const segments=music?musicPlan(timed.timeline,videoSeconds,music,await stage(music.asset,'m-music')):[];
-    masterAudio=masterAudioMarkup({sceneCues,musicSegments:segments});
+    const plan=masterAudioPlan({timeline:timed.timeline,masterSound:snapshot.masterSound,videoSeconds:timed.duration});
+    const staged=new Map();
+    for(const cue of plan.sceneCues)if(!staged.has(cue.asset.id))staged.set(cue.asset.id,await stage(cue.asset,'m-scene-'+staged.size));
+    const sceneCues=plan.sceneCues.map(c=>({...c,src:staged.get(c.asset.id)}));
+    const musicSrc=plan.musicAsset?await stage(plan.musicAsset,'m-music'):null;
+    const musicSegments=plan.music.map(s=>({...s,src:musicSrc}));
+    masterAudio=masterAudioMarkup({sceneCues,musicSegments});
   }
   if(timed.duration>600)throw fail('Export up to 10 minutes at a time.');
   const subtitles=snapshot.options.captions!=='off'?subtitleFile(timed.timeline):'';

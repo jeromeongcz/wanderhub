@@ -51,3 +51,20 @@ test('the markup puts scene sound and music on their own mixer tracks with uniqu
   assert.equal(new Set(ids).size,ids.length,'ids are unique');
   assert.equal(ids.length,3);
 });
+
+import {masterAudioPlan} from '../app/server/export/master-audio.mjs';
+
+test('the shared plan carries scene cues with their asset and the music only when it is included',()=>{
+  const timeline=[entry({start:0,seconds:6,sceneId:'a',sequence:{audio:[{kind:'narration',start:1,duration:2}]}})];
+  const sceneSound={a:{spec:{...defaultSound,bedGain:0.3,effectGain:0.1},tracks:[{slot:'bed',duration:20,asset:asset('bed-a')}]}};
+  const music={asset:asset('music-1'),duration:30,settings:{gain:0.25,loop:true,duck:true,fadeIn:0,fadeOut:0}};
+  const withMusic=masterAudioPlan({timeline,masterSound:{sceneSound,music},videoSeconds:6});
+  assert.equal(withMusic.sceneCues[0].asset.id,'bed-a');
+  assert.equal(withMusic.musicAsset.id,'music-1');
+  assert.ok(withMusic.music.length>=2,'music is split at the speech so it can duck');
+  assert.ok(withMusic.music.some(s=>s.volume<0.25),'narration ducks the music');
+  const sceneOnly=masterAudioPlan({timeline,masterSound:{sceneSound,music:null},videoSeconds:6});
+  assert.equal(sceneOnly.musicAsset,null);
+  assert.deepEqual(sceneOnly.music,[],'no music without the music track (single-scene export)');
+  assert.equal(sceneOnly.sceneCues.length,1,'scene sound still carried for a single scene');
+});
