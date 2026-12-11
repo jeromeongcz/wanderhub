@@ -1,3 +1,9 @@
+## Regeneration Reliability V2.1 — Phase 0 baseline (2026-12-11)
+
+- Fixed the four failing tests: three were outdated against the mandatory motion review and the redesigned shot player; one had caught a real layout defect (the shot player clipped at 1280px), now fixed in `studio.css`. No validation was weakened.
+- Audited the regeneration entry points (`docs/REGENERATION-AUDIT-V2.1.md`). Six gaps have `todo` reproductions; a seventh (mid-batch style change) is already handled and is locked by a passing test.
+- No prompt compilation or production validation was changed. Phase 1 is not started.
+
 ## Rendering Style Consistency V2 — Phase 5 style information (2026-12-11)
 
 - One line, from what each record holds, on reference cards and history, artwork cards and history, Shot Selection (short form), jobs and generation confirmation: requested style, match with the project, checkpoint, whether the style wording was in the sent prompt, and "look not verified".

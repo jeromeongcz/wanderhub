@@ -83,6 +83,8 @@ test('reviewed final-state repair survives native HyperFrames export and browser
   const stillPreview=await post('/sequences/preview',{all:true,fps:30});
   assert.deepEqual(stillPreview.reviewVersions,preview.reviewVersions);
   await post('/sequences/visual-review',{...review,checks:{...review.checks,state:'pass'},notes:'Synthetic inspection completed'});
+  const basis=(await post('/sequences/preview',{shotId:shot.id,fps:30})).motionReviewVersions[shot.id];
+  await post('/sequences/confirm-shot-motion',{shotId:shot.id,confirmed:true,basis,fps:30});
   await post('/sequences/approve-shots',{expectedVersions:preview.reviewVersions,fps:30});
   await post('/compose/approve',{version:0,fps:30});
   const rendered=await run('/export',{sceneId:null,resolution:'720p',fps:30,quality:'draft',captions:'off',transition:'Cut'});

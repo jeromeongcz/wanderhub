@@ -2257,7 +2257,10 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-secondary-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
 .shot-secondary-actions button{width:100%;white-space:normal}
 .shot-secondary-actions small{margin-top:4px}
-.shot-viewer{position:relative;overflow:hidden;background:#11151b;border:1px solid #333a43;border-radius:12px;padding:10px 10px 8px;display:grid;gap:8px}
+/* minmax(0,1fr): without it the widest control row set the column width and the player was clipped. */
+.shot-viewer{position:relative;overflow:hidden;background:#11151b;border:1px solid #333a43;border-radius:12px;padding:10px 10px 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.shot-viewer>*,.shot-viewer-controls{min-width:0;grid-template-columns:minmax(0,1fr)}
+.shot-player-buttons{flex-wrap:wrap}
 .shot-viewer .sequence-preview,.shot-viewer .shot-preview-picture,.shot-viewer .shot-preview-compare{width:100%;max-height:60vh}
 .shot-viewer-controls{display:grid;gap:8px;color:#f5f6f7}
 .shot-mode-switch{display:flex;justify-content:center;gap:3px;padding:3px;border-radius:8px;background:#242a32}

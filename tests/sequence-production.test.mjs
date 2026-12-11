@@ -327,6 +327,14 @@ test('reviewed endpoint repair preserves prepared artwork and unrelated approval
   await until(async()=>(await job(f,prep.body.id))?.state==='completed','Prepare fixture',30000);
   assert.equal((await f.post(scope+'/approve-frames',{})).status,200);
   const preview=await f.post(scope+'/preview',{all:true,fps:30});assert.equal(preview.status,200,JSON.stringify(preview.body));
+  // Confirming motion is a separate step from approval, and approval is refused until it is done.
+  assert.match((await f.post(scope+'/approve-shots',{fps:30,expectedVersions:preview.body.reviewVersions})).body.error,/Confirm motion/);
+  // Full-frame shots need their motion and continuity confirmed before approval (Shot Selection).
+  // A shot's motion basis comes with its own preview.
+  for(const id of [shot.id,other.id]){
+    const basis=(await f.post(scope+'/preview',{shotId:id,fps:30})).body.motionReviewVersions[id];
+    assert.equal((await f.post(scope+'/confirm-shot-motion',{shotId:id,confirmed:true,basis,fps:30})).status,200);
+  }
   assert.equal((await f.post(scope+'/approve-shots',{fps:30,expectedVersions:preview.body.reviewVersions})).status,200);
   const compose=await f.post(base+'/compose/approve',{version:0,fps:30});assert.equal(compose.status,200,JSON.stringify(compose.body));
   const before=(await f.get(scope)).body;
@@ -355,6 +363,10 @@ test('reviewed endpoint repair preserves prepared artwork and unrelated approval
   const updated=await f.post(scope+'/preview',{shotId:shot.id,fps:30});
   assert.equal(updated.status,200,JSON.stringify(updated.body));
   assert.notDeepEqual(updated.body.reviewVersions[shot.id],preview.body.reviewVersions[shot.id]);
+  // The repaired shot's timing changed, so its motion is reviewed again before it can be approved.
+  assert.match((await f.post(scope+'/approve-shots',{shotId:shot.id,fps:30,expectedVersions:updated.body.reviewVersions})).body.error,/Confirm motion/);
+  const repairedBasis=(await f.post(scope+'/preview',{shotId:shot.id,fps:30})).body.motionReviewVersions[shot.id];
+  assert.equal((await f.post(scope+'/confirm-shot-motion',{shotId:shot.id,confirmed:true,basis:repairedBasis,fps:30})).status,200);
   assert.equal((await f.post(scope+'/approve-shots',{shotId:shot.id,fps:30,expectedVersions:updated.body.reviewVersions})).status,200);
   assert.equal((await f.post(base+'/compose/approve',{version:0,fps:30})).status,200);
   assert.equal((await f.get(scope)).body.approvals.compose,true);
