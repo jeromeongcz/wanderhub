@@ -1,4 +1,4 @@
-// V3 Phase 0. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
+// V3 baseline and Phase 1. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
 // must deliver and currently fail. Mock ComfyUI and pure functions only: nothing here says how a picture looks.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -7,6 +7,8 @@ import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
 import {capture} from '../benchmarks/visual-quality-v3/capture.mjs';
 import {scenarios} from '../benchmarks/visual-quality-v3/scenarios.mjs';
 import {scenarioDraft,scenarioProject} from '../benchmarks/visual-quality-v3/project.mjs';
+import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
+import {formatCheckpointPrompt} from '../app/server/sequence/visual-spec.mjs';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
 import {visualReviewCriteria} from '../app/shared/visual-review.ts';
 import {dimensions,buildWorkflow} from '../app/server/imagegen/workflow.mjs';
@@ -33,10 +35,26 @@ test('a character reference is a tall full-body picture, sent to an adapter that
 
 const reference={filename:'wanderer-ref-00000000-0000-4000-8000-000000000000.png [temp]',adapter:'ip-adapter-plus_sdxl_vit-h.safetensors',clip:'CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors',weight:.3};
 
-test('the whole identity reference, face included, reaches the adapter',{todo:'Phase 3'},()=>{
-  const [width,height]=dimensions('standard','16:9','character');
-  const flow=buildWorkflow({checkpoint:'sd_xl_base_1.0.safetensors',positive:'a person',negative:'',width:1152,height:648,seed:1,steps:20,cfg:6,sampler:'dpmpp_2m',scheduler:'karras',reference});
-  assert.ok(width===height||Object.values(flow).some(n=>n.class_type==='PrepImageForClipVision'),'a '+width+'x'+height+' reference is centre-cropped');
+test('a character reference is cropped from the top, so the head reaches the adapter',()=>{
+  const base={checkpoint:'sd_xl_base_1.0.safetensors',positive:'a person',negative:'',width:1152,height:648,seed:1,steps:20,cfg:6,sampler:'dpmpp_2m',scheduler:'karras'};
+  const flow=buildWorkflow({...base,reference:{...reference,crop:'top'}});
+  const prep=Object.entries(flow).find(([,n])=>n.class_type==='PrepImageForClipVision');
+  assert.deepEqual([prep[1].inputs.crop_position,prep[1].inputs.image,flow[11].inputs.image],['top',['8',0],[prep[0],0]]);
+  // Every other combination of references, pose and source still builds a valid graph around the extra node.
+  const style={filename:'wanderer-style-00000000-0000-4000-8000-000000000000.png [temp]',weight:.35};
+  const source={filename:'wanderer-source-00000000-0000-4000-8000-000000000000.png [temp]'};
+  const pose={filename:'wanderer-pose-00000000-0000-4000-8000-000000000000.png [temp]',model:'sdxl-openpose.safetensors',strength:.7,detect:true};
+  for(const crop of ['top',null])for(const styleReference of [style,null])for(const p of [pose,null])for(const src of [source,null,{...source,mask:'wanderer-mask-00000000-0000-4000-8000-000000000000.png [temp]'}])
+    assert.ok(buildWorkflow({...base,reference:{...reference,crop,styleReference},pose:p,source:src,denoise:src?.5:1}));
+  assert.throws(()=>buildWorkflow({...base,reference:{...reference,crop:'top',styleOnly:true}}),/identity reference/);
+});
+
+test('without the crop node the picture is still made, and says what is lost',async t=>{
+  const mock=await mockComfy({conditioning:true,cropNode:false});t.after(()=>mock.close());
+  const result=await capture({mock,only:['portrait']});
+  const frame=result.scenarios[0].frames[0];
+  assert.ok(!frame.nodes.includes('PrepImageForClipVision'));
+  assert.match(frame.warnings.join(' '),/head may be cut off/);
 });
 
 test('between equal characters the conditioning identity follows who acts, not an id',{todo:'Phase 5'},()=>{
@@ -71,7 +89,7 @@ test('a facial expression asked of a distant wide shot is flagged',{todo:'Phase 
   assert.match(JSON.stringify(inspected.body.items?.[0]?.warnings??[]),/face|expression|framing/i);
 });
 
-test('who is in the picture is stated once',{todo:'Phase 1'},async()=>{
+test('who is in the picture is stated once',async()=>{
   const saved=JSON.parse(await readFile(new URL('../benchmarks/visual-quality-v3/captured.json',import.meta.url),'utf8'));
   const prompt=saved.scenarios.find(s=>s.id==='three-interacting').frames[1].positive;
   assert.equal(prompt.match(/Visible subjects:/g).length,1);
@@ -92,4 +110,16 @@ test('a moved arm is not reported as a near-identical picture',{todo:'Phase 4'},
   const before=inspectArtwork(picture(false)),after=inspectArtwork(picture(true),{previous:before});
   assert.notEqual(after.digest,before.digest);
   assert.ok(!after.warnings.some(w=>/identical/i.test(w)),after.warnings.join(' '));
+});
+
+test('a reference prompt states the face before the clothing, even when both are long',()=>{
+  const long=prefix=>Array.from({length:30},(_,i)=>prefix+' detail number '+i).join('; ');
+  const built=compileReferencePrompt({kind:'character',name:'Mateo',fields:{'Facial characteristics':'square jaw, deep-set brown eyes',Clothing:long('shirt'),Hair:long('hair')}});
+  assert.match(built.positive,/square jaw, deep-set brown eyes, .*shirt detail number 0/);
+});
+
+test('a list of subjects that says more than the registered names is kept',()=>{
+  const fragments=[{label:'Visible subjects',value:'Mateo'},{label:'Visible subjects',value:'Mateo, five shoppers'}];
+  const positive='Visible subjects: Mateo, Visible subjects: Mateo, five shoppers';
+  assert.equal(formatCheckpointPrompt(positive,{model:'sdxl',fragments,identities:[{name:'Mateo'}]}).positive,positive);
 });

@@ -112,3 +112,15 @@ Smaller than planned, because V2.1 delivered most of it:
 
 Live comparisons (before/after for item 3, same seeds, about eight images, roughly 40 minutes on the Mac mini) need
 your separate authorization.
+
+## 9. Phase 1 (done, not artistically verified)
+
+- Character identity references are now cropped from the top with `PrepImageForClipVision`. The adapter sees head to
+  waist; legs and shoes are no longer in its picture (clothing is still described in text). Without that node the
+  picture is made as before and carries a warning. The graph matches the installed node's inputs but **has not been run
+  on the real ComfyUI**.
+- New reference prompts list facial characteristics before clothing (compiler `reference-4`). Approved references and
+  saved artwork are unchanged.
+- "Visible subjects" is stated once in what is dispatched; stored frame prompts and fingerprints are unchanged.
+
+Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the live comparison in section 8.

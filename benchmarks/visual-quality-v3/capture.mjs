@@ -6,10 +6,10 @@ import {app,mockComfy,until,job,generateReferences} from '../../tests/helpers/im
 import {scenarioProject} from './project.mjs';
 import {scenarios} from './scenarios.mjs';
 
-export async function capture(){
+export async function capture({mock:given,only}={}){
   const cleanup=[],t={after:fn=>cleanup.unshift(fn)};
   try{
-    const mock=await mockComfy({conditioning:true});t.after(()=>mock.close());
+    const mock=given??await mockComfy({conditioning:true});if(!given)t.after(()=>mock.close());
     const f=await app(t,{mock}),project=await scenarioProject(f);
     const sent=()=>[...mock.state.jobs.values()].at(-1).workflow;
     const finished=async id=>until(async()=>(await job(f,id))?.state==='completed','generation did not finish',30000);
@@ -26,7 +26,7 @@ export async function capture(){
       if(approved.status!==200)throw new Error('Reference approval: '+approved.body.error);
     }
     const rows=[];
-    for(const scenario of scenarios){
+    for(const scenario of scenarios.filter(s=>!only||only.includes(s.id))){
       const frames=[];
       for(const [index,state] of scenario.states.entries()){
         const body={sequenceId:scenario.id+'-sequence',frame:index,bypassConsistency:true};
@@ -44,7 +44,7 @@ export async function capture(){
         }
         frames.push({state:state.state,change:state.change,method:item.method,denoise:item.denoise,checkpoint:item.checkpoint,
           positive:workflow[2].inputs.text,negative:workflow[3].inputs.text,width:workflow[4].inputs.width,height:workflow[4].inputs.height,
-          omitted:item.compiler?.omissions?.map(o=>o.field)??[],selection:item.referenceSelection?.references.map(r=>({name:r.name,selected:r.selected}))??[],
+          warnings:given?item.warnings:undefined,omitted:item.compiler?.omissions?.map(o=>o.field)??[],selection:item.referenceSelection?.references.map(r=>({name:r.name,selected:r.selected}))??[],
           nodes:Object.values(workflow).map(n=>n.class_type),
           adapter:Object.values(workflow).filter(n=>n.class_type==='IPAdapterAdvanced').map(n=>({weight:n.inputs.weight,start:n.inputs.start_at,end:n.inputs.end_at}))});
       }

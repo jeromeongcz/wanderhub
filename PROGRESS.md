@@ -1,3 +1,8 @@
+## Visual Production Quality V3 — Phase 1 (2026-12-11)
+
+- Character identity references are cropped from the top so the head reaches the adapter; facial characteristics come before clothing in new reference prompts; "Visible subjects" is dispatched once.
+- No image generated. Whether faces improve is unverified until an authorised live comparison.
+
 ## Visual Production Quality V3 — Phase 0 baseline (2026-12-11)
 
 - Added eleven benchmark scenarios, a captured mock dispatch of each and baseline tests with seven `todo` gaps. No production behaviour changed; the test ComfyUI mock gained optional conditioning nodes.
