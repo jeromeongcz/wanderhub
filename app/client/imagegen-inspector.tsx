@@ -102,7 +102,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
             {canApprove&&!owner&&<button className="primary" type="button" disabled={busy||!!work} onClick={()=>void act('Approving reference','/asset-list/'+r.id+'/approve',{resultId:c.id})}>Approve this reference</button>}
           </div>
           <AiAssessment saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
-            item={{key:'reference:'+r.id,kind:'reference',name:r.name,resultId:c.id,requirementId:r.id,asked:{direction:r.description??'',prompt:c.meta.positive??'',negative:c.meta.negative??''}}}
+            item={{key:'reference:'+current.id,kind:'reference',name:r.name,resultId:c.id,requirementId:r.id,asked:{direction:r.description??'',prompt:c.meta.positive??'',negative:c.meta.negative??''}}}
             inspector={(suggestion,done)=><ReferenceInspectDialog projectId={projectId} requirementIds={[r.id]} corrections={{[r.id]:suggestion}} onCancel={done}
               onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>
         </div>
