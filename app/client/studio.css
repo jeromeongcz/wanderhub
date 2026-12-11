@@ -502,10 +502,11 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .sample-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,76px),1fr));gap:6px}
 .sample-tile{border-radius:8px}
 .sample-name{padding:3px 5px 4px;font-size:10.5px;gap:3px}
-.rendering-style-selector .sample-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,88px),1fr));max-width:350px;gap:6px}
-.rendering-style-selector .sample-tile{min-width:0;min-height:44px;max-width:112px;width:100%}
-.rendering-style-selector .sample-name{font-size:.78rem;padding:.35rem .25rem;overflow-wrap:anywhere}
-.rendering-style-suggestions{display:grid;gap:6px}
+.rendering-style-selector .sample-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,76px),1fr));width:100%;gap:6px;align-items:stretch}
+.rendering-style-selector .sample-tile{min-width:0;min-height:44px;width:100%}
+.rendering-style-selector .sample-cover{max-height:76px;width:100%}
+.rendering-style-selector .sample-name{flex:1;min-height:2.2em;font-size:.78rem;padding:.35rem .25rem;overflow-wrap:anywhere}
+.rendering-style-suggestions{display:grid;min-width:0;gap:6px}
 .rendering-style-suggestions h4{margin:0}
 .rendering-style-selector .sample-check{background:var(--accent);border-color:var(--accent);color:var(--fg)}
 .rendering-style-selector>button{min-height:44px;white-space:normal}
