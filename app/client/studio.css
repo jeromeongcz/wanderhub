@@ -2309,3 +2309,10 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 .big-frame.zoomed{display:block;overflow:auto;max-height:min(74vh,calc(100dvh - 160px))}
 .big-frame.zoomed img{max-width:none;max-height:none;height:auto}
+
+.state-timeline{display:grid;gap:8px;padding-left:18px;margin:4px 0}
+.state-timeline li{overflow-wrap:anywhere}
+.state-timeline label{display:block;margin-top:4px}
+
+.state-thumb{display:block;max-width:96px;height:auto;border-radius:6px;margin-top:4px}
+.proposal-preview{border-left:3px solid currentColor;padding-left:10px;margin-top:8px;display:grid;gap:6px}

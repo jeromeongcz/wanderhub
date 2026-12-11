@@ -4,7 +4,7 @@ Repository: `jeromeongcz/wanderhub`. Target: Mac mini M1, 16 GB unified memory.
 
 ## Authorization and current status
 
-Phases 0–3 completed for review. The user explicitly authorized Phase 4 on `feature/adaptive-motion-coverage`. See [coverage implementation and evidence](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). The existing validator now distinguishes technical validity, planned adequacy and artistic verification. Stop at the Phase 4 PR; no Phase 5, merge or live generation is authorized.
+Phases 0–4 are merged to `main`. The user authorized Phase 5 on `feature/adaptive-motion-review`; it is implemented in part and stops for review. Phase 6 is not authorized. See [coverage implementation and evidence](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). The existing validator now distinguishes technical validity, planned adequacy and artistic verification. Stop at the Phase 4 PR; no Phase 5, merge or live generation is authorized.
 
 Baseline: `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`. Findings, capability matrix, proposed schema, existing mechanisms, known failures and verification: [Phase 0 report](docs/ADAPTIVE-MOTION-V3-BASELINE.md).
 
@@ -17,7 +17,7 @@ Baseline: `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`. Findings, capability matri
 | 2 | `feature/adaptive-motion-policy` | Explainable shared action/duration/framing/budget recommendations and movement phases; advisory ranges | Implemented; review pending |
 | 3 | `feature/adaptive-motion-scene-planning` | Staged planner integration, meaningful subject-specific states, approved speech/timing preservation | Implemented; review pending |
 | 4 | `feature/adaptive-motion-coverage` | Separate technical validity, planned adequacy and artistic verification; extend existing validator | Implemented; review pending |
-| 5 | `feature/adaptive-motion-review` | Reviewable targeted state expansion; preserve IDs/artwork; explicit acceptance | Not started |
+| 5 | `feature/adaptive-motion-review` | Reviewable targeted state expansion; preserve IDs/artwork; explicit acceptance | Implemented; review pending. Timeline, insert, timing, decision, proposal diff, movement-scoped AI expansion with per-movement accept, local suggestions and replan done. Not verified: expansion UI in a browser; artwork-cost and approval invalidation after an applied expansion. See [Phase 5 review](docs/ADAPTIVE-MOTION-V3-REVIEW.md) |
 | 6 | `feature/adaptive-motion-dialogue` | Subject-matched speech/facial/concurrent-action planning within verified renderer capabilities | Not started |
 | 7 | `feature/adaptive-motion-production` | Existing recipe, opening gates, cost and native playback/export integration | Not started |
 | 8 | `test/adaptive-motion-v3` | Comprehensive offline regression/browser/native verification; optional separately authorized artistic tests | Not started |
