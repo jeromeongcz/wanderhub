@@ -1,3 +1,6 @@
+import {assembleCorrection} from '../../shared/prompt-assembly.ts';
+import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
+import {namesOtherTechnique,instructionConflict} from '../../shared/style-conflicts.ts';
 import {mapSequenceLayerFrames} from '../../shared/sequence-frame.ts';
 import {applyComposition,normalizeComposition} from './composition.mjs';
 import {migrateVisualConfig,effectiveGenerationQuality,estimateGeneration} from '../../shared/image-generation-v2.ts';
@@ -675,6 +678,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!entries.length||entries.length>120||entries.some(c=>!c||!text(c.positive)||!c.positive.trim()||c.negative!==undefined&&!text(c.negative)))throw err(400,'Give each picture a prompt of up to 4000 characters, for at most 120 pictures.');
       if(['positive','negative','seed','sourceId','maskId','referenceId','poseAssetId','inspectionReceipt','frame'].some(k=>body[k]!==undefined))throw err(400,'A batch redo takes only the per-picture prompts.');
     }
+    // A motion correction is an instruction only: the prompt is rebuilt here from the current requirements.
+    const motionCorrection=body?.motionCorrection;
+    if(motionCorrection!==undefined){
+      if(typeof motionCorrection!=='string'||!motionCorrection.trim()||motionCorrection.length>2000||motionCorrection.includes('\0'))throw err(400,'Describe the correction in up to 2000 characters.');
+      if(body.shotArtwork!=='existing'&&body.shotArtwork!=='opening'||corrections!==undefined||body.positive!==undefined)throw err(400,'A motion correction applies to selected pictures of one shot.');
+    }
     const redo=body?.replace===true||inspectOnly;
     // CR-005: the intent names what this request covers. 'all' covers every frame in scope and adds new candidates; approved artwork is kept.
     if(body?.intent!==undefined&&!['missing','all','regenerate','another'].includes(body.intent))throw err(400,'Choose missing, all or another frames to generate.');
@@ -697,7 +706,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const selected=generationTargets({selectable,intent,frame,corrections,inspectOnly,lifecycle:x=>lifecycle(loaded,x)});
     if(body?.shotArtwork!==undefined){
       const {shotArtwork,targets}=body;
-      if(inspectOnly||!shotId||!['opening','existing','missing'].includes(shotArtwork)||
+      if(inspectOnly&&motionCorrection===undefined||!shotId||!['opening','existing','missing'].includes(shotArtwork)||
         !Array.isArray(targets)||!targets.length||targets.length>120||new Set(targets).size!==targets.length||
         targets.some(key=>typeof key!=='string')||intent!==(shotArtwork==='missing'?'missing':'regenerate'))
         throw err(400,'Choose valid artwork states for this shot.');
@@ -753,8 +762,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         dependency:!gated&&!chosen.actionId&&previousKey!==x.fingerprint&&queuedKeys.has(previousKey)?previousKey:null,seed:history?.seed,checkpoint:body?.checkpoint??null,sceneId:link.scene_id,
         name:action?seq.name+' · '+action.name+' · '+x.change:seq.name+' · frame '+(chosen.frame+1)};
     });
-    if(inspectOnly){const items=await imagegen.inspectSequences(project,generationRows,body??{},revision);for(const item of items){if(gate.waiting.some(x=>x.fingerprint===item.sequenceKey))item.warnings.push('Opening-frame approval is required before generating this state.');const needs=gate.needs.filter(x=>x.frames.includes(item.sequenceKey));if(needs.length)item.warnings.push((gate.bypass?'Explicit one-frame bypass of':'Approve compatible current')+' required references: '+needs.map(r=>r.name).join(', '));}return {items,readiness:{waiting:gate.waiting,missingReferences:gate.needs,bypass:gate.bypass,budgetExceeded:plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration).length+newCount>loaded.budget}};}
-    const job=await imagegen.generateSequences(project,generationRows,{...body,confirm:confirm===true},revision);
+    // Only this code may mark prompts as assembled; a client cannot claim it.
+    let options={...body,structuredCorrection:undefined};
+    if(motionCorrection!==undefined){
+      const styleName=migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle;
+      if(namesOtherTechnique(motionCorrection,styleName))throw err(409,instructionConflict(styleName),'style_conflict');
+      const assembled=Object.fromEntries(generationRows.map(row=>{
+        const people=row.visualContext?.identities?row.visualContext.identities.some(i=>i.kind==='character'):true;
+        const {positive}=assembleCorrection({prompt:row.prompt,fragments:row.compiler?.resolvedSpecification?.fragments,style:resolveRenderingStyle(styleName,{people}),correction:motionCorrection});
+        if(!positive)throw err(409,'The required style, state, identity and correction for '+row.name+' do not fit one prompt. Shorten the correction or the shot description; nothing was cut.','prompt_budget');
+        return [row.fingerprint,{positive,negative:row.negative}];
+      }));
+      options={...body,corrections:assembled,structuredCorrection:motionCorrection.trim()};
+    }
+    if(inspectOnly){const items=await imagegen.inspectSequences(project,generationRows,options,revision);for(const item of items){if(gate.waiting.some(x=>x.fingerprint===item.sequenceKey))item.warnings.push('Opening-frame approval is required before generating this state.');const needs=gate.needs.filter(x=>x.frames.includes(item.sequenceKey));if(needs.length)item.warnings.push((gate.bypass?'Explicit one-frame bypass of':'Approve compatible current')+' required references: '+needs.map(r=>r.name).join(', '));}return {items,readiness:{waiting:gate.waiting,missingReferences:gate.needs,bypass:gate.bypass,budgetExceeded:plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration).length+newCount>loaded.budget}};}
+    const job=await imagegen.generateSequences(project,generationRows,{...options,confirm:confirm===true},revision);
     return deferredCount?{...job,deferred:deferredCount,message:rows.length+' images queued; '+deferredCount+' dependent states wait for opening-frame approval. Existing candidates are kept.'}:job;
   }
   async function processFrame(asset,candidate){
