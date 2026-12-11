@@ -4,7 +4,7 @@ import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
 import {encodePng} from '../../app/server/imagegen/matte.mjs';
 import {until,job} from './imagegen-fixtures.mjs';
 
-export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast'}={}){
+export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast',renderingStyle}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:animated?'9:16':'16:9',premise:'A quiet forest.'});
   assert.equal(result.status,201);
   const base='/projects/'+result.body.id,draft=forestPlan({shotLengths});
@@ -22,7 +22,7 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
     if(ambience)q.sequences.push({...background,id:q.id+'-ambience',name:'Forest ambience',kind:'ambience',track:'ambience',subjectId:'',method:'audio',description:'Quiet wind in the forest',action:'',reuseKey:'',poses:[],frameHint:1,alpha:false,fullFrame:false});
     if(!prepare&&q===draft.scenes[0].production.shots[1]){background.perspective='Frontal reveal';background.reuseKey='frontal-forest';}
   }
-  const cfg={...configDefault,duration,generation:{productionMode,...(animated?{frameContinuity:false}:{}),characterConsistency:false,environmentConsistency:reference,referenceGeneration:'manual'},details:{research:'disabled',fields:{'Production plan format':'Sequences',...(budget===undefined?{}:{'Asset generation budget':String(budget)})}}};
+  const cfg={...configDefault,...(renderingStyle?{renderingStyle}:{}),duration,generation:{productionMode,...(animated?{frameContinuity:false}:{}),characterConsistency:false,environmentConsistency:reference,referenceGeneration:'manual'},details:{research:'disabled',fields:{'Production plan format':'Sequences',...(budget===undefined?{}:{'Asset generation budget':String(budget)})}}};
   const config=await f.post(base+'/creative/config',{config:cfg,version:0});assert.equal(config.status,200);
   const saved=await f.post(base+'/creative/draft',{draft,version:config.body.version});assert.equal(saved.status,200,JSON.stringify(saved.body));
   assert.equal((await f.post(base+'/creative/approve',{continue:true,version:saved.body.version})).status,200);
