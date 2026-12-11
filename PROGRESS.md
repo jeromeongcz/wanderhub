@@ -1,3 +1,13 @@
+## Adaptive Motion & Visual State Planning V3 — Phase 3 (2026-12-11)
+
+- User authorized Phase 3 only. `feature/adaptive-motion-scene-planning` builds on unchanged main `05aa796` plus unmerged Phases 0–2. No branch was merged.
+- Integrated the shared policy into configured scene/batch generation, regeneration, scoped repairs and shot/action refinement. New-shot planning remains a single provider request, guided by policy examples; returned authored movements receive deterministic recommendations. Adaptive/AI/manual guidance remains distinct; no movement whitelist or hard advisory minimum introduced.
+- Added optional movement hints, per-subject phase/face visibility and bounded planning-review notes through existing contracts/validators. The compact shot-refinement path reuses scene compilation, preserves exact speech/duration and required movements, and keeps other shots plus existing effects/audio/style/reuse data intact. Advanced/cyclic records retain their old path.
+- Preserved unambiguous state IDs and compatible artwork fingerprints during expansion, with manual-direction protection. No image generation, deletion or media version overwrite occurs during planning.
+- Added a collapsed shot motion readout and scoped saved-artwork inspection using the existing planner/readiness/estimate endpoint. Sparse motion is explicitly reviewable even when temporal coverage passes. Costs use actual unique saved requirements; unmeasured time stays unknown.
+- Verification: 153 focused tests passed; new 1440/390 px browser checks passed with screenshots inspected, plus existing settings checks. Typecheck/build/diff checks passed; existing bundle advisory remains. No live provider/ComfyUI requests, artwork, benchmark, native render, paid service, dependency addition or real-project change.
+- [Full evidence and remaining limits](docs/ADAPTIVE-MOTION-V3-SCENE-PLANNING.md). Artistic movement remains unverified. Phase 4 adequacy diagnostics and Phase 5 expansion UI remain separate. Stop for review; no further phase or merge authorized.
+
 ## Adaptive Motion & Visual State Planning V3 — Phase 2 (2026-12-11)
 
 - User authorized Phase 2 only. Dedicated `feature/adaptive-motion-policy`, based on unchanged latest main `05aa796` plus the still-unmerged Phase 0/1 commits. No branch was merged.

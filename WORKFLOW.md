@@ -95,3 +95,7 @@ Research & Ideas offers optional Motion & Animation preferences in the existing 
 ## Adaptive Motion V3 — Phase 2 advisory policy (2026-12-11)
 
 The shared [motion-planning policy](docs/ADAPTIVE-MOTION-V3-POLICY.md) recommends meaningful ranges/phases using explicit movement context, current native capabilities, timing capacity and planner-supplied reuse/budget evidence. Desired coverage, feasibility, cost and artistic review remain separate. The policy is not yet called by scene planning, generation or approval; integration is Phase 3. No existing project is rewritten.
+
+## Adaptive Motion V3 — Phase 3 integration (2026-12-11)
+
+Configured scene planning, regeneration and scoped refinement/repair now use the shared advisory motion policy within existing requests. Optional per-subject phase/face visibility and movement hints remain in the authoritative shot/state records. Scene & Shot Planning exposes a collapsed motion readout and actual saved-shot artwork estimates; recommendations do not establish artistic acceptance. Existing speech, timing, compatible artwork and protected directions are preserved. See [scope, verification and limitations](docs/ADAPTIVE-MOTION-V3-SCENE-PLANNING.md). Broader adequacy validation and expansion controls remain later phases.

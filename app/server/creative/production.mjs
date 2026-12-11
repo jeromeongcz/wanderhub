@@ -1,3 +1,4 @@
+import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {hasConfirmedStill} from '../../shared/motion-coverage.ts';
 import {validateMotionIntents} from './motion-intent.mjs';
@@ -79,7 +80,7 @@ export function validateShot(raw,cast,props,options={}){
   const motionIntents=validateMotionIntents(v.motionIntents,{sequences,seconds,subjects:[...characterIds,...objectIds,options.environment].filter(Boolean),actionRefs,aliases:options.subjectAliases,ai:options.ai});
   const actionCompatibility=sequences?analyzeActionCompatibility(sequences):[];
   if(actionCompatibility.some(x=>x.status==='conflicting'))bad('Overlapping actions conflict on the same movement channel.');
-  const shot={...(sequences===undefined?{}:{sequences}),...(motionIntents===undefined?{}:{motionIntents}),id:ident(v.id,'shot'),title:text(v.title,100,'shot title',true),seconds,fields:asFields(v.fields,shotFields,'shot'),
+  const shot={...(v.planningReview!=null?{planningReview:text(v.planningReview,800,'planning review',true)}:{}),...(sequences===undefined?{}:{sequences}),...(motionIntents===undefined?{}:{motionIntents}),id:ident(v.id,'shot'),title:text(v.title,100,'shot title',true),seconds,fields:asFields(v.fields,shotFields,'shot'),
     characterIds,objectIds,camera:pick(v.camera??'Static',cameraMoves,'camera movement'),
     dialogue:list(v.dialogue??[],12,'shot dialogue',x=>({speakerId:ids([obj(x,'dialogue').speakerId],'dialogue speaker',characterIds)[0],line:text(x.line,500,'shot dialogue',true)})),
     motions:list(v.motions??[],16,'motions',x=>motion(x,seconds,[...characterIds,...objectIds])),
@@ -229,7 +230,7 @@ export function targetedRefinement(request, draft, config){
     if(!shot)bad('Choose a saved shot.');
     const names=draft.characters.filter(x=>scene.characters.includes(x.name)).map(x=>({id:x.identity.id,name:x.name}));
     const props=draft.props.map(x=>({id:x.id,name:x.name}));
-    return {process:'shot',schema:shotSpecSchema,prompt:motionPlanningDirective(config)+intro+'Refine only this shot. Preserve ID, duration, existing asset references and script. Use key/value arrays for direction fields. '+JSON.stringify({shot,cast:names,props,objective:scene.production.objective,instruction}),
+    return {process:'shot',schema:shotSpecSchema,prompt:motionPlanningDirective(config)+motionSceneGuidance(config,[shot])+intro+'Refine only this shot. Preserve ID, duration, existing asset references and script. Use key/value arrays for direction fields. '+JSON.stringify({shot,cast:names,props,objective:scene.production.objective,instruction}),
       payload:r,apply(raw){const environment=draft.environments.find(x=>x.name===scene.environment)?.identity?.id??'';
         const incoming=obj(raw,'shot result');
         const q=validateShot({...incoming,id:shot.id,seconds:shot.seconds,reuseIds:shot.reuseIds,dialogue:shot.dialogue,sequences:shot.sequences,motionIntents:shot.motionIntents},names.map(x=>x.id),props.map(x=>x.id),{environment});
@@ -240,7 +241,7 @@ export function targetedRefinement(request, draft, config){
     const shot=scene?.production.shots.find(x=>x.id===r.shotId),sequence=shot?.sequences?.find(x=>x.id===r.sequenceId),action=sequence?.actions?.find(x=>x.id===r.actionId);
     if(!shot||!sequence||!action||sequence.actionSchemaVersion!==1)bad('Choose a supported structured action to refine.');
     const identity=[...draft.characters,...draft.props,...draft.environments].map(x=>({id:(x.identity??x).id,name:x.name,description:x.description}));
-    return {process:'shot',schema:shape({action:structuredActionSchema}),prompt:motionPlanningDirective(config)+intro+'Refine exactly one movement action. Return the same logical action as a temporary key "refined" and never provide a persistent id. Preserve its target, sequence, timing scale, continuity dependencies and production feasibility unless the instruction requires a change. Do not change unrelated actions or invent generated assets. '+JSON.stringify({instruction,action,sequence:{id:sequence.id,kind:sequence.kind,start:sequence.start,end:sequence.end,speed:sequence.speed,loop:sequence.loop,actionCycle:sequence.actionCycle,method:sequence.method},shot:{id:shot.id,seconds:shot.seconds,camera:shot.camera,fields:shot.fields},identities:identity}),
+    return {process:'shot',schema:shape({action:structuredActionSchema}),prompt:motionPlanningDirective(config)+motionSceneGuidance(config,[shot])+intro+'Refine exactly one movement action. Return the same logical action as a temporary key "refined" and never provide a persistent id. Preserve its target, sequence, timing scale, continuity dependencies and production feasibility unless the instruction requires a change. Do not change unrelated actions or invent generated assets. '+JSON.stringify({instruction,action,sequence:{id:sequence.id,kind:sequence.kind,start:sequence.start,end:sequence.end,speed:sequence.speed,loop:sequence.loop,actionCycle:sequence.actionCycle,method:sequence.method},shot:{id:shot.id,seconds:shot.seconds,camera:shot.camera,fields:shot.fields},identities:identity}),
       payload:r,apply(raw){
         const incoming=obj(raw,'action result').action;
         if(!incoming||incoming.key!=='refined')bad('The provider did not return the requested action.');

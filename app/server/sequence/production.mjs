@@ -437,16 +437,18 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   // Read-only Creative Studio estimate: reuse the authoritative planner before plan approval.
   // No reference sync, candidate activation, job or generation; execution still uses approval-gated load().
-  function planningBudget(id){
+  function planningBudget(id,{shotId,sceneId}={}){
     const loaded=load(id,{planningPreview:true}),{plan,byKey}=loaded;
-    const missing=plan.assets.filter(row=>lifecycle(loaded,row).needsGeneration).length;
+    if(shotId&&!loaded.shots.some(s=>s.id===shotId)||sceneId&&!loaded.shots.some(s=>s.sceneId===sceneId))throw err(400,'Choose a saved scene or shot for the artwork estimate.');
+    const scoped=plan.assets.filter(row=>(!shotId||row.uses.some(u=>u.shotId===shotId))&&(!sceneId||row.uses.some(u=>u.sceneId===sceneId)));
+    const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration).length;
     const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
     const timing=estimateGeneration(samples,missing);
     const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
-    return {assets:plan.assets.map(row=>({fingerprint:row.fingerprint})),
-      referenceReadiness:requiredReferences(id,loaded,plan.assets,references,imagegen.referenceResults(id),false,true),
+    return {assets:scoped.map(row=>({fingerprint:row.fingerprint})),
+      referenceReadiness:requiredReferences(id,loaded,scoped,references,imagegen.referenceResults(id),false,true),
       budget:Number.isFinite(loaded.budget)?loaded.budget:null,
-      summary:{missing,reusable:plan.assets.filter(row=>!!row.assetId).length,estimatedSeconds:timing.seconds,measured:timing.measured}};
+      summary:{missing,reusable:scoped.filter(row=>!!row.assetId).length,estimatedSeconds:timing.seconds,measured:timing.measured}};
   }
   function inspect(id,{fps}={}){
     fps??=outputRate(id);

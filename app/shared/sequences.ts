@@ -24,7 +24,9 @@ export type SubjectStateOverride={identityId:string;appearance?:string;clothing?
   /** Screen position and direction, as physically visible; interaction target is the thing or person this subject acts on. */
   facing?:typeof subjectFacings[number];depth?:typeof subjectDepths[number];target?:string;
   /** Whether this subject changes physically in this state. false keeps it as it was in the preceding state. */
-  changes?:boolean};
+  changes?:boolean;
+  /** Authored planning context, not a renderer command. */
+  phase?:string;faceVisible?:boolean};
 export type VisualStateDirection={faceImportance?:typeof faceImportanceLevels[number];subjectStates?:SubjectStateOverride[];state:string;stateId?:string;primaryConditioningId?:string;manualOverride?:boolean;shotDescription?:string;change:typeof visualChangeMagnitudes[number];preserve:string;visibleSubjectIds?:string[];focus?:string;placement?:string;framing?:string;visibleText?:string;expression?:string;changes?:string;composition?:string;foreground?:string;midground?:string;background?:string;lighting?:string;atmosphere?:string;perspective?:string;cameraDirection?:string;continuity?:string};
 export type Sequence={
   id:string; name:string; kind:SequenceKind; subjectId:string; track:string;

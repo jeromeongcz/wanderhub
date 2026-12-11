@@ -17,6 +17,14 @@ export function validateMotionIntents(input,{sequences=[],seconds,subjects,actio
     const candidates=ai?[...new Set(Object.values(aliases??{}).map(group=>group[normalized]).filter(x=>subjects.includes(x)))]:[];
     const subjectId=subjects.includes(raw.subjectId)?raw.subjectId:candidates.length===1?candidates[0]:null;
     const type=typeof raw.type==='string'?raw.type.trim():'';
+    let planning;
+    if(raw.planning!==undefined&&raw.planning!==null){
+      const v=raw.planning;if(typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['category','pattern','complexity','continuous','storyCritical'].includes(k)))bad('planning hints');
+      planning={};
+      for(const k of ['category','pattern'])if(v[k]!==undefined&&v[k]!==null){checkText(v[k],'Movement planning '+k);if(v[k].length>100)bad('planning '+k);planning[k]=v[k].trim();}
+      if(v.complexity!==undefined&&v.complexity!==null){if(!['simple','moderate','complex'].includes(v.complexity))bad('planning complexity');planning.complexity=v.complexity;}
+      for(const k of ['continuous','storyCritical'])if(v[k]!==undefined&&v[k]!==null){if(typeof v[k]!=='boolean')bad('planning '+k);planning[k]=v[k];}
+    }
     if(!subjectId)bad('subject');
     checkText(raw.type,'Movement type');
     if(!['required','optional'].includes(raw.importance))bad('importance');
@@ -28,7 +36,7 @@ export function validateMotionIntents(input,{sequences=[],seconds,subjects,actio
     if(!Array.isArray(rawSequenceIds)||rawSequenceIds.length>32||rawSequenceIds.some(x=>!key(x)))bad('sequence references');
     const actionIds=[...new Set(raw.actionIds.map(x=>ai?(actionRefs.get(x)??x):x))];
     const {sequenceIds,coverage,reason}=evaluateMotionAtExportRates({...raw,subjectId,type,actionIds,sequenceIds:rawSequenceIds},sequences,true);
-    return {id:raw.id,subjectId,type,visible:raw.visible.trim(),start:raw.start,end:raw.end,evidence:raw.evidence.trim(),
+    return {...(planning&&Object.keys(planning).length?{planning}:{}),id:raw.id,subjectId,type,visible:raw.visible.trim(),start:raw.start,end:raw.end,evidence:raw.evidence.trim(),
       importance:raw.importance,actionIds,sequenceIds,coverage,reason};
   });
 }
