@@ -5,7 +5,7 @@ import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../s
 import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
-import {repairCandidates,scopedRepair,reviewRepairResults} from './scoped-repair.mjs';
+import {repairCandidates,scopedRepair,reviewRepairResults,mergeRepairQueue} from './scoped-repair.mjs';
 import {proposalBasis} from '../../shared/motion-review.ts';
 import { proposeSafeBackgrounds } from '../../shared/scene-plan-repair.ts';
 import { scriptSpeechMessage } from '../../shared/creative-readiness.ts';
@@ -598,14 +598,18 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if((body.previousJobId??null)!==(current?.job_id??null))throw error(409,'The latest repair attempt changed. Review the scope again before requesting another proposal.');
     if(hash(body.route??null)!==hash(routeFor(routes(),'shot')??null))throw error(409,'The configured repair provider changed. Review the route again.');
     const prior=parse(current?.proposal);
-    if(prior?.changes?.length)throw error(409,'Review and approve the pending proposals before requesting a replacement batch.');
+    // A queued shot may start while earlier shots of the same queue wait for approval; any other pending proposal blocks a new request.
+    const queued=body.queue===true;
+    if(queued&&body.shotIds.length!==1)throw error(400,'A queued repair starts one shot at a time.');
+    if(prior?.changes?.length&&!(queued&&prior.queue===true))throw error(409,'Review and approve the pending proposals before requesting a replacement batch.');
+    const queueBase=queued?(prior?.queue===true?prior:{queue:true,draft:c.draft,changes:[],skipped:[],results:[],context:hash([p.premise,p.format,p.kind])}):null;
     const rejected=diagnoseRejections(prior);
     const selected=new Set(body.shotIds);
     const previousRejections=rejected.filter(r=>repairCandidates(c.draft,c.config).some(q=>selected.has(q.id)&&q.sequences.some(s=>s.id===r.sequenceId)));
     if(previousRejections.length&&body.confirmRetry!==true)throw error(409,'The selected scope includes rejected proposals. Review their reasons and explicitly confirm a new AI attempt.');
     if(body.sequenceIds!==undefined&&(!Array.isArray(body.sequenceIds)||!body.sequenceIds.length||body.sequenceIds.length>9||body.sequenceIds.some(x=>typeof x!=='string')))throw error(400,'Select 1–9 movements to repair.');
     if(body.sequenceIds!==undefined&&body.shotIds.length!==1)throw error(400,'Request a movement repair for one shot at a time.');
-    return generate(id,{version:c.version},null,body.shotIds,previousRejections,body.sequenceIds??null);
+    return generate(id,{version:c.version},null,body.shotIds,previousRejections,body.sequenceIds??null,queueBase);
   }
   function restore(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
@@ -839,7 +843,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const {id,c}=input,draft=reviewedDraft(input,body.token,'production');
     tx(()=>{persist(id,{...c,draft,version:c.version+1});run("UPDATE creative_jobs SET state='completed',stage='Saved response recovered',detail=?,updated=? WHERE id=?",'Recovered the exact previewed draft without another provider request.',now(),job);notice(job,'Creative draft recovered','Review the recovered draft before approval.');});publish();return read(id);
   }
-  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[],repairSequenceIds=null){
+  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[],repairSequenceIds=null,repairQueueBase=null){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
     const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
@@ -924,8 +928,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(locked)run('DELETE FROM creative_limits WHERE provider=?',route.provider);
       run('INSERT INTO creative_jobs VALUES (?,?,?,?,?,?,?,?,?,?,?)',job,id,process,scene,'running','Checking provider',
         stringify(route),null,now(),now(),null);
-      if(repair)run(`INSERT INTO creative_repair_attempts (project_id,version,job_id,proposal) VALUES (?,?,?,NULL)
-        ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=NULL`,id,c.version,job);
+      if(repair)run(`INSERT INTO creative_repair_attempts (project_id,version,job_id,proposal) VALUES (?,?,?,?)
+        ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=excluded.proposal`,id,c.version,job,repairQueueBase?stringify(repairQueueBase):null);
       else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(stage?{stage,...(stageScene?{sceneId:stageScene.production.id}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
     });
     const state={controller,promise:null};
@@ -1041,7 +1045,10 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           const ctx=project=>hash([project.premise,project.format,project.kind]);
           if(latest.version!==c.version||latest.approved||ctx(current)!==ctx(p))throw conflict();
           tx(()=>{
-            run('UPDATE creative_repair_attempts SET proposal=? WHERE job_id=?',stringify({draft:proposed,changes:candidate.changes,skipped:candidate.skipped,results:candidate.results,context:ctx(p)}),job);
+            // A queued shot adds its changes to the queue's list; a single request replaces the list as before.
+            const priorList=parse(get('SELECT proposal FROM creative_repair_attempts WHERE job_id=?',job)?.proposal);
+            const finished={draft:proposed,changes:candidate.changes,skipped:candidate.skipped,results:candidate.results,context:ctx(p)};
+            run('UPDATE creative_repair_attempts SET proposal=? WHERE job_id=?',stringify(priorList?.queue===true?mergeRepairQueue(priorList,finished):finished),job);
             run("UPDATE creative_jobs SET state='completed',stage=?,detail=?,result_meta=?,updated=? WHERE id=?",stage,detail,stringify(resultMeta),now(),job);
             notice(job,stage,detail);
           });

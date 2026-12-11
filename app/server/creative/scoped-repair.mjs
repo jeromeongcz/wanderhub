@@ -264,3 +264,20 @@ export function scopedRepair(draft,ids,priorRejections=[],config={},sequenceIds=
     return {draft:out,changes,skipped,results};
   }};
 }
+
+/** A repair queue keeps one proposal list while its shots run one at a time. Each finished shot adds its own changes; the
+ * draft carries each changed sequence (and any new movement) so every change can be approved on its own. */
+export function mergeRepairQueue(prior,next){
+  const draft=structuredClone(prior.draft??next.draft);
+  const nextShots=new Map((next.draft?.scenes??[]).flatMap(s=>(s.production?.shots??[]).map(q=>[q.id,q])));
+  const changed=new Set(next.changes.map(c=>c.sequenceId));
+  for(const scene of draft.scenes??[])for(const shot of scene.production?.shots??[]){
+    const source=nextShots.get(shot.id);
+    if(!source)continue;
+    shot.sequences=(shot.sequences??[]).map(seq=>changed.has(seq.id)?(source.sequences??[]).find(x=>x.id===seq.id)??seq:seq);
+    const known=new Set((shot.motionIntents??[]).map(m=>m.id));
+    const added=(source.motionIntents??[]).filter(m=>!known.has(m.id)&&(source.sequences??[]).some(x=>changed.has(x.id)&&m.sequenceIds?.includes(x.id)));
+    if(added.length)shot.motionIntents=[...(shot.motionIntents??[]),...added];
+  }
+  return {queue:true,draft,changes:[...(prior.changes??[]),...next.changes],skipped:[...(prior.skipped??[]),...next.skipped],results:[...(prior.results??[]),...next.results],context:next.context};
+}
