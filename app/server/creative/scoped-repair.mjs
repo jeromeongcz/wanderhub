@@ -6,6 +6,7 @@ import {validateShot} from './production.mjs';
 import {creativeTextSafetyMax,creativeTextProblem} from '../../shared/creative-text.ts';
 import {evaluateMotionAtExportRates,missingMotionSequence} from '../../shared/motion-coverage.ts';
 import {stateProgression,stateDirectionAt,visualStateId,fullFrameDescriptionMax} from '../../shared/sequences.ts';
+import {proposalDiff,proposalBasis} from '../../shared/motion-review.ts';
 import {randomUUID} from 'node:crypto';
 import {canProposeSequenceRepair as canRepair,sequenceMethodCapability} from '../../shared/production-capabilities.ts';
 import {motionTypes} from '../../shared/motion-intent.ts';
@@ -55,7 +56,7 @@ function repairStateConstraints(sequence,shot,visibleIds){
  });
  return {allowedVisibleSubjectIds:[...new Set(visibleIds)],occupiedTimes,existingStates:states.map(({at,state})=>({at,description:state})),stateResponsePolicy:'Return only new states. An echoed opening is retained from the authored shot, never overwritten. The end is exclusive.',maxAdditionalStates:24-states.length,maxDescriptionLength:fullFrameDescriptionMax,maxPreserveLength:creativeTextSafetyMax,maxMovementTextLength:creativeTextSafetyMax,movements};
 }
-function applyFullFrameRepair(old,shot,visibleIds,row,missing=false,environment=old.subjectId){
+function applyFullFrameRepair(old,shot,visibleIds,row,missing=false,environment=old.subjectId,expansion=false){
  const proposedMovements=row.movements??[];
  if(!Array.isArray(proposedMovements))fail(422,'Movements must be an array.');
  if(!missing&&proposedMovements.length)fail(422,'Do not add movement intentions to an existing motion repair.');
@@ -108,7 +109,8 @@ function applyFullFrameRepair(old,shot,visibleIds,row,missing=false,environment=
  const intents=shot.motionIntents??[];
  const required=newIntent?[newIntent]:fullFrameRepairIntents(shot,old);
  const repaired=required.filter(i=>evaluateMotionAtExportRates(i,sequences).coverage==='covered');
- if(!repaired.length){const issues=required.map(i=>i.visible+': '+evaluateMotionAtExportRates(i,sequences).reason);fail(422,'No required movement gained coverage. '+issues.join(' | ').slice(0,1200));}
+ // An expansion asks for more states on a movement that may already be covered, so it need not gain coverage. Timing and regression checks still apply.
+ if(!expansion&&!repaired.length){const issues=required.map(i=>i.visible+': '+evaluateMotionAtExportRates(i,sequences).reason);fail(422,'No required movement gained coverage. '+issues.join(' | ').slice(0,1200));}
  const regressed=intents.filter(i=>evaluateMotionAtExportRates(i,shot.sequences).coverage==='covered'&&evaluateMotionAtExportRates(i,sequences).coverage!=='covered');
  if(regressed.length)fail(422,'The proposal would break existing movement coverage: '+regressed.map(i=>i.visible).join(', ').slice(0,600));
  // Require every state to receive a presentation frame via the coverage evaluator.
@@ -143,16 +145,20 @@ export function reviewRepairResults(raw,candidates,reasonFor,allowed=new Set()){
       })):[]};
   });
 }
-export function scopedRepair(draft,ids,priorRejections=[],config={}){
+export function scopedRepair(draft,ids,priorRejections=[],config={},sequenceIds=null){
   if(!Array.isArray(ids)||!ids.length||ids.length>9||new Set(ids).size!==ids.length||ids.some(x=>typeof x!=='string'))fail(400,'Select 1–9 affected shots.');
+  // A movement-scoped request asks only about the named sequences; every other sequence in the shot stays as it is.
+  const only=sequenceIds===null?null:new Set(sequenceIds);
+  if(only&&(!only.size||only.size>9||[...only].some(x=>typeof x!=='string')))fail(400,'Select 1–9 movements to repair.');
   const candidates=repairCandidates(draft),selected=new Set(ids);
-  if(ids.some(id=>!candidates.some(x=>x.id===id)))fail(409,'A selected shot has no supported repair scope. Reopen the preview.');
+  if(only?ids.some(id=>!(draft?.scenes??[]).some(sc=>(sc.production?.shots??[]).some(q=>q.id===id))):ids.some(id=>!candidates.some(x=>x.id===id)))fail(409,only?'A selected shot is no longer in the plan. Reopen the preview.':'A selected shot has no supported repair scope. Reopen the preview.');
   const targets=[], scopes=[],fullFrameScopes=new Map();
   for(const scene of draft.scenes)for(const shot of scene.production.shots){
     if(!selected.has(shot.id))continue;
-    const sequences=(shot.sequences??[]).filter(x=>eligibleFor(shot,x));
+    // A named movement is expanded even when its coverage is adequate: the person asked for more states. Only full-frame frame sequences can be named.
+    const sequences=(shot.sequences??[]).filter(x=>only?only.has(x.id)&&x.fullFrame&&x.method==='frames':eligibleFor(shot,x));
     const env=draft.environments?.find(e=>e.name===scene.environment)?.identity?.id;
-    for(const sequence of sequences)if(fullFrameRepairIntents(shot,sequence).length||missingFor(shot,sequence))fullFrameScopes.set(sequence.id,{shot,environment:env??'',missing:missingFor(shot,sequence),visibleIds:[...(shot.characterIds??[]),...(shot.objectIds??[]),...(env?[env]:[])]});
+    for(const sequence of sequences)if(only||fullFrameRepairIntents(shot,sequence).length||missingFor(shot,sequence))fullFrameScopes.set(sequence.id,{shot,expansion:!!only,environment:env??'',missing:missingFor(shot,sequence),visibleIds:[...(shot.characterIds??[]),...(shot.objectIds??[]),...(env?[env]:[])]});
     const miniature=sequences.map(s=>({id:s.id,name:s.name,kind:s.kind,subjectId:s.subjectId,start:s.start,end:s.end,method:s.method,
       action:s.action,poses:s.poses,...(fullFrameScopes.has(s.id)?{fullFrame:true,description:s.description,stateDirections:s.stateDirections,missingMovement:missingFor(shot,s),requiredMovements:fullFrameRepairIntents(shot,s),repairConstraints:repairStateConstraints(s,shot,fullFrameScopes.get(s.id).visibleIds),previousRejection:priorRejections.find(r=>r.sequenceId===s.id)?.reason?.slice(0,1400)}:{}),actions:(s.actions??[]).map(a=>({id:a.id,name:a.name,category:a.category,subjectId:a.subjectId,
         type:a.motionType,timing:a.timing,description:a.description,initialState:a.initialState,finalState:a.finalState,visualStates:a.visualStates?.map(x=>({at:x.at,description:x.description}))}))}));
@@ -160,6 +166,7 @@ export function scopedRepair(draft,ids,priorRejections=[],config={}){
     scopes.push({id:shot.id,title:shot.title,seconds:shot.seconds,framing:shot.fields?.Framing,poseDirection:shot.fields?.Poses,
       sceneTitle:scene.title,sceneBeat:scene.beat,objective:shot.fields?.Objective,shotDirection:shot.fields,environmentMotion:shot.fields?.['Environmental motion'],motionIntents:shot.motionIntents,sequences:miniature});
   }
+  if(only&&[...only].some(id=>!targets.some(x=>x.id===id)))fail(409,'A selected movement is not in the selected shots or cannot be repaired. Reopen the preview.');
   const subjects=new Set(targets.map(x=>x.subjectId).filter(Boolean));
   for(const scope of fullFrameScopes.values())for(const id of scope.visibleIds)subjects.add(id);
   for(const s of targets)for(const a of s.actions??[])if(a.subjectId)subjects.add(a.subjectId);
@@ -194,11 +201,11 @@ export function scopedRepair(draft,ids,priorRejections=[],config={}){
       try{
         const scope=fullFrameScopes.get(id);
         if(scope){
-          const {sequence:proposed,newIntent,notes}=applyFullFrameRepair(old,scope.shot,scope.visibleIds,r,scope.missing,scope.environment);
+          const {sequence:proposed,newIntent,notes}=applyFullFrameRepair(old,scope.shot,scope.visibleIds,r,scope.missing,scope.environment,scope.expansion);
           patches.set(id,proposed);
           if(newIntent)movementPatches.set(id,newIntent);
           const display=stateProgression(proposed).map(s=>({at:s.at,description:s.state}));
-          changes.push({sequenceId:id,title:old.name,from:old.method,to:'frames',before:old.method==='static'?'0s: '+old.description:old.poses.join(' | '),after:proposed.poses.join(' | '),...(newIntent?{newIntent}:{}),notes,actions:[{title:'Complete shot progression',type:'visual states',states:display}]});
+          changes.push({sequenceId:id,title:old.name,from:old.method,to:'frames',basis:proposalBasis(old),diff:proposalDiff(old,proposed),before:old.method==='static'?'0s: '+old.description:old.poses.join(' | '),after:proposed.poses.join(' | '),...(newIntent?{newIntent}:{}),notes,actions:[{title:'Complete shot progression',type:'visual states',states:display}]});
           continue;
         }
         if(!Array.isArray(r.actions)||r.actions.length!==old.actions.length)fail(422,'The provider omitted authored actions.');
@@ -230,7 +237,7 @@ export function scopedRepair(draft,ids,priorRejections=[],config={}){
         if(!editable&&effectKind(proposed)!==(r.effect==='particles'?'embers':r.effect==='lighting'?'light':r.effect))
           fail(422,'The authored effect directions do not resolve to the proposed native effect. Keep this motion for manual review.');
         patches.set(old.id,proposed);
-        changes.push({sequenceId:old.id,title:old.name,from:old.method,to:r.method,
+        changes.push({sequenceId:old.id,title:old.name,from:old.method,to:r.method,basis:proposalBasis(old),diff:proposalDiff(old,proposed),
           before:old.action,after:proposed.action,actions:actions.map(a=>({title:a.name,type:a.motionType,states:a.visualStates?.map(v=>({at:v.at,description:v.description}))??[]}))});
       }catch(error){
         if(!(error instanceof CreativeError))throw error;

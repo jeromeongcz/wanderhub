@@ -3,12 +3,17 @@ import {request} from './api.ts';
 import {runLifecycle} from './action-lifecycle.ts';
 import {MotionBudgetSummary,type MotionBudget} from './motion-planning-settings.tsx';
 import {shotMotionPlanning} from '../shared/motion-scene-planning.ts';
-import {insertState,adjustStateTiming,stateTimeline,limitedAnimationDecision} from '../shared/motion-review.ts';
+import {insertState,adjustStateTiming,stateTimeline,limitedAnimationDecision,suggestStateGaps,proposalBasis,type ProposalDiff} from '../shared/motion-review.ts';
 import {fullFrameDescriptionMax} from '../shared/sequences.ts';
 import type {CreativeConfig} from '../shared/creative.ts';
 import type {ShotSpec} from '../shared/creative-v2.ts';
 import type {Sequence} from '../shared/sequences.ts';
-export function MotionPlanningReadout({shot,config,projectId,environmentId,saved=false,onShotChange}:{shot:ShotSpec;config:CreativeConfig;projectId?:string;environmentId?:string;saved?:boolean;onShotChange?:(patch:Partial<ShotSpec>)=>void}){
+/** A saved AI proposal for one movement, as the server stores it. Accepting it applies only this sequence. */
+export type MovementProposal={sequenceId:string;before?:string;after?:string;basis?:string;diff?:ProposalDiff};
+/** Shot-level repair state from the creative studio. The expansion request and accept go through its confirmations. */
+export type MovementRepair={route:unknown|null;jobId:string|null;proposals:MovementProposal[];unavailable:boolean;busy:boolean;
+  request:(shotId:string,sequenceId:string,title:string)=>void;apply:(sequenceId:string)=>void};
+export function MotionPlanningReadout({movementRepair,shot,config,projectId,environmentId,saved=false,onShotChange}:{movementRepair?:MovementRepair;shot:ShotSpec;config:CreativeConfig;projectId?:string;environmentId?:string;saved?:boolean;onShotChange?:(patch:Partial<ShotSpec>)=>void}){
  const [budget,setBudget]=useState<MotionBudget|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),epoch=useRef(0);
  const [note,setNote]=useState(''),[insertAt,setInsertAt]=useState(''),[insertText,setInsertText]=useState(''),[retime,setRetime]=useState<Record<string,string>>({}),[editError,setEditError]=useState('');
  // The first full-frame sequence is the one this readout reviews; other sequences are reviewed in their own shots.
@@ -20,8 +25,12 @@ export function MotionPlanningReadout({shot,config,projectId,environmentId,saved
  const check=async()=>{const at=++epoch.current;await runLifecycle({begin:()=>{setBusy(true);setError('');},fail:setError,end:()=>setBusy(false)},async()=>{
   const value=await request<MotionBudget>(`/projects/${projectId}/sequences/planning-budget?shotId=${encodeURIComponent(shot.id)}`);if(at===epoch.current)setBudget(value);
  },'Could not inspect saved shot artwork.');};
+ const [replanAt,setReplanAt]=useState('');
  const label=(value:string)=>value.replaceAll('-',' ');
  const report=shotMotionPlanning(shot,config,{subjects:[...shot.characterIds,...shot.objectIds,...(environmentId?[environmentId]:[])]});if(!report)return null;
+ const proposal=sequence&&movementRepair?.proposals.find(p=>p.sequenceId===sequence.id);
+ const stale=!!proposal?.basis&&!!sequence&&proposal.basis!==proposalBasis(sequence);
+ const gaps=sequence?suggestStateGaps(sequence,report.movements.map(m=>({id:m.intentId,start:m.start,end:m.end}))):[];
  return <details className="soft-details" aria-label="Action-aware motion plan"><summary>Action-aware motion plan · {report.occurrences} state occurrences</summary>
   <p>Planning mode: {report.mode}. Recommendations are advisory; timing validity does not establish artistic motion. {report.uniqueArtwork}</p>
   {report.planningReview&&<p role="status">Alternative awaiting your review: {report.planningReview}</p>}
@@ -42,6 +51,28 @@ export function MotionPlanningReadout({shot,config,projectId,environmentId,saved
     {editError&&<p role="alert" className="error">{editError}</p>}
     <p className="muted">Inserted and moved states keep the existing states' IDs and manual directions. Nothing is generated; approved artwork is kept.</p>
   </section>}
+  {sequence&&movementRepair&&<section aria-label="AI movement expansion"><h4>AI expansion for this movement</h4>
+    <p className="muted">Asks the repair provider for more states on this movement, after you confirm. Other movements and shots are not sent. Existing states are kept and nothing changes until you accept.</p>
+    <button type="button" disabled={movementRepair.unavailable||movementRepair.busy||!movementRepair.route} onClick={()=>movementRepair.request(shot.id,sequence.id,shot.title)}>Request AI expansion for this movement</button>
+    {movementRepair.unavailable&&<small> Accept or dismiss the pending proposals first.</small>}
+    {proposal&&<div className="proposal-preview" role="group" aria-label="Proposed states for this movement">
+      <p><strong>Proposed change</strong>{stale?' · stale: this movement changed after the proposal was made. Request a new one.':''}</p>
+      {proposal.diff&&<ul>
+        <li>{proposal.diff.added.length} added state{proposal.diff.added.length===1?'':'s'}</li>
+        <li>{proposal.diff.retimed.length} retimed · {proposal.diff.reworded.length} reworded</li>
+        <li>{proposal.diff.unchanged.length} unchanged, keeping their IDs</li>
+        <li>New artwork: {proposal.diff.newArtwork} state{proposal.diff.newArtwork===1?'':'s'}. Compatibility with approved artwork is unknown until the saved-artwork check.</li></ul>}
+      <p className="muted">Only the changed states are expected to need review. Unchanged states keep their saved artwork where their fingerprints still match; this preview does not re-check that.</p>
+      <details><summary>Before and after</summary><p>Before: {proposal.before}</p><p>After: {proposal.after}</p></details>
+      <div className="inline"><button type="button" className="primary" disabled={stale||movementRepair.busy} onClick={()=>movementRepair.apply(sequence.id)}>Accept this movement's change</button></div>
+    </div>}
+  </section>}
+  {sequence&&gaps.length>0&&<section aria-label="Suggested states"><h4>Where a state may be missing</h4>
+    <p className="muted">Suggested times only. You write any state; nothing is inserted automatically.</p>
+    <ul>{gaps.map(g=><li key={g.at}>{g.reason}{onShotChange&&<button type="button" onClick={()=>setInsertAt(String(g.at))}> Use {g.at}s</button>}</li>)}</ul>
+  </section>}
+  <section aria-label="Replan"><button type="button" onClick={()=>setReplanAt(new Date().toLocaleTimeString())}>Recalculate this movement's advisory plan</button>
+    {replanAt&&<p role="status">Recalculated at {replanAt} from the current shot. No states were changed.</p>}</section>
   {onShotChange&&<section aria-label="Limited-animation decision"><label>Limited-animation decision or alternative<textarea maxLength={800} value={note} onChange={e=>setNote(e.target.value)}/></label>
     <div className="inline"><button type="button" disabled={!note.trim()} onClick={()=>tryEdit(()=>{onShotChange({planningReview:limitedAnimationDecision({decision:'limited',reason:note})});setNote('');})}>Record as limited animation</button></div>
   </section>}

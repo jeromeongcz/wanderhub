@@ -93,3 +93,29 @@ export function limitedAnimationDecision(input:{decision:'limited'|'alternative'
   if(text.length>800)throw new Error('Keep the decision under 800 characters.');
   return text;
 }
+
+/** Where a state is missing: a long gap inside a movement window, using the same advisory hold heuristic as coverage review.
+ * Only times are suggested. The description is yours to write, so no filler or invented pose is produced. */
+export type StateGapSuggestion={at:number;afterStateId:string;beforeStateId:string;gap:number;movementId:string;reason:string};
+export function suggestStateGaps(sequence:Sequence,intervals:{id:string;start:number;end:number}[]=[]):StateGapSuggestion[]{
+  if(sequence.method!=='frames')return [];
+  const states=stateProgression(sequence).map((s,i)=>({at:s.at??sequence.start,id:visualStateId(sequence,i)}));
+  const out:StateGapSuggestion[]=[];
+  for(const movement of intervals){
+    const duration=movement.end-movement.start;
+    if(!(duration>0))continue;
+    const threshold=Math.max(1,Math.min(2,duration/3));
+    for(let i=0;i+1<states.length;i++){
+      const a=states[i]!,b=states[i+1]!;
+      // Only the part of the gap that lies inside the movement counts.
+      const from=Math.max(a.at,movement.start),to=Math.min(b.at,movement.end);
+      const gap=to-from;
+      if(gap<=threshold)continue;
+      const at=Math.round(((from+to)/2)*100)/100;
+      if(at<=sequence.start||at>=sequence.end||states.some(s=>Math.abs(s.at-at)<0.05))continue;
+      out.push({at,afterStateId:a.id,beforeStateId:b.id,gap:Math.round(gap*100)/100,movementId:movement.id,
+        reason:'About '+(Math.round(gap*10)/10)+'s pass with no state during this movement. Consider a state at '+at+'s; you write what it shows.'});
+    }
+  }
+  return out;
+}

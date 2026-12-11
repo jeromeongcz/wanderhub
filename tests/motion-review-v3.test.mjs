@@ -90,3 +90,14 @@ test('a limited-animation decision is recorded as text and is bounded',()=>{
   assert.throws(()=>limitedAnimationDecision({decision:'limited',reason:'  '}),/Explain/);
   assert.throws(()=>limitedAnimationDecision({decision:'alternative',reason:'x'.repeat(790),alternative:'y'.repeat(30)}),/under 800/);
 });
+
+test('a long gap inside a movement is suggested as a time only, never as written text',async()=>{
+  const {suggestStateGaps} = await import('../app/shared/motion-review.ts');
+  const sequence=walk();
+  // The walk has states at 0, 2 and 3.5s. For a 4s movement the hold threshold is 4/3 s: both the 2s and 1.5s gaps are longer.
+  const suggestions=suggestStateGaps(sequence,[{id:'step',start:0,end:4}]);
+  assert.deepEqual(suggestions.map(s=>[s.at,s.afterStateId,s.beforeStateId]),[[1,'open','middle'],[2.75,'middle','arrive']]);
+  assert.match(suggestions[0].reason,/Consider a state at 1s; you write what it shows/);
+  assert.deepEqual(suggestStateGaps(sequence,[{id:'short',start:2.9,end:3.4}]),[],'a movement too short to need a state gets no suggestion');
+  assert.deepEqual(suggestStateGaps({...sequence,method:'static'},[{id:'step',start:0,end:4}]),[],'still sequences are never suggested states');
+});

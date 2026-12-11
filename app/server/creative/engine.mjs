@@ -5,6 +5,7 @@ import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanni
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults} from './scoped-repair.mjs';
+import {proposalBasis} from '../../shared/motion-review.ts';
 import { proposeSafeBackgrounds } from '../../shared/scene-plan-repair.ts';
 import { scriptSpeechMessage } from '../../shared/creative-readiness.ts';
 import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-plan-repair.ts';
@@ -531,6 +532,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const candidate=parse(current.proposal);
       const applied=body.sequenceId===undefined?candidate.changes:candidate.changes.filter(change=>change.sequenceId===body.sequenceId);
       if(!applied.length)throw error(409,'This change is no longer in the proposal. Review the remaining changes.');
+      // A proposal made for an earlier version of a movement is stale: the movement changed after it was requested.
+      for(const change of applied){
+        if(!change.basis)continue;
+        const current=c.draft.scenes.flatMap(s=>s.production?.shots??[]).flatMap(q=>q.sequences??[]).find(x=>x.id===change.sequenceId);
+        if(!current||proposalBasis(current)!==change.basis)throw error(409,'This movement changed after the proposal was made. Request a new proposal for it.','stale_proposal');
+      }
       const selected=new Set(applied.map(change=>change.sequenceId));
       const remaining=candidate.changes.filter(change=>!selected.has(change.sequenceId));
       const replacements=new Map(candidate.draft.scenes.flatMap(s=>(s.production?.shots??[]).flatMap(q=>(q.sequences??[]).filter(x=>selected.has(x.id)).map(x=>[x.id,x]))));
@@ -585,7 +592,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const selected=new Set(body.shotIds);
     const previousRejections=rejected.filter(r=>repairCandidates(c.draft).some(q=>selected.has(q.id)&&q.sequences.some(s=>s.id===r.sequenceId)));
     if(previousRejections.length&&body.confirmRetry!==true)throw error(409,'The selected scope includes rejected proposals. Review their reasons and explicitly confirm a new AI attempt.');
-    return generate(id,{version:c.version},null,body.shotIds,previousRejections);
+    if(body.sequenceIds!==undefined&&(!Array.isArray(body.sequenceIds)||!body.sequenceIds.length||body.sequenceIds.length>9||body.sequenceIds.some(x=>typeof x!=='string')))throw error(400,'Select 1–9 movements to repair.');
+    if(body.sequenceIds!==undefined&&body.shotIds.length!==1)throw error(400,'Request a movement repair for one shot at a time.');
+    return generate(id,{version:c.version},null,body.shotIds,previousRejections,body.sequenceIds??null);
   }
   function restore(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
@@ -819,7 +828,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const {id,c}=input,draft=reviewedDraft(input,body.token,'production');
     tx(()=>{persist(id,{...c,draft,version:c.version+1});run("UPDATE creative_jobs SET state='completed',stage='Saved response recovered',detail=?,updated=? WHERE id=?",'Recovered the exact previewed draft without another provider request.',now(),job);notice(job,'Creative draft recovered','Review the recovered draft before approval.');});publish();return read(id);
   }
-  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[]){
+  async function generate(id,body,expectedFingerprint=null,repairShotIds=null,priorRepairRejections=[],repairSequenceIds=null){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
     // CR-003: planning scenes that have no plan yet does not unlock the approved creative plan. Only unplanned scenes qualify.
     const requestedScenes=Array.isArray(body.sceneIds)?body.sceneIds:(typeof body.sceneId==='string'?[body.sceneId]:[]);
@@ -853,7 +862,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const requireSequences=wantsSequences(c.config.details?.fields);
     if(sourcesMode&&c.config.details&&c.config.details.research!=='automatic')throw error(400,'Choose automatic source suggestions in the production brief.');
     if(sourcesMode&&(body.target||body.scene!=null))throw error(400,'Choose one creative operation.');
-    const repair=repairShotIds!==null?scopedRepair(c.draft,repairShotIds,priorRepairRejections,c.config):null;
+    const repair=repairShotIds!==null?scopedRepair(c.draft,repairShotIds,priorRepairRejections,c.config,repairSequenceIds):null;
     const target=repair??(body.target?(plannedShotRefinement(body.target,c.draft??{scenes:[]},p,c.config,id)??targetedRefinement(body.target,c.draft??{scenes:[],characters:[],environments:[],props:[]},c.config)):null);
     const scene=sourcesMode||target?null:body.scene??null;
     if(scene!==null&&(!Number.isSafeInteger(scene)||scene<0||!c.draft?.scenes[scene]))throw error(400,'Choose a scene to refine.');
