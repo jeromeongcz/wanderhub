@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {app} from './helpers/imagegen-fixtures.mjs';
+import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {planTransfers,splitSeconds,retimeShot} from '../app/server/creative/speech-rebalance.mjs';
 
@@ -58,8 +59,8 @@ test('preview changes nothing, a stale proposal is refused, and a confirmed reba
   const draft={title:'Rebalance',logline:'L',storyArc:'A',characters:[character],environments:[{name:'Station',description:'Empty.'}],
     scenes:[{...scene('Long',3,20),beat:'B',characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]},
       {...scene('Quiet',7,0),beat:'B',characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]}]};
-  const saved=await f.post(base+'/creative/draft',{version:1,draft});
-  assert.equal(saved.status,200,JSON.stringify(saved.body));
+  // This script's speech is longer than its scene: the state the AI generation path leaves behind, which Save Draft refuses.
+  seedDraft(f,id,draft);
   const before=(await f.state()).creative[id];
   const preview=await f.post(base+'/creative/speech-rebalance',{version:before.version});
   assert.equal(preview.status,200,JSON.stringify(preview.body));

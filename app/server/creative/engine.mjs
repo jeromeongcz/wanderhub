@@ -1,4 +1,5 @@
 import {withStyle,withoutStyle} from './style-directive.mjs';
+import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
 import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
@@ -251,6 +252,14 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const key=c.draft?.scenes[row.position]?.production?.id;
       if(key)run('INSERT OR IGNORE INTO creative_scene_keys VALUES (?,?,?,1)',id,key,row.scene_id);
     }
+  }
+  // The user's own Save Draft: refused while any scene's speech is longer than the scene. Internal saves (rebalancing, restore,
+  // repairs) still use saveDraft directly, so they are not blocked by an overflow that they are reducing.
+  function savedDraftWithSpeechCheck(id,body){
+    const scenes=Array.isArray(body?.draft?.scenes)?body.draft.scenes:[];
+    const short=speechWarnings(scenes);
+    if(short.length)throw error(409,short.length+' scene'+(short.length===1?' needs':'s need')+' more speech time than '+(short.length===1?'its':'their')+' length: '+short.map(x=>(x.title||'Scene '+(x.index+1))+' is '+Math.ceil(x.excess)+'s short').join('; ')+'. Lengthen the video or shorten the speech, then save.','speech_overflow');
+    return saveDraft(id,body);
   }
   function saveDraft(id,body,afterPersist){
     const p=projectBy(id), c=read(id);requireVersion(body,c);
@@ -1169,7 +1178,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},
