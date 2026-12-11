@@ -26,7 +26,7 @@ function frame(text){
   const head=data.length<126?Buffer.from([0x81,data.length]):Buffer.from([0x81,126,data.length>>8,data.length&255]);
   return Buffer.concat([head,data]);
 }
-export async function mockComfy({checkpoints=['sd_xl_base_1.0.safetensors','animagine-xl-3.1.safetensors'],badImage=false,matte=false}={}){
+export async function mockComfy({checkpoints=['sd_xl_base_1.0.safetensors','animagine-xl-3.1.safetensors'],badImage=false,matte=false,conditioning=false}={}){
   const state={jobs:new Map(),calls:[],hold:false,ignoreCancel:false,holdFrom:1,gate:null,sockets:new Map(),allSockets:new Set(),submissions:0,failNumbers:new Set(),dropNextSubmit:false,historyLag:0,badImage,makeImage:null};
   const release=()=>{state.hold=false;state.gate?.();state.gate=null;};
   async function simulate(job){
@@ -55,6 +55,11 @@ export async function mockComfy({checkpoints=['sd_xl_base_1.0.safetensors','anim
     const node=matte&&/^\/object_info\/(LoadImage|LoadBackgroundRemovalModel|RemoveBackground|MaskToImage)$/.exec(path)?.[1];
     if(node)return send(res,200,{[node]:{input:{required:node==='LoadBackgroundRemovalModel'?{bg_removal_name:[['matte.safetensors']]}:{}}}});
     if(matte&&path==='/upload/image')return send(res,200,{name:/filename="([^"]+)"/.exec(body)?.[1],subfolder:'',type:'temp'});
+    // The nodes and model files image conditioning needs, only for tests that ask for them.
+    const wanted=conditioning&&/^\/object_info\/(LoadImage|ImageScale|VAEEncode|IPAdapterModelLoader|CLIPVisionLoader|IPAdapterAdvanced)$/.exec(path)?.[1];
+    if(wanted)return send(res,200,{[wanted]:{input:{required:wanted==='IPAdapterModelLoader'?{ipadapter_file:[['ip-adapter-plus_sdxl_vit-h.safetensors']]}
+      :wanted==='CLIPVisionLoader'?{clip_name:[['CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors']]}:wanted==='IPAdapterAdvanced'?{weight_type:[['linear','style transfer']]}:{}}}});
+    if(conditioning&&path==='/upload/image')return send(res,200,{name:/filename="([^"]+)"/.exec(body)?.[1],subfolder:'',type:'temp'});
     if(path==='/prompt'&&req.method==='POST'){
       state.submissions++;
       const data=JSON.parse(body);
