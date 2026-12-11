@@ -1,4 +1,4 @@
-// V3 baseline and Phases 1-2. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
+// V3 baseline and Phases 1-4. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
 // must deliver and currently fail. Mock ComfyUI and pure functions only: nothing here says how a picture looks.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -10,6 +10,7 @@ import {scenarioDraft,scenarioProject} from '../benchmarks/visual-quality-v3/pro
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {formatCheckpointPrompt} from '../app/server/sequence/visual-spec.mjs';
 import {checkVisualStates} from '../app/shared/visual-state-checks.ts';
+import {changedShare} from '../app/shared/motion-visibility.ts';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
 import {visualReviewCriteria} from '../app/shared/visual-review.ts';
 import {dimensions,buildWorkflow} from '../app/server/imagegen/workflow.mjs';
@@ -128,10 +129,27 @@ const picture=(armUp)=>{
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const on=armUp?x>=240&&x<378&&y>=262&&y<280:x>=262&&x<280&&y>=262&&y<400;if(on)rgba.set([20,20,20,255],(y*size+x)*4);}
   return encodePng({width:size,height:size,rgba});
 };
-test('a moved arm is not reported as a near-identical picture',{todo:'Phase 4'},()=>{
+test('a moved arm is not reported as a near-identical picture',()=>{
   const before=inspectArtwork(picture(false)),after=inspectArtwork(picture(true),{previous:before});
   assert.notEqual(after.digest,before.digest);
   assert.ok(!after.warnings.some(w=>/identical/i.test(w)),after.warnings.join(' '));
+});
+
+test('an unchanged picture is still reported, and the changed share ignores older records',()=>{
+  const before=inspectArtwork(picture(false));
+  assert.ok(inspectArtwork(picture(false),{previous:before}).warnings.some(w=>/Identical/.test(w)));
+  assert.ok(changedShare(before.cells,inspectArtwork(picture(true)).cells)>.003);
+  // Pictures inspected before areas were recorded keep the earlier behaviour.
+  assert.equal(changedShare(undefined,before.cells),null);
+  assert.ok(inspectArtwork(picture(true),{previous:{...before,cells:undefined}}).warnings.some(w=>/Near-identical/.test(w)));
+});
+
+test('a large movement marked as a subtle change is flagged',()=>{
+  const state=(text,change)=>({state:text,change,preserve:''});
+  const run=change=>checkVisualStates({fullFrame:true,method:'frames',description:'',poses:['0s - Mara waits at the door','2s - Mara walks across the room'],
+    stateDirections:[state('Mara waits at the door','new-composition'),state('Mara walks across the room',change)]}).map(x=>x.code);
+  assert.deepEqual(run('subtle'),['change-too-subtle']);
+  assert.deepEqual(run('structural'),[]);
 });
 
 test('a reference prompt states the face before the clothing, even when both are long',()=>{

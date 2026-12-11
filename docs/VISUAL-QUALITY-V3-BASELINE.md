@@ -151,3 +151,11 @@ Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the 
 - Existing inpainting needs a user-supplied mask. No face detector or automatic face mask was added, so localized
   face refinement is **not built**. Face-specific review criteria remain with Phase 6.
 - **Not verified:** no real image was generated. Whether faces get clearer or more consistent is unknown.
+
+## 12. Phase 4 (done)
+
+- Generated pictures record a 32×32 grid of area brightness. The near-identical check now also asks how much of the picture changed; a change confined to a small area warns instead of passing silently. Older records keep the earlier check.
+- Subtle-change states that describe a large movement (walk, sit down, open the door…) are flagged in planning.
+- Keyframe corrections offer seven action fixes (visibility, posture, arm, placement, object, distinct pose, keep still), compiled with the rest of the requirement.
+- The existing Difference view and near-duplicate warning in the shot preview now say how much differs. Not built: landmark analysis, background/lighting separation, and regional comparisons. The brightness check can't tell moved subjects from changed light or background.
+- **Not verified:** no real image was generated, so whether keyframes show their change is unknown.

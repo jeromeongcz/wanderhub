@@ -232,7 +232,7 @@ test('automatic full-frame environment reference guides style without fixing cam
 test('local inspection compares decoded pixels, validates integrity and reports semantic uncertainty',()=>{
  const bytes=image(),first=inspectArtwork(bytes,{width:32,height:32,alpha:true}),second=inspectArtwork(bytes,{previous:first});
  assert.ok(second.warnings.some(x=>/Identical/.test(x)));assert.deepEqual(second.unverified,['subject identity','pose semantics','shot composition','environment continuity','visible text legibility','comic panel layout','rendering style']);
- assert.ok(!second.warnings.some(x=>/uniform sampled luminance/.test(x)));assert.equal(second.version,2);
+ assert.ok(!second.warnings.some(x=>/uniform sampled luminance/.test(x)));assert.equal(second.version,3);
  const flat=encodePng({width:32,height:32,rgba:Buffer.alloc(32*32*4,255)});
  assert.ok(inspectArtwork(flat).warnings.some(x=>/uniform sampled luminance/.test(x)));
  assert.throws(()=>inspectArtwork(bytes,{width:64,height:64}));assert.throws(()=>inspectArtwork(bytes.subarray(0,30)));

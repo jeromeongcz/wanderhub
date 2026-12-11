@@ -3,11 +3,12 @@
 import {stateDirectionAt,visualStateDescription} from './sequences.ts';
 import type {Sequence} from './sequences.ts';
 
-export type StateCheck={code:'repeated-state'|'face-too-small'|'action-outside-frame'|'named-but-hidden'|'same-placement';index:number;message:string};
+export type StateCheck={code:'repeated-state'|'face-too-small'|'action-outside-frame'|'named-but-hidden'|'same-placement'|'change-too-subtle';index:number;message:string};
 const plain=(text:string)=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const distant=(framing:string)=>/\b(?:extreme wide|wide|establishing|long shot|distant|aerial|overhead)\b/i.test(framing)&&!/\bmedium\b/i.test(framing);
 const faceDetail=/\b(?:smil\w*|frown\w*|eyebrows?|blink\w*|eyes? (?:widen|narrow)\w*)\b/i;
 const closeUp=/\b(?:close[- ]?up|portrait|headshot)\b/i;
+const largeMove=/\b(?:walks?|walking|runs?|running|sits? down|sitting down|stands? up|standing up|kneels?|jumps?|turns? around|doors? (?:opens?|closes?)|opens? the doors?)\b/i;
 const lowerBody=/\b(?:walk\w*|feet|foot|legs?|knees?|boots?|sits|sitting|kneel\w*|steps? through)\b/i;
 
 export function checkVisualStates(sequence:Sequence,{framing='',subjects=[]}:{framing?:string;subjects?:{id:string;name:string}[]}={}):StateCheck[]{
@@ -25,6 +26,8 @@ export function checkVisualStates(sequence:Sequence,{framing='',subjects=[]}:{fr
     if(distant(view)&&(direction?.faceImportance==='required'||direction?.expression||people.some(x=>x.expression)||faceDetail.test(state)))
       add('face-too-small','it asks for a facial detail, but in this wide framing faces are too small to show it.');
     if(closeUp.test(view)&&!/\b(?:feet|foot|legs?|full[- ]body)\b/i.test(view)&&lowerBody.test(state))add('action-outside-frame','the action involves the legs or feet, which a close-up leaves out of frame.');
+    // A subtle change keeps most of the preceding picture, which can hold the subject where it was.
+    if(index>0&&direction?.change==='subtle'&&largeMove.test(state))add('change-too-subtle','it describes a large movement but is marked as a subtle change, which keeps most of the preceding picture.');
     const visible=direction?.visibleSubjectIds;
     if(visible)for(const subject of subjects)
       if(!visible.includes(subject.id)&&new RegExp('\\b'+subject.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(state))add('named-but-hidden',subject.name+' is described but is not listed as visible.');

@@ -54,3 +54,28 @@ test('a face reference can be added from an approved character, and pictures can
   await page.getByRole('heading',{name:'Mateo · face'}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=390,'the page scrolls sideways');
 });
+
+test('generated states record their areas for the motion check',async t=>{
+  const mock=await mockComfy({conditioning:true});t.after(()=>mock.close());
+  const f=await app(t,{mock}),project=await scenarioProject(f);
+  for(const row of (await f.get(project.scope)).body.references.filter(r=>r.kind==='character')){
+    const started=await generateReferences(f,project.id,{scope:'selected',requirementIds:[row.id],confirm:true});
+    await until(async()=>(await job(f,started.body.id))?.state==='completed','generation did not finish',30000);
+    const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===row.id);
+    await f.post('/asset-list/'+row.id+'/approve',{resultId:result.id});
+  }
+  for(const frame of [0,1]){
+    const body={sequenceId:'walking-sequence',frame,bypassConsistency:true};
+    const item=(await f.post(project.scope+'/inspect-generation',body)).body.items[0];
+    const started=await f.post(project.scope,{...body,inspectionReceipt:item.inspectionReceipt,confirm:true});
+    assert.equal(started.status,202,JSON.stringify(started.body));
+    await until(async()=>(await job(f,started.body.id))?.state==='completed','generation did not finish',30000);
+    if(!frame){
+      const prepared=await f.post(project.scope+'/prepare',{fingerprint:item.sequenceKey});
+      await until(async()=>(await job(f,prepared.body.id))?.state==='completed','preparation did not finish',30000);
+      await f.post(project.scope+'/approve-frames',{fingerprint:item.sequenceKey});
+    }
+  }
+  const stored=(await f.state()).imagegen.results.filter(r=>r.meta.sequenceKey);
+  assert.ok(stored.every(r=>r.meta.inspection.cells.length===1024),'new pictures record their areas');
+});
