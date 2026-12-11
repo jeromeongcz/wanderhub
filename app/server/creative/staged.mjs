@@ -8,7 +8,7 @@ import {decodePlan,validatePlan} from './schema.mjs';
 import {guardVisual} from './production.mjs';
 import {repairShotPlan} from './auto-repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
-import {visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels} from '../../shared/sequences.ts';
+import {visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
 
 const fail=message=>{throw new CreativeError(400,message,'validation');};
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -41,7 +41,7 @@ export function scenePlanningSchema(draft,scene){
  const bounded=(items,ids,maxItems)=>ids.length?arr(items,maxItems):{...arr(items),maxItems:0};
  const state=shape({
    at:num,description:str,primaryConditioningId:visible.length?{anyOf:[subject,{type:'null'}]}:{type:'null'},overrides:fields(overrideKeys),
-   subjectStates:bounded(shape({identityId:subject,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText,action:optionalText,importance:{anyOf:[choice(subjectImportance),{type:'null'}]}}),visible,24),
+   subjectStates:bounded(shape({identityId:subject,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText,action:optionalText,importance:{anyOf:[choice(subjectImportance),{type:'null'}]},facing:{anyOf:[choice(subjectFacings),{type:'null'}]},depth:{anyOf:[choice(subjectDepths),{type:'null'}]},target:optionalText,changes:{anyOf:[{type:'boolean'},{type:'null'}]}}),visible,24),
    change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:bounded(subject,visible,24),focus:str,framing:str,visibleText:str,faceImportance:{anyOf:[choice(faceImportanceLevels),{type:'null'}]},
  });
  const movement=shape({subjectId:subject,type:str,visible:str,start:num,end:num,importance:choice(['required','optional'])});
@@ -180,6 +180,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   'Give each story-critical physical movement a distinct state transition strictly inside its interval, with the subject visible on at least one side. Leave enough time for each state at 24 and 30 fps.',
   'A single state is a deliberate still. Describe its visible result. Keep the approved story beat intact.',
   'Write what a camera would see, not the intention: body position, hands, weight, object positions. Say who does what, and never repeat one generic action across states.',
+  'For each visible subject, give its screen position (depth: foreground, midground or background), facing, pose, its action, its interaction target and whether it changes in this state. A subject that stays put has changes false. Crowds and anonymous extras are described as a group and need no identity.',
   'For each subject that matters, give its importance and action. Set faceImportance to required only when the face carries the moment, and then frame close enough to show it; keep legs and feet in frame when they act.',
   `Allocate speech using integer counts on every shot: narrationWords takes the next words from the approved narration, and dialogueLines takes the next complete approved dialogue lines. Use zero for silence. Counts across the shots must total ${speechWords(scene.narration).length} narration words and ${scene.dialogue.length} dialogue lines exactly.`,
   'A narration word is one non-whitespace token. Punctuation attached to a word counts with that word. WanderHub will copy the approved words and speakers into the shots.',

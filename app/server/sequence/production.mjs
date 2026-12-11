@@ -1,5 +1,6 @@
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {assembleCorrection} from '../../shared/prompt-assembly.ts';
+import {anonymousImportance} from '../../shared/sequences.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {namesOtherTechnique,instructionConflict} from '../../shared/style-conflicts.ts';
 import {mapSequenceLayerFrames} from '../../shared/sequence-frame.ts';
@@ -540,7 +541,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     for(const frame of frames){
       const primaryRequired=frame.fullFrame&&frame.visualContext?.primaryConditioningId;
       const conditioningGate=conditioningOnly&&frame.fullFrame&&(frame.guidedReview||primaryRequired);
-      const dependencies=conditioningGate?(frame.conditioningIdentity?[frame.conditioningIdentity]:[]):frame.fullFrame&&frame.visualContext?.explicitVisibility?frame.visualContext.identities:frame.fullFrame?loaded.draft.scenes.flatMap(scene=>scene.production.shots.filter(shot=>frame.uses.some(use=>use.shotId===shot.id)).flatMap(shot=>[
+      const dependencies=conditioningGate?(frame.conditioningIdentity?[frame.conditioningIdentity]:[]):frame.fullFrame&&frame.visualContext?.explicitVisibility?frame.visualContext.identities.filter(i=>!anonymousImportance.includes(i.importance)):frame.fullFrame?loaded.draft.scenes.flatMap(scene=>scene.production.shots.filter(shot=>frame.uses.some(use=>use.shotId===shot.id)).flatMap(shot=>[
         ...(prefs.characterConsistency?loaded.draft.characters.filter(c=>shot.characterIds?.includes(c.identity?.id)).map(c=>({kind:'character',name:c.name})):[]),
         ...(prefs.environmentConsistency?[{kind:'background',name:scene.environment}]:[]),
         ...(loaded.draft.props??[]).filter(p=>shot.objectIds?.includes(p.id)).map(p=>({kind:'object',name:p.name,shotRequired:true}))

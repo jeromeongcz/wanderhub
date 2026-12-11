@@ -1,3 +1,4 @@
+import {anonymousImportance} from '../../shared/sequences.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {reuseChoices} from '../../shared/reuse-settings.ts';
 import {namesOtherTechnique} from '../../shared/style-conflicts.ts';
@@ -264,9 +265,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
           const current=face??requirements?.referenceFor(projectId,identity.kind,identity.name);
           const ids=[...new Set([...(identity.referenceIds??[]),...(current?.library_id?[current.library_id]:[])])];
           const enabled=identity.kind==='character'?prefs.characterConsistency:identity.kind==='background'?prefs.environmentConsistency:true;
+          // Anonymous extras and crowds are described in the prompt but never get an individual reference.
+          const anonymous=anonymousImportance.includes(identity.importance);
           return (ids.length?ids:[null]).map(id=>{
             const suitability=referenceCompatibility(projectId,id,identity.kind,renderingStyle);
-            return {id:id??identity.kind+':'+identity.name,name:identity.name,kind:identity.kind,identityId:identity.id,current:!!id&&id===current?.library_id,enabled:(context.primaryConditioningId?identity.id===context.primaryConditioningId:enabled&&(!guided||primaryId===identity.id)),
+            return {id:id??identity.kind+':'+identity.name,name:identity.name,kind:identity.kind,identityId:identity.id,current:!!id&&id===current?.library_id,enabled:!anonymous&&(context.primaryConditioningId?identity.id===context.primaryConditioningId:enabled&&(!guided||primaryId===identity.id)),importance:identity.importance,acting:identity.acting,
               available:suitability.ok,unavailableReason:suitability.reason};
           });
         });
@@ -1169,7 +1172,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         if(r)reference={...localAsset(project.id,r.chosen_asset_id,'reference'),weight:preset.referenceWeight,libraryId:r.library_id,version:r.versions.find(v=>v.asset_id===r.chosen_asset_id&&v.library_id===r.library_id)?.version??1};
       }
       const consistencySetting=kind==='character'?'characterConsistency':kind==='background'?'environmentConsistency':null;
-      const requiresReference=fullFrame?(row.guidedReview||row.visualContext?.primaryConditioningId)?!!(row.conditioningIdentity&&(row.conditioningIdentity.kind!=='object'||row.visualContext?.primaryConditioningId)):row.visualContext?.explicitVisibility?row.visualContext.identities.some(i=>i.kind==='character'?prefs.characterConsistency:i.kind==='background'?prefs.environmentConsistency:false):!!(row.subjectId&&(prefs.characterConsistency||prefs.environmentConsistency)):
+      const requiresReference=fullFrame?(row.guidedReview||row.visualContext?.primaryConditioningId)?!!(row.conditioningIdentity&&(row.conditioningIdentity.kind!=='object'||row.visualContext?.primaryConditioningId)):row.visualContext?.explicitVisibility?row.visualContext.identities.some(i=>anonymousImportance.includes(i.importance)?false:i.kind==='character'?prefs.characterConsistency:i.kind==='background'?prefs.environmentConsistency:false):!!(row.subjectId&&(prefs.characterConsistency||prefs.environmentConsistency)):
         !!(row.subjectId&&consistencySetting&&config?.generation?.[consistencySetting]===true);
       const bypass=options.bypassConsistency===true&&rows.length===1&&Number.isSafeInteger(options.frame);
       const warnings=[];

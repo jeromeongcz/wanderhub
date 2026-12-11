@@ -79,13 +79,15 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   const previousNegative=compact([clean(negative),common,single],100);
   return {positive:pos,negative:neg,previousPositive,previousNegative,compiler:{version:role?5:4,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??style,negativeStyleGuidance:technique?.negative??'',wordBudget:budget,conditioning:'Word budget is conservative; exact checkpoint tokenizer usage is unavailable.'}};
 }
-export function selectShotReference(candidates:{id:string;name:string;kind:string;enabled:boolean;available:boolean;current?:boolean}[],framing='',focus=''){
+// A primary or acting subject is the one a whole-image reference should follow, so importance and action decide between identities.
+const importanceRank:Record<string,number>={primary:3,secondary:2,supporting:1};
+export function selectShotReference(candidates:{id:string;name:string;kind:string;enabled:boolean;available:boolean;current?:boolean;importance?:string|null;acting?:boolean}[],framing='',focus=''){
   const text=framing.toLowerCase();
   const scored=candidates.map(c=>{
     const named=!!c.name&&text.includes(c.name.toLowerCase());
     const focus=c.kind==='character'?/portrait|face|expression|reaction|full.body|medium shot/i.test(text):
       c.kind==='object'?/close.?up|insert|detail|macro/i.test(text):/establishing|environment|landscape|empty|wide/i.test(text);
-    return {...c,score:(named?100:0)+(focus?40:0)+(c.kind==='character'?10:c.kind==='object'?5:0)};
+    return {...c,score:(named?100:0)+(focus?40:0)+(c.kind==='character'?10:c.kind==='object'?5:0)+15*(importanceRank[c.importance??'']??0)+(c.acting?20:0)};
   });
   const target=focus.trim().toLowerCase(),matches=(c:typeof scored[number])=>!!target&&(target===c.name.toLowerCase()||target===c.kind||target==='environment'&&c.kind==='background');
   // Shot relevance decides between identities. Within one identity, the current approved version beats older compatible ones; the id only breaks what remains.

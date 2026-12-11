@@ -1,4 +1,4 @@
-// V3 baseline and Phases 1-4. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
+// V3 baseline and Phases 1-5. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
 // must deliver and currently fail. Mock ComfyUI and pure functions only: nothing here says how a picture looks.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -59,9 +59,12 @@ test('without the crop node the picture is still made, and says what is lost',as
   assert.match(frame.warnings.join(' '),/head may be cut off/);
 });
 
-test('between equal characters the conditioning identity follows who acts, not an id',{todo:'Phase 5'},()=>{
-  const choose=(mateo,mara)=>selectShotReference([{id:mateo,name:'Mateo',kind:'character',enabled:true,available:true},{id:mara,name:'Mara',kind:'character',enabled:true,available:true}],'Medium two-shot').references.find(r=>r.selected).name;
-  assert.equal(choose('1','2'),choose('2','1'));
+test('between equal characters the conditioning identity follows who acts, not an id',()=>{
+  const choose=(mateo,mara,mateoActs)=>selectShotReference([
+    {id:mateo,name:'Mateo',kind:'character',enabled:true,available:true,importance:'primary',acting:mateoActs},
+    {id:mara,name:'Mara',kind:'character',enabled:true,available:true,importance:'secondary',acting:!mateoActs}],'Medium two-shot').references.find(r=>r.selected).name;
+  assert.equal(choose('1','2',true),'Mateo');assert.equal(choose('2','1',true),'Mateo');
+  assert.equal(choose('1','2',false),'Mara');assert.equal(choose('2','1',false),'Mara');
 });
 
 // Saves a changed benchmark plan, approves it and returns what the app then says about its frames.
