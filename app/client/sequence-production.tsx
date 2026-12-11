@@ -244,7 +244,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const seekPreview=(at:number)=>setTimelineSeek(old=>({at,serial:(old?.serial??0)+1}));
   const [savedAudioFocus,setAudioFocus]=useRemembered<boolean>(viewKey+'.audioFocus',false,value=>typeof value==='boolean');
   const audioFocus=!referenceGate&&savedAudioFocus;
-  useEffect(()=>{if(!reviewOnly&&sheet&&scene!=='auto'&&referenceGate&&(savedView!=='Visuals'||savedTab!=='References'||savedAudioFocus)){setView('Visuals');setTab('References');setAudioFocus(false);setViewing('');setSelectedCandidates({});setAsking(null);setInspecting(null);setPicker(null);}},[reviewOnly,sheet,scene,referenceGate,savedView,savedTab,savedAudioFocus]);
+  useEffect(()=>{if(!reviewOnly&&sheet&&scene!=='auto'&&referenceGate&&(savedView!=='Visuals'||savedTab!=='References'||savedAudioFocus)){setView('Visuals');setTab('References');setAudioFocus(false);setViewing('');setSelectedCandidates({});setAsking(null);setInspecting(null);setVersions(null);}},[reviewOnly,sheet,scene,referenceGate,savedView,savedTab,savedAudioFocus]);
   // Planning is owned by Creative Studio. Production shows read-only scene plan context and a return link.
   const productionRoot=useRef<HTMLDivElement>(null);
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
@@ -281,34 +281,40 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const reload=async()=>{setSheet(await request<Sheet>(base));setHistory({});};
   const fps=sheet?.selectedFps??30;
   useEffect(()=>{const changed=()=>{void reload().then(()=>setPreview(null)).catch(e=>setError(e.message));};window.addEventListener('wanderer-output-rate-change',changed);return()=>window.removeEventListener('wanderer-output-rate-change',changed);},[base]);
-  // Earlier versions open in a popup: fetch the next page, the user chooses which to load.
-  const [picker,setPicker]=useState<{row:Frame;title:string;items:Candidate[];next:number|null;picked:Set<string>}|null>(null);
-  async function openVersionPicker(row:Frame,title:string){
-    setWork('Loading artwork versions');setError('');
+  // Version history of one frame, shown like a reference's: every saved version with the one in use marked.
+  const [versions,setVersions]=useState<{row:Frame;use:Use;title:string;items:Candidate[];next:number|null}|null>(null);
+  async function loadOlder(row:Frame,use:Use,title:string,have:Candidate[],before:number|null){
+    setError('');
     try{
-      const prior=history[row.fingerprint];
       const query=new URLSearchParams();
-      if(prior?.next)query.set('before',String(prior.next));
-      for(const candidate of [...row.candidates,...(prior?.items??[])])query.append('skip',candidate.id);
+      if(before)query.set('before',String(before));
+      // The server accepts at most 12 ids to leave out; anything else it repeats is dropped here.
+      for(const candidate of have.slice(0,12))query.append('skip',candidate.id);
       const page=await request<{items:Candidate[];next:number|null}>(base+'/history/'+row.fingerprint+'?'+query);
-      setPicker({row,title,items:page.items,next:page.next,picked:new Set(page.items.map(c=>c.id))});
-    }catch(e){setError((e as Error).message);}finally{setWork('');}
+      const known=new Set(have.map(c=>c.id));
+      setVersions({row,use,title,items:[...have,...page.items.filter(c=>!known.has(c.id))],next:page.next});
+    }catch(e){setError((e as Error).message);}
   }
-  function addPickedVersions(){
-    if(!picker)return;
-    const {row,items,next,picked}=picker;
-    const chosen=items.filter(c=>picked.has(c.id));
-    setPicker(null);
-    if(!chosen.length)return;
-    const prior=history[row.fingerprint];
-    // Choosing only some keeps the rest reachable: the cursor does not move past them.
-    const all=chosen.length===items.length;
-    setHistory(v=>({...v,[row.fingerprint]:{items:[...(prior?.items??[]),...chosen],next:all?next:(prior?.next??0)}}));
-    if(!chosen.some(c=>statusMatches(row,c)&&(!assetModel||assetModel===c.model))){
-      if(assetModel&&!chosen.some(c=>c.model===assetModel))setAssetModel('');
-      setAssetStatus('all');
-      setStatus('Earlier versions loaded. Filters were widened to show them.');
-    }else setStatus(`Loaded ${chosen.length} earlier artwork ${chosen.length===1?'version':'versions'}.`);
+  function openVersionHistory(row:Frame,use:Use,name:string){
+    const title=name+' · frame '+(use.frame+1)+' · version history',have=frameVersions(row,history[row.fingerprint]?.items);
+    setVersions({row,use,title,items:have,next:null});
+    void loadOlder(row,use,title,have,null);
+  }
+  /** Acting on a version also keeps it in the gallery, so its next step is on a card. */
+  function keepVersion(row:Frame,c:Candidate){
+    setHistory(v=>{const prior=v[row.fingerprint],items=prior?.items??[];
+      return items.some(x=>x.id===c.id)||row.candidates.some(x=>x.id===c.id)?v:{...v,[row.fingerprint]:{items:[...items,c],next:prior?.next??0}};});
+    setVersions(null);
+  }
+  function useVersion(row:Frame,c:Candidate){
+    keepVersion(row,c);
+    const run=()=>void act('Approving scene asset','/approve-frames',{fingerprint:row.fingerprint,candidateId:c.id});
+    if(!row.binding&&row.uses.length===1)run();
+    else setAsking({title:'Approve this artwork version?',confirm:'Approve artwork',run,lines:[
+      row.binding?'This version replaces the artwork currently in use. The previous version stays saved.':'This version becomes the approved artwork.',
+      ...(row.uses.length>1?['This artwork is shared. Approval applies to all linked uses.']:[]),
+      'Affected shot approvals and previews may need to be reviewed again.',
+    ]});
   }
   const busy=!!work||!!referenceAction||!!active||!online;
   // AI review is its own line: running image jobs do not block it, and reviews do not block images.
@@ -804,7 +810,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <summary><strong>State {use.frame+1}</strong> · <span className="state-preview">{row.visualContext.state}</span></summary>
               <p>{row.visualContext.state}</p>
             </details>}
-            {!c.outdated&&view==='Visuals'&&<details className="frame-review"><summary>AI review</summary><AiAssessment saved={savedReviews} busy={reviewBusy} generateBusy={queueBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} pending={pendingImages.get(row.fingerprint)} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}} inspector={(suggestion,done)=>suggestionInspector(use,suggestion,done)}/></details>}
+            {!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} generateBusy={queueBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} pending={pendingImages.get(row.fingerprint)} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}} inspector={(suggestion,done)=>suggestionInspector(use,suggestion,done)}/>}
                         <RecordedGeneration meta={c.meta}/>
             {!isApproved&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>{
               const run=()=>void act('Approving scene asset','/approve-frames',{fingerprint:row.fingerprint,candidateId:c.id});
@@ -816,32 +822,29 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               ]});
             }}>Approve</button>:<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
             {!!sheet.failedPreparation?.items.some(x=>x.fingerprint===row.fingerprint&&x.candidateId===c.id)&&<button type="button" disabled={busy} onClick={()=>retryPreparation([row.fingerprint])}>Retry this item</button>}
-            {firstVisibleVersion.get(row.fingerprint)===key&&canLoadVersions(row)&&
-              <button type="button" disabled={queueBusy} onClick={()=>void openVersionPicker(row,'Load earlier versions')}>Load earlier versions</button>}
+            {firstVisibleVersion.get(row.fingerprint)===key&&
+              <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>}
             <button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>generate(use,1,true)}><RefreshCw size={14} aria-hidden="true"/> {pendingImages.get(row.fingerprint)??'Regenerate'}</button>
           </div>
         </article>)}</div>
-        {picker&&<Popup title={picker.title} onClose={()=>setPicker(null)} className="version-popup">
-          {picker.items.length?<>
-            <p className="muted">Choose the earlier versions to load. Versions you leave out stay available for next time.</p>
-            <div className="version-picker" role="group" aria-label="Earlier versions">
-              {picker.items.map(c=><label key={c.id} className={'version-pick'+(picker.picked.has(c.id)?' is-picked':'')}>
-                <input type="checkbox" checked={picker.picked.has(c.id)} onChange={e=>setPicker(p=>p&&{...p,picked:new Set(e.target.checked?[...p.picked,c.id]:[...p.picked].filter(x=>x!==c.id))})}/>
-                <img src={media(c.id)} alt="" loading="lazy"/>
-                <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
-              </label>)}
-            </div>
-            <div className="inline">
-              <button type="button" onClick={()=>setPicker(p=>p&&{...p,picked:new Set(p.items.map(c=>c.id))})}>Select all</button>
-              <button type="button" className="primary" disabled={!picker.picked.size} onClick={()=>addPickedVersions()}>Load selected ({picker.picked.size})</button>
-            </div>
-          </>:<p className="muted">No earlier versions are left for this frame.</p>}
+        {versions&&<Popup title={versions.title} onClose={()=>setVersions(null)} className="version-popup">
+          {versions.items.length?<div className="version-history">{versions.items.map((c,i)=>{
+            const {row}=versions,inUse=isApprovedVersion(row,c),stale=c.outdated||c.sourceOutdated||row.referenceOutdated||!currentCandidate(c);
+            return <div className="version-item" key={c.id}>
+              <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
+              <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
+              {inUse?<small>Currently used in the shot.</small>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
+                <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Use this version</button>:
+                <button type="button" disabled={queueBusy} onClick={()=>{keepVersion(row,c);void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id});}}>Prepare for approval</button>}
+            </div>;
+          })}</div>:<p className="muted">No saved versions yet.</p>}
+          {versions.next&&<button type="button" onClick={()=>void loadOlder(versions.row,versions.use,versions.title,versions.items,versions.next)}>Show older versions</button>}
         </Popup>}
         {!!hiddenVersionRows.length&&<div className="inline" role="group" aria-label="Earlier versions outside the current filters">
           {hiddenVersionRows.map(row=>{
             const use=row.uses.find(u=>(!scene||scene===u.sceneId)&&(!shot||shot===u.shotId)&&(!sequence||sequence===u.sequenceId));
             const name=scopedShots.find(q=>q.id===use?.shotId)?.sequences.find(q=>q.id===use?.sequenceId)?.name??row.role;
-            return <button key={row.fingerprint} type="button" disabled={queueBusy} onClick={()=>void openVersionPicker(row,'Load earlier versions · '+name+' · frame '+((use?.frame??0)+1))}>Load earlier versions · {name} · frame {(use?.frame??0)+1}</button>;
+            return use&&<button key={row.fingerprint} type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history · {name} · frame {use.frame+1}</button>;
           })}
         </div>}
       </section>}
@@ -937,7 +940,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                     </div>
                   </div>)}
                 </div>:<p className="muted">No versions loaded. New artwork will appear here.</p>}
-                {canLoadVersions(row)&&<button type="button" disabled={queueBusy} onClick={()=>void openVersionPicker(row,'Load earlier artwork versions')}>Load earlier artwork versions</button>}
+                <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>
                 {candidates.length>1&&<CompareArtworkVersions row={row} candidates={candidates}/>}
                 {row.visualContext&&preceding&&<details className="soft-details"><summary>Compare physical progression with preceding state</summary><div className="artwork-compare"><div className="form"><strong>Preceding state</strong><p>{preceding.visualContext?.state??'Earlier composition'}</p>{precedingCandidate?<ArtworkThumbnail frame={{key:precedingCandidate.id,src:media(precedingCandidate.prepared?.asset_id??precedingCandidate.id),title:'Preceding visual state',note:versionStatus(preceding,precedingCandidate),alpha:preceding.alpha}}/>:<small>No current preceding artwork.</small>}</div><div className="form"><strong>Current state</strong><p>{row.visualContext.state}</p>{shown?<ArtworkThumbnail frame={{key:shown.id,src:media(shown.prepared?.asset_id??shown.id),title:'Current visual state',note:versionStatus(row,shown),alpha:row.alpha}}/>:<small>No current artwork.</small>}</div></div><p className="muted">Inspect whether the required physical change is visible while unaffected details remain consistent. This comparison does not automatically accept either version.</p></details>}
                 <details className="frame-advanced">

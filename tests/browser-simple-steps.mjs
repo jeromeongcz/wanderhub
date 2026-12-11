@@ -26,7 +26,10 @@ test('scene production shows five execution workspaces and planning returns to C
   const labels=await page.locator('.scene-assets-grid .frame-n').allInnerTexts();
   assert.ok(labels.length>0,'the gallery lists frames');
   assert.ok(labels.every(text=>/^Frame \d+ · [\d.]+ s$/.test(text.trim())),JSON.stringify(labels));
-  assert.equal(await page.locator('.scene-assets-grid details.frame-review').first().evaluate(el=>el.open),false);
+  // The AI review button sits on the card with no extra disclosure around it; its result opens in a popup.
+  assert.equal(await page.locator('.scene-assets-grid details.frame-review').count(),0);
+  assert.ok(await page.locator('.scene-assets-grid').getByRole('button',{name:/^AI review/}).first().isVisible());
+  assert.equal(await page.getByRole('dialog',{name:/^AI review/}).count(),0);
   // Identity, conditioning and prompts sit in the Advanced frame tools disclosure, closed in the gallery.
   assert.equal(await page.locator('details.seq-frames').evaluate(el=>el.open),false);
   assert.equal(await pressed('Reference Artwork'),'false');
