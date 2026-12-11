@@ -1,3 +1,8 @@
+## Visual Production Quality V3 — Phases 7 and 8 (2026-12-11)
+
+- Phase 7: hardware audit and measurement gap report (docs/VISUAL-QUALITY-V3-PHASE7-8.md). Controlled experiments NOT run (need authorization; no memory threshold agreed).
+- Phase 8: coverage map of automated tests; added a test that all 18 styles compile compact reference prompts. Artistic acceptance video NOT done (needs separate authorization).
+
 ## Visual Production Quality V3 — Phase 6 (2026-12-11)
 
 - Nine new optional review criteria (face, anatomy, count, action, style, object, preservation, continuity, playback), an unverified state, a per-criterion look review with deterministic editable suggestions. Approval protection verified by tests. No browser test for the review form yet.
