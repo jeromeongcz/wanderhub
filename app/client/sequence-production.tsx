@@ -256,9 +256,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const sceneReferenceFrames=new Set(sheet?.assets.filter(row=>row.uses.some(u=>!scene||scene==='auto'||u.sceneId===scene)).map(row=>row.fingerprint)??[]);
   const sceneReferenceReadiness=(sheet?.referenceReadiness??[]).filter(r=>r.frames.some(key=>sceneReferenceFrames.has(key)));
   const sceneReferenceBlockers=sceneReferenceReadiness.filter(r=>r.stage!=='approved');
+  // The whole project's unapproved references, shown beside the scene's own count so the two numbers are never confused.
+  const projectReferenceBlockers=(sheet?.referenceReadiness??[]).filter(r=>r.stage!=='approved').length;
+  const projectReferenceNote=projectReferenceBlockers>sceneReferenceBlockers.length?` (${projectReferenceBlockers} in the whole project)`:'';
   const referencesReady=!!sheet&&Array.isArray(sheet.referenceReadiness)&&scene!=='auto'&&sceneReferenceBlockers.length===0;
   const referenceGate=!reviewOnly&&!referencesReady;
-  const referenceGateReason=!sheet||!Array.isArray(sheet.referenceReadiness)||scene==='auto'?'Checking required reference approvals.':`Approve all ${sceneReferenceBlockers.length} remaining required reference${sceneReferenceBlockers.length===1?'':'s'} in Reference Artwork before continuing.`;
+  const referenceGateReason=!sheet||!Array.isArray(sheet.referenceReadiness)||scene==='auto'?'Checking required reference approvals.':`Approve all ${sceneReferenceBlockers.length} remaining required reference${sceneReferenceBlockers.length===1?'':'s'}${projectReferenceNote} in Reference Artwork before continuing.`;
   // Derive the effective workspace during rendering, so persisted tabs and scene changes cannot briefly reveal blocked artwork.
   const view=referenceGate?'Visuals':savedView,tab=referenceGate?'References':savedTab;
   const isSceneAssets=!reviewOnly&&!referenceGate&&(view==='Visuals'?tab!=='References':tab==='Scene Assets');
@@ -873,7 +876,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </header>
         <div className="selection-layout">
         {referenceStage&&<div className="selection-column selection-references" aria-label="References">
-          {!!displayRefNeeds.length&&<details className="reference-attention-list" open={displayRefNeeds.length<=3}><summary className="reference-attention" role="status"><CircleAlert size={16}/><strong>{displayRefNeeds.length} {displayRefNeeds.length===1?'reference requires':'references require'} attention</strong></summary>
+          {!!displayRefNeeds.length&&<details className="reference-attention-list" open={displayRefNeeds.length<=3}><summary className="reference-attention" role="status"><CircleAlert size={16}/><strong>{displayRefNeeds.length} {displayRefNeeds.length===1?'reference requires':'references require'} attention{!showAllReferences&&scene&&scene!=='auto'?projectReferenceNote:''}</strong></summary>
           <ul className="sequence-reference-blockers" aria-label="Required references">
             {displayRefNeeds.map(r=><li key={r.key}><button type="button" disabled={busy} className="reference-review-link" onClick={()=>{
               if(r.id){setReferenceFocus([r.id]);setTab('References');setError('');setStatus('');}
