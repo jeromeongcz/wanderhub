@@ -161,11 +161,24 @@ export function leadWithSubject(positive,fragments=[]){
  const rank=label=>{const i=leading.indexOf(label);return i<0?leading.length:i;};
  return parts.map(([part,label])=>({part,at:positive.indexOf(part),rank:rank(label)})).sort((a,b)=>a.rank-b.rank||a.at-b.at).map(x=>x.part).join(', ');
 }
-export function formatCheckpointPrompt(positive,{model,renderingStyle,explicit=false,prioritizeSubject=false,fragments}={}){
+/** Who is in the picture is listed by the compiler and again by the shot's own field. Dispatch keeps the first list when
+ * the second only repeats registered names; anything else authored there is kept. */
+function statedOnce(positive,fragments=[],identities=[]){
+ const lists=fragments.filter(f=>f.label==='Visible subjects').map(compactText).filter((part,i,all)=>all.indexOf(part)===i);
+ if(lists.length<2)return positive;
+ const known=new Set(identities.map(x=>x.name));
+ let out=positive;
+ for(const part of lists.slice(1)){
+   const at=out.lastIndexOf(', '+part);
+   if(at>0&&part.slice('Visible subjects: '.length).split(', ').every(name=>known.has(name)))out=out.slice(0,at)+out.slice(at+part.length+2);
+ }
+ return out;
+}
+export function formatCheckpointPrompt(positive,{model,renderingStyle,explicit=false,prioritizeSubject=false,fragments,identities}={}){
  const tags='masterpiece, best quality';
  if(explicit)return {positive,strategy:'Explicit user prompt; no checkpoint formatting applied'};
  const led=leadWithSubject(positive,fragments),order=led!==positive?'subject first':'compiler order kept';
- positive=led;
+ positive=statedOnce(led,fragments,identities);
  if(model==='animagine'){
    const tagged=positive.startsWith(tags)||positive.endsWith(tags)?positive:prioritizeSubject?positive+', '+tags:tags+', '+positive;
    return tagged.length<=3800&&words(tagged)<=300?{positive:tagged,strategy:`Animagine XL quality tags and complete visual fragments (${order})`}:{positive,strategy:`Animagine XL: optional tags omitted to preserve the prompt budget (${order})`};

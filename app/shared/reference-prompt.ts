@@ -1,7 +1,7 @@
 /** Prompts for identity references. Local and deterministic. Shot artwork has its own compiler. */
 import {resolveRenderingStyle} from './rendering-styles.ts';
 
-export const referenceCompilerVersion='reference-3';
+export const referenceCompilerVersion='reference-4';
 /** ComfyUI encodes long prompts in chunks, so this keeps prompts focused rather than meeting a hard limit. */
 const wordBudget=120;
 
@@ -9,7 +9,8 @@ type Part={label:string;value:string};
 export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number}};
 
 const fieldOrder:Record<string,string[]>={
-  character:['Ethnicity and race','Age','Clothing','Hair','Physical appearance','Facial characteristics','Accessories','Anatomy and proportions'],
+  // The face comes before clothing, so a long description does not leave it out.
+  character:['Ethnicity and race','Age','Facial characteristics','Clothing','Hair','Physical appearance','Accessories','Anatomy and proportions'],
   background:['Architecture','Location description','Environmental details','Lighting','Color palette','Landscape','Atmosphere'],
   // Relative scale describes handling (held, on a desk), which draws hands and furniture into a reference.
   object:['Materials','Colors'],

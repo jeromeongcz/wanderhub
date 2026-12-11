@@ -348,6 +348,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   async function resolveItems(items,{found,comfy=client()}={}){
     found??=await comfy.checkpoints();
     const registry=decorateRegistry(found.registry),prefs=settings();
+    // Asked before the recipes are built, so they describe the graph that will be sent.
+    const extras=items.some(i=>i.reference||i.pose||i.source||i.dependency)?await comfy.extras():null;
     for(const item of items){
       const {project}=projectOf(item.sceneId),{config,visual,preset}=projectPolicy(project.id);
       if(visual.requiresStyleConfirmation)throw err(409,'Confirm the rendering style in Creative Studio before generating new artwork. Existing artwork is kept.','style_confirmation');
@@ -368,7 +370,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       item.visualTheme=visual.visualTheme;item.requestedCheckpoint=item.modelOverride??visual.generation.checkpoint??null;
       item.renderingStyle=config?visual.renderingStyle:(item.model==='animagine'?'Anime':'Illustrated');
       if(item.fullFrame&&item.compiler?.resolvedSpecification){
-        const formatted=formatCheckpointPrompt(item.positive,{model:picked.id,renderingStyle:item.renderingStyle,explicit:item.positiveExplicit===true,prioritizeSubject:item.fullFrame===true,fragments:item.compiler.resolvedSpecification.fragments});
+        const formatted=formatCheckpointPrompt(item.positive,{model:picked.id,renderingStyle:item.renderingStyle,explicit:item.positiveExplicit===true,prioritizeSubject:item.fullFrame===true,fragments:item.compiler.resolvedSpecification.fragments,identities:item.compiler.resolvedSpecification.visibleIdentities});
         item.positive=formatted.positive;item.compiler={...item.compiler,checkpointStrategy:formatted.strategy,budgetEvidence:promptBudgetEvidence(item.positive,item.negative,{checkpoint:item.checkpoint,explicit:item.positiveExplicit===true})};
       }
       applyGuidance(item,config);
@@ -389,6 +391,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       item.denoise??=decision.denoise;
       if(item.fullFrame){item.continuityDecision={...decision,method:item.method,denoise:item.denoise,change:item.stateChange??'unknown',explicitDenoise:item.denoiseExplicit===true};item.warnings.push(decision.reason);}
       if(!item.source&&!item.dependency&&item.denoise!==1){if(item.denoiseExplicit)throw err(400,'Denoise below 1 needs a source image.');item.denoise=1;}
+      // A character's identity picture is taken from its top, where the head is.
+      if(item.reference&&!item.reference.styleOnly&&(item.reference.purpose==='character-identity'||!item.reference.purpose&&item.kind==='character')){
+        if(extras?.referenceCrop)item.reference.crop='top';
+        else{delete item.reference.crop;item.warnings.push('This ComfyUI cannot choose the reference crop (PrepImageForClipVision is missing), so only the middle of a tall reference is used and the head may be cut off.');}
+      }
       // Built after every setting is resolved, so it describes exactly what this item will send.
       item.recipe=buildRecipe(item);
       Object.assign(item,provenance(item));
@@ -401,7 +408,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         identityConsistency:item.kind==='character'?visual.generation.characterConsistency:item.kind==='background'?visual.generation.environmentConsistency:null,
         inspection:item.inspectionPolicy,retries:item.maxRetries};
     }
-    const extras=items.some(i=>i.reference||i.pose||i.source||i.dependency)?await comfy.extras():null;
     for(const item of items){
       if(item.reference){
         if(!extras?.referenceNodes||!extras.ipadapterModel||!extras.clipVision)throw err(409,'Reference conditioning needs IP-Adapter Advanced and matching SDXL ViT-H models. No unconditioned generation was started.','missing_reference_nodes');

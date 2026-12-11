@@ -7,7 +7,7 @@ type Fragment={label:string;value:string};
 type Identity={id?:string|null;name:string;kind:string;revision?:string|null;appearance?:Record<string,string>;description?:string};
 export type RecipeItem={correction?:string|null;renderingStyle:string;kind:string;fullFrame?:boolean;name?:string|null;requirementId?:string|null;identityRevision?:string|null;
   positive:string;negative:string;dispatchPositive?:string;dispatchNegative?:string;seed:number;steps:number;cfg:number;sampler:string;scheduler:string;width:number;height:number;
-  checkpoint?:string;denoise?:number;reference?:{asset?:string;weight?:number;startAt?:number;endAt?:number}|null;source?:{asset?:string}|null;
+  checkpoint?:string;denoise?:number;reference?:{asset?:string;weight?:number;startAt?:number;endAt?:number;crop?:string}|null;source?:{asset?:string}|null;
   compiler?:{identity?:{description?:string;appearance?:Record<string,string>};resolvedSpecification?:{fragments?:Fragment[];visibleIdentities?:Identity[];subjectStates?:unknown[]}}|null};
 
 /** Whether people appear, which decides how much of a style's wording applies. A shot whose subjects are unknown counts as having them. */
@@ -34,7 +34,7 @@ export function buildRecipe(item:RecipeItem){
     },
     editable:{correction:item.correction??null,positive:item.positive,negative:item.negative,seed:item.seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,
       width:item.width,height:item.height,checkpoint:item.checkpoint??null,denoise:item.denoise??null,
-      conditioning:item.reference?{weight:item.reference.weight??null,startAt:item.reference.startAt??null,endAt:item.reference.endAt??null}:null},
+      conditioning:item.reference?{weight:item.reference.weight??null,startAt:item.reference.startAt??null,endAt:item.reference.endAt??null,...(item.reference.crop?{crop:item.reference.crop}:{})}:null},
     dispatched:{positive:item.dispatchPositive??item.positive,negative:item.dispatchNegative??item.negative},
   };
 }

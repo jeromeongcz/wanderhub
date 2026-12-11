@@ -53,14 +53,22 @@ export function buildWorkflow({checkpoint,positive,negative,width,height,seed,st
     flow[11]={class_type:'IPAdapterAdvanced',inputs:{model:['1',0],ipadapter:['9',0],image:['8',0],clip_vision:['10',0],
       weight,weight_type:'linear',combine_embeds:'concat',start_at:startAt,end_at:endAt,embeds_scaling:'V only'}};
     flow[5].inputs.model=['11',0];
+    if(reference.crop){
+      // The adapter keeps a centre square, which cuts the head off a tall figure. Take the top square instead.
+      if(reference.crop!=='top'||reference.styleOnly)throw new Error('Only an identity reference can be cropped, from the top.');
+      flow[Object.keys(flow).length+1]={class_type:'PrepImageForClipVision',inputs:{image:['8',0],interpolation:'LANCZOS',crop_position:'top',sharpening:0}};
+    }
     if(reference.styleOnly){
       flow[11].inputs.weight_type='style transfer';
     }else if(reference.styleReference){
       const style=reference.styleReference;
       if(!/^wanderer-style-[0-9a-f-]{36}\.(png|jpg|webp) \[temp\]$/.test(style.filename))throw new Error('Use a local style reference.');limit(style.weight,.05,1.25,'Style reference strength');
-      flow[12]={class_type:'LoadImage',inputs:{image:style.filename}};
-      flow[13]={class_type:'IPAdapterAdvanced',inputs:{...flow[11].inputs,model:['11',0],image:['12',0],weight:style.weight,weight_type:'style transfer',start_at:0,end_at:1}};
-      flow[5].inputs.model=['13',0];
+      const load=String(Object.keys(flow).length+1),apply=String(Number(load)+1);
+      flow[load]={class_type:'LoadImage',inputs:{image:style.filename}};
+      flow[apply]={class_type:'IPAdapterAdvanced',inputs:{...flow[11].inputs,model:['11',0],image:[load,0],weight:style.weight,weight_type:'style transfer',start_at:0,end_at:1}};
+      flow[5].inputs.model=[apply,0];
+    }
+    if(reference.crop){const prep=Object.keys(flow).find(id=>flow[id].class_type==='PrepImageForClipVision');flow[11].inputs.image=[prep,0];
     }
   }
   if(pose){
@@ -97,7 +105,8 @@ export const poseModel=name=>typeof name==='string'&&/(?=.*(?:openpose|open.pose
 const expectedTypes=['CheckpointLoaderSimple','CLIPTextEncode','CLIPTextEncode','EmptyLatentImage','KSampler','VAEDecode','PreviewImage'];
 export function validateWorkflow(flow,{checkpoints,reference=null,pose=null,source=null,verifiedCheckpoint=false}){
   const ids=Object.keys(flow??{});
-  const expect=[...expectedTypes,...(reference?['LoadImage','IPAdapterModelLoader','CLIPVisionLoader','IPAdapterAdvanced',...(reference.styleReference?['LoadImage','IPAdapterAdvanced']:[])]:[]),
+  const prep=reference?.crop?1:0,styled=reference?.styleReference&&!reference.styleOnly,refNodes=reference?(reference.styleReference?6:4)+prep:0;
+  const expect=[...expectedTypes,...(reference?['LoadImage','IPAdapterModelLoader','CLIPVisionLoader','IPAdapterAdvanced',...(prep?['PrepImageForClipVision']:[]),...(reference.styleReference?['LoadImage','IPAdapterAdvanced']:[])]:[]),
     ...(pose?['LoadImage',...(pose.detect?['OpenposePreprocessor']:[]),'ControlNetLoader','ControlNetApplyAdvanced']:[]),...(source?['LoadImage','ImageScale',source.mask?'VAEEncodeForInpaint':'VAEEncode',...(source.mask?['LoadImage']:[])]:[])];
   if(ids.length!==expect.length||ids.some((id,i)=>id!==String(i+1)||flow[id].class_type!==expect[i]))throw new Error(reference?'The reference workflow must use the validated local graph.':'The image workflow must use the standard seven-node text-to-image graph.');
   const [load,pos,neg,latent,sampler,decode,save]=ids.map(id=>flow[id].inputs);
@@ -117,15 +126,15 @@ export function validateWorkflow(flow,{checkpoints,reference=null,pose=null,sour
   if(!samplers.includes(sampler.sampler_name))throw new Error('Unsupported sampler.');
   if(!schedulers.includes(sampler.scheduler))throw new Error('Unsupported scheduler.');
   const link=(value,id)=>Array.isArray(value)&&value[0]===id;
-  if(!link(pos.clip,'1')||!link(neg.clip,'1')||!link(sampler.model,reference?(reference.styleReference&&!reference.styleOnly?'13':'11'):'1')||!link(sampler.positive,pose?String(7+(reference?(reference.styleReference&&!reference.styleOnly?6:4):0)+3+(pose.detect?1:0)):'2')||!link(sampler.negative,pose?String(7+(reference?(reference.styleReference&&!reference.styleOnly?6:4):0)+3+(pose.detect?1:0)):'3')||!link(sampler.latent_image,source?String(7+(reference?(reference.styleReference&&!reference.styleOnly?6:4):0)+(pose?3+(pose.detect?1:0):0)+3):'4')||!link(decode.samples,'5')||!link(decode.vae,'1')||!link(save.images,'6'))
+  if(!link(pos.clip,'1')||!link(neg.clip,'1')||!link(sampler.model,reference?(styled?String(13+prep):'11'):'1')||!link(sampler.positive,pose?String(7+refNodes+3+(pose.detect?1:0)):'2')||!link(sampler.negative,pose?String(7+refNodes+3+(pose.detect?1:0)):'3')||!link(sampler.latent_image,source?String(7+refNodes+(pose?3+(pose.detect?1:0):0)+3):'4')||!link(decode.samples,'5')||!link(decode.vae,'1')||!link(save.images,'6'))
     throw new Error('The workflow connections are invalid.');
   const edge=(value,id,slot=0)=>Array.isArray(value)&&value.length===2&&value[0]===String(id)&&value[1]===slot;
   for(const node of Object.values(flow))for(const value of Object.values(node.inputs))if(Array.isArray(value)&&(!flow[value[0]]||!Number.isInteger(value[1])||value[1]<0))throw new Error('Invalid workflow edge.');
   if(reference){
-    if(!edge(flow[11].inputs.image,8)||!edge(flow[11].inputs.ipadapter,9)||!edge(flow[11].inputs.clip_vision,10)||!edge(flow[11].inputs.model,1))throw new Error('Invalid reference conditioning edges.');
-    if(reference.styleReference&&!reference.styleOnly&&(!edge(flow[13].inputs.model,11)||!edge(flow[13].inputs.image,12)))throw new Error('Invalid style reference edges.');
+    if(!edge(flow[11].inputs.image,prep?12:8)||prep&&!edge(flow[12].inputs.image,8)||!edge(flow[11].inputs.ipadapter,9)||!edge(flow[11].inputs.clip_vision,10)||!edge(flow[11].inputs.model,1))throw new Error('Invalid reference conditioning edges.');
+    if(reference.styleReference&&!reference.styleOnly&&(!edge(flow[13+prep].inputs.model,11)||!edge(flow[13+prep].inputs.image,12+prep)))throw new Error('Invalid style reference edges.');
   }
-  if(source){const n=7+(reference?(reference.styleReference?6:4):0)+(pose?3+(pose.detect?1:0):0),encode=flow[n+3].inputs;
+  if(source){const n=7+refNodes+(pose?3+(pose.detect?1:0):0),encode=flow[n+3].inputs;
     if(!edge(flow[n+2].inputs.image,n+1)||!edge(encode.pixels,n+2)||!edge(encode.vae,1,2)||source.mask&&!edge(encode.mask,n+4,1))throw new Error('Invalid source image edges.');}
   return true;
 }
