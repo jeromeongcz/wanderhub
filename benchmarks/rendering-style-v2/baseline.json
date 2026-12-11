@@ -21,10 +21,10 @@
    "negative": "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Photorealistic; live-action photography, natural anatomy, realistic materials, photographic detail, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Photorealistic; live-action photography, natural anatomy, realistic materials, photographic detail, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "anime, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -40,7 +40,7 @@
     "negative": "exaggerated cartoon anatomy, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Semi-realistic, semi-realistic digital art, controlled stylization, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Semi-realistic, semi-realistic digital art, controlled stylization, even lighting, detailed texture, no text",
     "negative": "exaggerated cartoon anatomy, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -49,10 +49,10 @@
    "negative": "exaggerated cartoon anatomy, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Semi-realistic; semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Semi-realistic; semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "exaggerated cartoon anatomy, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -77,10 +77,10 @@
    "negative": "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Documentary; documentary photography, natural lighting, authentic environments, observational framing, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Documentary; documentary photography, natural lighting, authentic environments, observational framing, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "anime, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -96,7 +96,7 @@
     "negative": "flat cartoon shading, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Realistic 3D, realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Realistic 3D, realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, even lighting, detailed texture, no text",
     "negative": "flat cartoon shading, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -105,10 +105,10 @@
    "negative": "flat cartoon shading, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Realistic 3D; realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Realistic 3D; realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "flat cartoon shading, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -124,7 +124,7 @@
     "negative": "plastic photographic finishing, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Painterly, expressive brushwork, artistic shading, rich colors, painting texture, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Painterly, expressive brushwork, artistic shading, rich colors, painting texture, even lighting, detailed texture, no text",
     "negative": "plastic photographic finishing, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -133,10 +133,10 @@
    "negative": "plastic photographic finishing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Painterly; expressive brushwork, artistic shading, rich colors, painting texture, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Painterly; expressive brushwork, artistic shading, rich colors, painting texture, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "plastic photographic finishing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -152,7 +152,7 @@
     "negative": "comic panel grids, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Concept Art, visual development concept art, atmospheric depth, detailed environments, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Concept Art, visual development concept art, atmospheric depth, detailed environments, even lighting, detailed texture, no text",
     "negative": "comic panel grids, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -161,10 +161,10 @@
    "negative": "comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Concept Art; visual development concept art, atmospheric depth, detailed environments, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Concept Art; visual development concept art, atmospheric depth, detailed environments, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -180,7 +180,7 @@
     "negative": "unwanted photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Illustrated, digital illustration, clear composition, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Illustrated, digital illustration, clear composition, even lighting, detailed texture, no text",
     "negative": "unwanted photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -189,10 +189,10 @@
    "negative": "unwanted photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Illustrated; digital illustration, clear composition, expressive subjects, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Illustrated; digital illustration, clear composition, expressive subjects, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "unwanted photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -208,7 +208,7 @@
     "negative": "photographic rendering, comic panel grids, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Graphic Novel, graphic novel illustration, expressive ink, dramatic shadows, controlled linework, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Graphic Novel, graphic novel illustration, expressive ink, dramatic shadows, controlled linework, even lighting, detailed texture, no text",
     "negative": "photographic rendering, comic panel grids, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -217,10 +217,10 @@
    "negative": "photographic rendering, comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Graphic Novel; graphic novel illustration, expressive ink, dramatic shadows, controlled linework, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Graphic Novel; graphic novel illustration, expressive ink, dramatic shadows, controlled linework, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic rendering, comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -236,7 +236,7 @@
     "negative": "photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "masterpiece, best quality, Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Anime, anime artwork, clean linework, detailed backgrounds, even lighting, detailed texture, no text",
+    "positive": "masterpiece, best quality, Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Anime, anime artwork, clean linework, detailed backgrounds, even lighting, detailed texture, no text",
     "negative": "photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -245,10 +245,10 @@
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Anime; anime artwork, expressive character design, clean linework, detailed backgrounds, Visual theme: quiet unease, masterpiece, best quality",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Anime; anime artwork, expressive character design, clean linework, detailed backgrounds, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease, masterpiece, best quality",
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "Animagine XL quality tags and complete visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "Animagine XL quality tags and complete visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -264,7 +264,7 @@
     "negative": "photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "masterpiece, best quality, Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, 2D Cartoon, traditional 2D cartoon, readable silhouettes, cel shading, even lighting, detailed texture, no text",
+    "positive": "masterpiece, best quality, Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, 2D Cartoon, traditional 2D cartoon, readable silhouettes, cel shading, even lighting, detailed texture, no text",
     "negative": "photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -273,10 +273,10 @@
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: 2D Cartoon; traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: 2D Cartoon; traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease, masterpiece, best quality",
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "Descriptive fragments; custom checkpoint tokenizer and conventions are unverified (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "Animagine XL quality tags and complete visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -292,7 +292,7 @@
     "negative": "flat photographic cutouts, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Stylized 3D, animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Stylized 3D, animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, even lighting, detailed texture, no text",
     "negative": "flat photographic cutouts, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -301,10 +301,10 @@
    "negative": "flat photographic cutouts, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Stylized 3D; animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Stylized 3D; animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "flat photographic cutouts, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -320,7 +320,7 @@
     "negative": "photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Storybook, handcrafted storybook illustration, warm detail, imaginative environments, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Storybook, handcrafted storybook illustration, warm detail, imaginative environments, even lighting, detailed texture, no text",
     "negative": "photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -329,10 +329,10 @@
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Storybook; handcrafted storybook illustration, warm detail, imaginative environments, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Storybook; handcrafted storybook illustration, warm detail, imaginative environments, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -348,7 +348,7 @@
     "negative": "photographic finishing, plastic texture, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Watercolor, watercolor pigment washes, organic paper texture, soft painted edges, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Watercolor, watercolor pigment washes, organic paper texture, soft painted edges, even lighting, detailed texture, no text",
     "negative": "photographic finishing, plastic texture, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text"
    }
   },
@@ -357,10 +357,10 @@
    "negative": "photographic finishing, plastic texture, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Watercolor; watercolor pigment washes, organic paper texture, soft painted edges, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Watercolor; watercolor pigment washes, organic paper texture, soft painted edges, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic finishing, plastic texture, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -376,7 +376,7 @@
     "negative": "photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Pencil & Ink, pencil and ink drawing, graphite shading, crosshatching, limited palette, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Pencil & Ink, pencil and ink drawing, graphite shading, crosshatching, limited palette, even lighting, detailed texture, no text",
     "negative": "photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -385,10 +385,10 @@
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Pencil & Ink; pencil and ink drawing, graphite shading, crosshatching, limited palette, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Pencil & Ink; pencil and ink drawing, graphite shading, crosshatching, limited palette, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -404,7 +404,7 @@
     "negative": "photographic textures, gradients, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Flat Vector, vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Flat Vector, vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, even lighting, detailed texture, no text",
     "negative": "photographic textures, gradients, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -413,10 +413,10 @@
    "negative": "photographic textures, gradients, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Flat Vector; vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Flat Vector; vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic textures, gradients, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -432,7 +432,7 @@
     "negative": "smooth photographic skin, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Claymation, clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Claymation, clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, even lighting, detailed texture, no text",
     "negative": "smooth photographic skin, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -441,10 +441,10 @@
    "negative": "smooth photographic skin, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Claymation; clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Claymation; clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "smooth photographic skin, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -460,7 +460,7 @@
     "negative": "smooth interpolation, painterly blending, antialiasing, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Pixel Art, pixel art, deliberate pixel grid, controlled palette, readable silhouettes, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Pixel Art, pixel art, deliberate pixel grid, controlled palette, readable silhouettes, even lighting, detailed texture, no text",
     "negative": "smooth interpolation, painterly blending, antialiasing, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text"
    }
   },
@@ -469,10 +469,10 @@
    "negative": "smooth interpolation, painterly blending, antialiasing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Pixel Art; pixel art, deliberate pixel grid, controlled palette, readable silhouettes, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Pixel Art; pixel art, deliberate pixel grid, controlled palette, readable silhouettes, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "smooth interpolation, painterly blending, antialiasing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  },
  {
@@ -488,7 +488,7 @@
     "negative": "photographic rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
    },
    "object": {
-    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, product photograph, plain studio background, Paper Cutout, paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, even lighting, detailed texture, no text",
+    "positive": "Brass lantern, A small brass lantern, only the object, entire object in frame, plain studio background, Paper Cutout, paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, even lighting, detailed texture, no text",
     "negative": "photographic rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
    }
   },
@@ -497,10 +497,10 @@
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   },
   "fullFrame": {
-   "dispatched": "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Paper Cutout; paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, Visual theme: quiet unease",
+   "dispatched": "Current visual state: Traveler stands on the wet road facing the house, Visible subjects: Traveler, Framing: Wide shot, Shot framing: Wide shot, Rendering style: Paper Cutout; paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Single finished full-frame cinematic shot, not a reference sheet, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Visual theme: quiet unease",
    "negative": "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text",
-   "strategy": "SDXL descriptive visual fragments (compiler order kept)",
-   "wordsBeforeStyle": 60
+   "strategy": "SDXL descriptive visual fragments (subject first)",
+   "wordsBeforeStyle": 22
   }
  }
 ]

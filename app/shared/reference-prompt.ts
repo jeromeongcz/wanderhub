@@ -1,7 +1,7 @@
 /** Prompts for identity references. Local and deterministic. Shot artwork has its own compiler. */
-import {renderingStyleByName} from './rendering-styles.ts';
+import {resolveRenderingStyle} from './rendering-styles.ts';
 
-export const referenceCompilerVersion='reference-2';
+export const referenceCompilerVersion='reference-3';
 /** ComfyUI encodes long prompts in chunks, so this keeps prompts focused rather than meeting a hard limit. */
 const wordBudget=120;
 
@@ -17,7 +17,7 @@ const fieldOrder:Record<string,string[]>={
 const framing:Record<string,string>={
   character:'one person, full body head to toe in frame, standing, neutral pose, plain studio background',
   background:'empty location, no people, wide establishing view',
-  object:'only the object, entire object in frame, product photograph, plain studio background',
+  object:'only the object, entire object in frame, plain studio background',
 };
 const unwanted:Record<string,string>={
   character:'multiple people, duplicate person, character sheet, multiple views, cropped body, scenery, deformed anatomy, extra fingers',
@@ -40,15 +40,16 @@ const clauses=(value:string)=>String(value??'').split(/(?:[.!?](?=\s|$)(?![”"]
 
 export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false}:{kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean}):ReferencePrompt{
   const type=Object.hasOwn(framing,kind)?kind:'object';
-  const technique=renderingStyleByName(style);
+  const technique=resolveRenderingStyle(style);
   // Wording about anatomy or subjects invites a person into places and objects.
   const styleText=[style,...String(technique?.positive??'').split(',')].map(s=>s.trim()).filter(s=>s&&(type==='character'||!/anatomy|face|skin|portrait|subject|character|figure|pose/i.test(s)));
-  const look=[...new Set([...styleText,tidy(theme),'even lighting, detailed texture'].filter(Boolean))].join(', ');
+  const styleWords=[...new Set(styleText.filter(Boolean))],atmosphere=[...new Set([tidy(theme),'even lighting, detailed texture'].filter(Boolean))].filter(x=>!styleWords.includes(x));
+  const shot=type==='object'&&technique?.photographic?framing[type]!.replace('plain studio background','product photograph, plain studio background'):framing[type]!;
   const authored=description+' '+Object.values(fields).join(' ');
   const visibleText=requiresVisibleText(authored);
   // A page or frame that carries a photograph needs the face in it.
   const showsPicture=type==='object'&&/\b(?:photo|photograph|portrait|picture)\b/i.test(name+' '+authored);
-  const tail=[framing[type],look].join(', ')+(visibleText?'':', no text');
+  const tail=[shot,...atmosphere].join(', ')+(visibleText?'':', no text');
   const head=tags?'masterpiece, best quality':'';
 
   const detail:Part[]=fieldOrder[type]!.map(label=>({label,value:fields[label]??''}));
@@ -56,7 +57,9 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const described=['Physical appearance','Clothing','Hair'].some(label=>fields[label]?.trim());
   const summary:Part={label:'Description',value:description||name};
   const parts=type!=='character'?[summary,...detail]:described?detail:[...detail,summary];
-  let left=wordBudget-words(tail)-words(head);
+  // The style is reserved before any authored detail, so a long description cannot displace it.
+  const look=styleWords.join(', ');
+  let left=wordBudget-words(tail)-words(head)-words(look);
   const kept:string[]=[],omitted:string[]=[],seen=new Set<string>();
   // An object's name says what it is ("Blue Bicycle Bell"); a description often says only whose it is.
   const title=type==='object'?tidy(name):'';
@@ -72,9 +75,15 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   }
   // Without any authored detail the name is the only identity available.
   if(!kept.length)kept.push(tidy(name));
-  const positive=[head,...kept,tail].filter(Boolean).join(', ');
+  // Subject first, then the technique: image models weigh the opening words most.
+  // After about twenty words of subject; a short subject is never split and is followed by its framing as before.
+  let split=0,count=0;
+  while(split<kept.length&&count<20)count+=words(kept[split++]!);
+  const closing=[...atmosphere,...(visibleText?[]:['no text'])];
+  const ordered=split<kept.length?[...kept.slice(0,split),look,...kept.slice(split),shot,...closing]:[...kept,shot,look,...closing];
+  const positive=[head,...ordered].filter(Boolean).join(', ');
   const negative=[
-    ['Photorealistic','Documentary'].includes(style)?'anime, manga, cartoon rendering':'',
+    technique?.photographic?'anime, manga, cartoon rendering':'',
     technique?.negative??'',unwanted[type],'collage, comic panels, lowres, watermark',visibleText?'':'text',
     style==='Watercolor'||style==='Pixel Art'?'':'blurry',
   ].join(',').split(',').map(s=>s.trim()).filter(s=>s&&!(showsPicture&&s==='face')&&!(visibleText&&/\b(?:text|lettering|words)\b/i.test(s)));

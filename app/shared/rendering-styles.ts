@@ -23,3 +23,8 @@ export const renderingStyleRegistry=[
 export type RenderingStyle=typeof renderingStyleRegistry[number]["name"];
 export const renderingStyles=renderingStyleRegistry.map(style=>style.name);
 export const renderingStyleByName=(name:string)=>renderingStyleRegistry.find(style=>style.name===name);
+/** The one place image compilers learn a style's wording. Unknown names resolve to nothing rather than another style. */
+export function resolveRenderingStyle(name:string){
+  const style=renderingStyleByName(name);
+  return style&&{name:style.name,positive:style.positive,negative:style.negative,promptFormat:style.promptFormat,photographic:style.name==='Photorealistic'||style.name==='Documentary'};
+}

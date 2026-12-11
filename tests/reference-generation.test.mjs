@@ -20,7 +20,8 @@ test('authored identity details reach the reference prompt, ahead of framing and
   }
   const mateo=compiled('Mateo Reyes').positive;
   assert.ok(mateo.indexOf('White office shirt')<mateo.indexOf('one person'));
-  assert.ok(mateo.indexOf('one person')<mateo.indexOf('Photorealistic'));
+  // The style follows the opening identity details rather than trailing the whole prompt.
+  assert.ok(mateo.indexOf('Photorealistic')>0&&mateo.indexOf('Photorealistic')<mateo.indexOf('one person'));
   assert.doesNotMatch(mateo,/elevator|frightened/,'story events stay out of a character reference');
 });
 

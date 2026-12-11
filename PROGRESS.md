@@ -1,3 +1,11 @@
+## Rendering Style Consistency V2 — Phase 2 prompt compilation (2026-12-11)
+
+- One `resolveRenderingStyle` over the registry supplies every image compiler. Object references ask for a product photograph only in photographic styles.
+- References state the style after the opening subject details (reference compiler 3). Shot prompts sent to ComfyUI state it right after the current state and framing.
+- Fixed: the existing "subject first" reordering never applied to compact shot prompts, because two reworded sentences did not match. It now does, so dispatched shot prompts are reordered as a whole.
+- Animagine quality tags now follow the routed checkpoint for shots as for references. ComfyUI workflows are unchanged.
+- Stored shot prompts are unchanged (`stored-frame-prompts.json`), so saved artwork stays current. Image quality under the new order is unverified: no image was generated.
+
 ## Rendering Style Consistency V2 — Phase 1 Creative Studio (2026-12-11)
 
 - Script, missing-script, creative-plan, scene-shot, targeted-refinement and repair requests now start with the chosen rendering technique, its exclusions and the visual theme. No extra AI request; saved approvals and plan bases are unchanged.
