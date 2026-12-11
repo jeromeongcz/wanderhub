@@ -1,0 +1,114 @@
+# Visual Production Quality V3 — Phase 0 baseline
+
+Base: `main` at e91686d. Investigation only: no production behaviour changed. **No image was generated, so nothing here
+verifies how a picture looks.**
+
+## 1. Architecture today
+
+| Stage | Where |
+| --- | --- |
+| Creative plan, scenes, shots, visual states | `server/creative/engine.mjs`, `staged.mjs`, `sequences.mjs`; `shared/sequences.ts` (`VisualStateDirection`) |
+| Frame list, fingerprints, reference dependencies | `server/sequence/assets.mjs` |
+| Full-frame prompt compilation | `server/sequence/visual-spec.mjs` |
+| Reference prompts and requirements | `shared/reference-prompt.ts`, `server/imagegen/requirements.mjs` |
+| Reference choice, conditioning strength, method, denoise | `shared/image-generation-v2.ts` |
+| Checkpoint routing, ComfyUI graph | `server/imagegen/registry.mjs`, `workflow.mjs` |
+| Authoritative recipe, protected style, dispatch checks, queue, retry | `server/imagegen/engine.mjs`, `shared/generation-recipe.ts`, `protected-style.ts` |
+| Pixel checks, AI picture review, human visual review | `server/imagegen/inspection.mjs`, `server/creative/artwork-review.mjs`, `shared/visual-review.ts` |
+| Approval, invalidation, preview, export | `server/sequence/production.mjs`, `server/export/` |
+
+Settings in use: Cinematic 28 steps, CFG 6, reference weight capped at 0.30 (0.45 for a named close-up), applied from
+25% to 85% of sampling. Frames 1152×648 (standard); character references 648×1152. Keyframe denoise 0.40 subtle,
+0.75 structural, 1.0 new composition. These values are uncalibrated. One local job at a time.
+
+## 2. Root causes
+
+### Confirmed in code (and, for the crop, in the installed ComfyUI)
+
+1. **The identity reference loses its face before it is read (likely the largest cause of weak identity).** A character
+   reference is a 648×1152 full-body picture. It goes straight to `IPAdapterAdvanced`. The installed adapter pack warns
+   about non-square images and ComfyUI's `clip_preprocess` keeps only the centre square: rows 252–900 of 1152. The top
+   22% — where a head-to-toe figure has its head — is discarded. *Not yet checked on your own references or by a
+   controlled comparison.*
+2. **With equal characters, a random id picks who is conditioned.** `selectShotReference` scores by framing words only;
+   ties fall back to comparing ids, which are random library ids. Who acts in the state is not considered.
+3. **Facial features are listed late.** Reference prompts take Ethnicity, Age, Clothing, Hair and Physical appearance
+   before Facial characteristics, within a 120-word budget, so face details are the first to be left out.
+4. **Planning accepts a repeated state** when states have persistent ids (AI-written plans do).
+5. **Nothing relates framing to what is asked.** An eyebrow movement in an extreme wide shot raises no warning.
+6. **The movement check is weak.** It samples 256 pixels and compares only a frame with its own source image, so
+   independently composed keyframes are never compared, and a small limb movement can read as "near-identical".
+7. **Review cannot name the failure.** No criterion for face clarity, anatomy, character count or action assignment.
+8. **Prompt words are wasted:** "Visible subjects" is stated twice.
+
+### Hypotheses needing live evidence
+
+- Image-to-image at 0.75 from the opening frame may still hold the opening pose (door fully open, sitting down).
+- A face in a 1152×648 full-body frame is probably too small for SDXL to draw clearly.
+- With three characters the prompt is about 200 words, with the second and third identity well past the first 77
+  tokens; attributes may be mixed between people.
+- Raising reference weight may copy the reference's plain background and pose.
+
+## 3. Already implemented — reuse, do not rebuild
+
+- V2/V2.1: protected style, one recipe, no `slice` truncation of corrections, conflict detection, compatibility-aware
+  reuse, checks before every submission and retry, unified eligibility, evidence per version. **Most of V3 Phase 1 is done.**
+- Per-state `subjectStates` (appearance, clothing, pose, placement, expression), `change`, `preserve`,
+  `visibleSubjectIds`, `primaryConditioningId`, `framing`, `focus`.
+- Method choice per change size; pose guidance (needs an OpenPose ControlNet); inpainting with a PNG mask.
+- Opening-frame approval gate, per-state history, approval invalidation, shot motion review, AI picture review.
+
+## 4. Missing
+
+- Face reference type with its own candidates and approval; framing-aware choice between body and face.
+- Character importance, per-character action and interaction target, face visibility per state.
+- Face crop or zoom for review; a way to draw an inpainting mask (today a PNG file must be supplied).
+- Comparison between consecutive keyframes regardless of how they were generated.
+- Review criteria and suggested corrections for the failures above.
+
+## 5. Proposed additive schema changes
+
+All optional, so saved plans and artwork stay valid and fingerprints do not change until a field is used.
+
+- `SubjectStateOverride`: `importance` (primary, secondary, supporting, extra), `action`, `targetId`, `facing`,
+  `depth` (foreground, midground, background), `changes` (boolean).
+- `VisualStateDirection`: `faceImportance` (required, useful, none), `crowd` (boolean).
+- Identity reference: `view` (`body` default, `face`), with its own requirement row, history and approval.
+- `visualReviewCriteria`: optional `face`, `anatomy`, `count`, `action`.
+
+## 6. Visual acceptance criteria
+
+Judged by a person on actual images, at fixed checkpoint, sampling and four fixed seeds. A scenario passes when at
+least 3 of 4 seeds pass every line.
+
+| Scenario | Passes when |
+| --- | --- |
+| Portrait | Eyes, nose and mouth are distinct and undistorted at full size; recognisably the approved face |
+| Full body | Head to boots in frame, correct clothing, no extra or fused limbs |
+| Expression change | Same person in both states; the expression visibly changes |
+| Two talking | Two distinguishable people with their own hair and clothing; the right one speaks |
+| Three interacting | Exactly three people, in the stated places; only Mateo moves |
+| Among extras | Mateo identifiable at a glance; extras do not copy the face |
+| Crowd | Dense group in the stated arrangement; stays the same place between states |
+| Walking | Legs and position clearly progress left to right |
+| Sitting | Standing, halfway and seated are three visibly different poses |
+| Door | Hand on handle, then open door, then passing through; same person and doorway |
+| Perspective | Viewpoint clearly changes; identity and location remain |
+
+## 7. Baseline tests
+
+`benchmarks/visual-quality-v3/` holds the eleven scenarios and `captured.json`: every compiled and dispatched prompt,
+method and graph through the real server against a mock ComfyUI. `tests/visual-quality-v3-baseline.test.mjs` fails if
+that output changes, and states seven gaps as `todo` tests for Phases 1–6.
+
+## 8. Recommended Phase 1
+
+Smaller than planned, because V2.1 delivered most of it:
+
+1. State "Visible subjects" once (dispatch only, so artwork fingerprints are untouched).
+2. Put facial characteristics ahead of clothing detail in reference prompts for new candidates only.
+3. **Pull forward from Phase 3:** stop cropping heads off references. Cheapest option is the installed pack's
+   `PrepImageForClipVision` node cropping from the top; it changes conditioning, so compare it live before adopting it.
+
+Live comparisons (before/after for item 3, same seeds, about eight images, roughly 40 minutes on the Mac mini) need
+your separate authorization.

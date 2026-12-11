@@ -1,3 +1,9 @@
+## Visual Production Quality V3 — Phase 0 baseline (2026-12-11)
+
+- Added eleven benchmark scenarios, a captured mock dispatch of each and baseline tests with seven `todo` gaps. No production behaviour changed; the test ComfyUI mock gained optional conditioning nodes.
+- Main finding: tall full-body character references are centre-cropped by the adapter, which discards the head region. Findings and acceptance criteria: `docs/VISUAL-QUALITY-V3-BASELINE.md`.
+- No image generated; artistic quality unverified.
+
 ## Regeneration Reliability V2.1 — Phase 7 verification (2026-12-11)
 
 - Added the 306 directed style changes, queued-job style change, partial-failure retry, recovery of earlier approved artwork and end-to-end Regenerate all / Update outdated at 1280 and 390 px. Coverage map: `docs/REGENERATION-VERIFICATION-V2.1.md`.
