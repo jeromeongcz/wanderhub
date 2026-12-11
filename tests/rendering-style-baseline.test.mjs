@@ -3,6 +3,8 @@
 // reported, but do not fail the suite. Remove the mark when the phase lands.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {app,mockComfy,job,until,generateReferences,productionAssets} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {styles,compileFor,priorityStyles} from '../benchmarks/rendering-style-v2/compile.mjs';
@@ -34,15 +36,34 @@ for(const style of styles)test(style+': every image compiler carries the style a
   assert.ok(c.fullFrame.negative.includes(technique(style).negative),c.fullFrame.negative);
 });
 
-test('gap (Phase 2): object references ask for a photograph only in photographic styles',{todo:'reference-prompt.ts adds "product photograph" to every style'},()=>{
+test('object references ask for a photograph only in photographic styles',()=>{
   const photographic=['Photorealistic','Documentary'];
   assert.deepEqual(styles.filter(s=>!photographic.includes(s)&&/photograph/i.test(compileFor(s).reference.object.positive)),[]);
 });
 
-test('gap (Phase 2): full-frame prompts state the style early',{todo:'the compact compiler orders every style fragment last'},()=>{
-  for(const style of priorityStyles){
+test('dispatched shot prompts state the style early, right after the current state',()=>{
+  for(const style of styles){
     const text=compileFor(style).fullFrame.dispatched,before=text.slice(0,text.indexOf('Rendering style:')).split(/\s+/).length;
     assert.ok(before<=30,style+' states its style after '+before+' words');
+  }
+});
+
+test('references state the style right after the subject and keep it when the description is long',()=>{
+  const long=Array.from({length:60},(_,i)=>'weathered detail number '+i+' on the walls').join('. ');
+  for(const style of styles){
+    const built=compileReferencePrompt({kind:'background',name:'Forest road',description:long,style});
+    assert.ok(has(built.positive,firstPhrase(style)),style+': '+built.positive);
+    assert.ok(built.positive.toLowerCase().indexOf(firstPhrase(style).toLowerCase())<200,style+': '+built.positive.slice(0,260));
+    assert.equal(built.positive.includes('product photograph'),false,style);
+  }
+});
+
+test('stored shot prompts are unchanged, so saved artwork stays current',async()=>{
+  const stored=JSON.parse(await readFile(new URL('../benchmarks/rendering-style-v2/stored-frame-prompts.json',import.meta.url),'utf8'));
+  for(const row of stored){
+    const c=compileFor(row.style);
+    assert.deepEqual([c.keyframe.positive,c.keyframe.negative],row.keyframe,row.style);
+    assert.deepEqual([c.fullFrame.positive,c.fullFrame.negative],row.fullFrame,row.style);
   }
 });
 
@@ -128,6 +149,18 @@ for(const style of styles)test(style+': the dispatched reference and shot workfl
   assert.equal(frames.status,202,JSON.stringify(frames.body));await settled(f,frames.body.id);
   assert.ok(conditioning(shots).length>=1,'a shot frame was dispatched');
   for(const workflow of conditioning(shots))assertStyled(workflow,style);
+});
+
+test('a dispatched full-frame shot states the style early for every style',async t=>{
+  for(const style of styles){
+    const mock=await mockComfy();t.after(()=>mock.close());
+    const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:style});
+    const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+    assert.equal(frames.status,202,JSON.stringify(frames.body));await settled(f,frames.body.id);
+    const [{positive}]=conditioning(mock),at=positive.indexOf('Rendering style: '+style);
+    assert.ok(at>=0,positive);
+    assert.ok(at<positive.indexOf('Single finished full-frame'),style+' trails the general instructions: '+positive);
+  }
 });
 
 test('gap (Phase 3): a hand-corrected prompt cannot drop the style',{todo:'a correction replaces the whole positive prompt'},async t=>{

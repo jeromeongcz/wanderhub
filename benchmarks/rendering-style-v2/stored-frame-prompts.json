@@ -1,0 +1,200 @@
+[
+ {
+  "style": "Photorealistic",
+  "keyframe": [
+   "Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Photorealistic; live-action photography, natural anatomy, realistic materials, photographic detail, Visual theme: quiet unease",
+   "anime, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Semi-realistic",
+  "keyframe": [
+   "Semi-realistic, semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "exaggerated cartoon anatomy, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Semi-realistic; semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, Visual theme: quiet unease",
+   "exaggerated cartoon anatomy, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Documentary",
+  "keyframe": [
+   "Documentary, documentary photography, natural lighting, authentic environments, observational framing, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Documentary; documentary photography, natural lighting, authentic environments, observational framing, Visual theme: quiet unease",
+   "anime, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Realistic 3D",
+  "keyframe": [
+   "Realistic 3D, realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "flat cartoon shading, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Realistic 3D; realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, Visual theme: quiet unease",
+   "flat cartoon shading, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Painterly",
+  "keyframe": [
+   "Painterly, expressive brushwork, artistic shading, rich colors, painting texture, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "plastic photographic finishing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Painterly; expressive brushwork, artistic shading, rich colors, painting texture, Visual theme: quiet unease",
+   "plastic photographic finishing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Concept Art",
+  "keyframe": [
+   "Concept Art, visual development concept art, atmospheric depth, detailed environments, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Concept Art; visual development concept art, atmospheric depth, detailed environments, Visual theme: quiet unease",
+   "comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Illustrated",
+  "keyframe": [
+   "Illustrated, digital illustration, clear composition, expressive subjects, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "unwanted photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Illustrated; digital illustration, clear composition, expressive subjects, Visual theme: quiet unease",
+   "unwanted photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Graphic Novel",
+  "keyframe": [
+   "Graphic Novel, graphic novel illustration, expressive ink, dramatic shadows, controlled linework, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Graphic Novel; graphic novel illustration, expressive ink, dramatic shadows, controlled linework, Visual theme: quiet unease",
+   "photographic rendering, comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Anime",
+  "keyframe": [
+   "masterpiece, best quality, Anime, anime artwork, expressive character design, clean linework, detailed backgrounds, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Anime; anime artwork, expressive character design, clean linework, detailed backgrounds, Visual theme: quiet unease",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "2D Cartoon",
+  "keyframe": [
+   "2D Cartoon, traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: 2D Cartoon; traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, Visual theme: quiet unease",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Stylized 3D",
+  "keyframe": [
+   "Stylized 3D, animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "flat photographic cutouts, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Stylized 3D; animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, Visual theme: quiet unease",
+   "flat photographic cutouts, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Storybook",
+  "keyframe": [
+   "Storybook, handcrafted storybook illustration, warm detail, imaginative environments, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Storybook; handcrafted storybook illustration, warm detail, imaginative environments, Visual theme: quiet unease",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Watercolor",
+  "keyframe": [
+   "Watercolor, watercolor pigment washes, organic paper texture, soft painted edges, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic finishing, plastic texture, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Watercolor; watercolor pigment washes, organic paper texture, soft painted edges, Visual theme: quiet unease",
+   "photographic finishing, plastic texture, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Pencil & Ink",
+  "keyframe": [
+   "Pencil & Ink, pencil and ink drawing, graphite shading, crosshatching, limited palette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Pencil & Ink; pencil and ink drawing, graphite shading, crosshatching, limited palette, Visual theme: quiet unease",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Flat Vector",
+  "keyframe": [
+   "Flat Vector, vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic textures, gradients, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Flat Vector; vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, Visual theme: quiet unease",
+   "photographic textures, gradients, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Claymation",
+  "keyframe": [
+   "Claymation, clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "smooth photographic skin, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Claymation; clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, Visual theme: quiet unease",
+   "smooth photographic skin, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Pixel Art",
+  "keyframe": [
+   "Pixel Art, deliberate pixel grid, controlled palette, readable silhouettes, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "smooth interpolation, painterly blending, antialiasing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Pixel Art; pixel art, deliberate pixel grid, controlled palette, readable silhouettes, Visual theme: quiet unease",
+   "smooth interpolation, painterly blending, antialiasing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ },
+ {
+  "style": "Paper Cutout",
+  "keyframe": [
+   "Paper Cutout, paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
+  ],
+  "fullFrame": [
+   "Visible subjects: Traveler, Current visual state: Traveler stands on the wet road facing the house, Shot framing: Wide shot, Framing: Wide shot, Single finished full-frame cinematic shot, not a reference sheet, Character identity if visible: Traveler; Age: early 30s; Hair: short black hair; Clothing: dark collared shirt, Preserve identity, established clothing, camera perspective, location and unaffected details; current state only., Rendering style: Paper Cutout; paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, Visual theme: quiet unease",
+   "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, deformed anatomy, unwanted text"
+  ]
+ }
+]

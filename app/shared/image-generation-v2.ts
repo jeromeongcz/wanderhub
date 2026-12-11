@@ -1,6 +1,6 @@
 import {visualStateTimingProblem} from './visual-state-timing.ts';
 /** Local, deterministic generation policy. No inference, network or asset mutation. */
-import {renderingStyles,renderingStyleByName,renderingStyleRegistryVersion} from './rendering-styles.ts';
+import {renderingStyles,resolveRenderingStyle,renderingStyleRegistryVersion} from './rendering-styles.ts';
 import type {RenderingStyle} from './rendering-styles.ts';
 export {renderingStyles};
 export type {RenderingStyle};
@@ -40,7 +40,7 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   const relevant=Object.entries(fields).filter(([k])=>!banned.test(k)&&!/(narrative|personality|body language|expressions?|poses?|variations?|requirements?|prompt|Art style|Illustration technique|design rules)/i.test(k)).map(([,v])=>v);
   const base=fullFrame?['complete full-frame cinematic composition',subject,pose,...relevant]:kind==='background'?['environment only','no people',environment,...relevant]:[kind==='character'?'single person':'single object',subject,pose,...relevant];
   const cap=Math.max(24,Math.min(120,budget));
-  const technique=renderingStyleByName(style);
+  const technique=resolveRenderingStyle(style);
   const prefix=[tags?'masterpiece, best quality':'',style,technique?.positive??'',format==='single'?'single cinematic image':''];
   const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),'consistent lighting, detailed texture, no text'],cap);
   const guide:Record<string,string>={
@@ -72,7 +72,7 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
 
   const common='lowres, watermark, text, deformed anatomy'+(style==='Watercolor'||style==='Pixel Art'?'':', blurry');
   const single=format==='single'?'comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views':'';
-  const photo=['Photorealistic','Documentary'].includes(style)?'anime, manga, cartoon rendering':'';
+  const photo=technique?.photographic?'anime, manga, cartoon rendering':'';
   const neg=compact([photo,technique?.negative,single,common,negative],100);
   // The old key remains a lookup alias for already generated V2 artwork. Prompts sent to
   // the backend always use the current negative conditioning, not the alias text.

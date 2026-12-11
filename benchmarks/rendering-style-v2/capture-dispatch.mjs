@@ -11,9 +11,9 @@ const settled=(f,id)=>until(async()=>['completed','failed'].includes((await job(
 const rows=[];
 for(const style of styles){
   const row={style};
-  for(const kind of ['reference','shot']){
+  for(const kind of ['reference','shot','fullFrameShot']){
     const mock=await mockComfy();t.after(()=>mock.close());
-    const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:kind==='reference',renderingStyle:style});
+    const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:kind==='reference',fullFrame:kind==='fullFrameShot',renderingStyle:style});
     let started;
     if(kind==='reference'){
       const reference=(await f.get(setup.scope)).body.references.find(r=>r.kind==='background');

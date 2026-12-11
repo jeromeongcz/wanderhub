@@ -1,4 +1,4 @@
-import {renderingStyleByName,renderingStyleRegistryVersion} from '../../shared/rendering-styles.ts';
+import {resolveRenderingStyle,renderingStyleRegistryVersion} from '../../shared/rendering-styles.ts';
 
 const text=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'';
 const words=v=>v.split(/\s+/).filter(Boolean).length;
@@ -52,7 +52,7 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
  add('Continuity',!legacyBudget&&stateDirection?.subjectStates?.some(s=>s.clothing!==undefined||s.appearance!==undefined)?'Preserve unaffected identity, camera perspective and location; honor the explicitly authored appearance changes.':'Preserve identity, established clothing, camera perspective, location and unaffected details; depict only the current visible state.');
  if(hasOverride('continuity'))add('State continuity',override('continuity',sequence.continuity),true);
  else{add('Shot continuity',fields.Continuity);add('State continuity',sequence.continuity);add('Project continuity',draft.continuity);}
- const technique=renderingStyleByName(visual.renderingStyle);
+ const technique=resolveRenderingStyle(visual.renderingStyle);
  add('Rendering style',visual.renderingStyle+'; '+(technique?.positive??''),!legacyBudget);
  for(const p of pairs(style,['Color palette','Lighting style','Shading technique','Texture preferences','Contrast','Composition preferences','Camera aesthetic','Character design rules','Environment design rules','Visual restrictions']))add(p.label,p.value);
  add('Visual theme',visual.visualTheme);
@@ -108,7 +108,7 @@ export function compileFullFrameVisual(input){
  const cap=3800,wordCap=300,selected=[],omissions=[],seen=new Set();let n=0,w=0;
  const keyOf=f=>legacyBudget?f.value.toLowerCase():f.label+'\0'+f.value.toLowerCase();
  const unique=fragments.filter((f,i)=>fragments.findIndex(x=>keyOf(x)===keyOf(f))===i).map(f=>legacyBudget?f:{...f,required:fragments.some(x=>keyOf(x)===keyOf(f)&&x.required)});
- const format=f=>compact&&f.label==='Composition'?'Single finished full-frame cinematic shot, not a reference sheet':compact&&f.label==='Continuity'?(f.value.startsWith('Preserve unaffected')?'Preserve unaffected identity, camera perspective and location; honor authored appearance changes.':'Preserve identity, established clothing, camera perspective, location and unaffected details; current state only.'):f.label+': '+f.value;
+ const format=f=>compact?compactText(f):f.label+': '+f.value;
  const estimated=unique.map(format).join(', ');
  // Preserve existing order when everything fits. Under pressure reserve room
  // for every essential category before optional prose; never cut fragments.
@@ -143,12 +143,18 @@ export function compileFullFrameVisual(input){
 export function promptBudgetEvidence(positive,negative,{checkpoint=null,explicit=false}={}){
  return {checkpoint,tokenizer:'unverified',positiveCharacters:positive.length,negativeCharacters:negative.length,positiveWords:words(positive),negativeWords:words(negative),automaticCharacterBudget:3800,automaticWordBudget:300,explicit,overConservativeBudget:positive.length>3800||words(positive)>300};
 }
+// Two directions are reworded in the compact prompt; reordering has to recognise both wordings.
+function compactText(f){
+ if(f.label==='Composition')return 'Single finished full-frame cinematic shot, not a reference sheet';
+ if(f.label==='Continuity')return f.value.startsWith('Preserve unaffected')?'Preserve unaffected identity, camera perspective and location; honor authored appearance changes.':'Preserve identity, established clothing, camera perspective, location and unaffected details; current state only.';
+ return f.label+': '+f.value;
+}
 // What the picture shows, in reading order. Image models weigh the opening words most.
-const leading=['Current visual state','Complete artwork direction','Shot description','Shot composition','State precedence','Visible subjects','Framing','Shot framing','Camera angle','Visual focus','Subject placement','Visible text','Current expression','Elements changing now','Character identity if visible','Object identity if visible','Location appearance'];
+const leading=['Current visual state','Complete artwork direction','Shot description','Shot composition','State precedence','Visible subjects','Framing','Shot framing','Camera angle','Visual focus','Subject placement','Rendering style','Visible text','Current expression','Elements changing now','Character identity if visible','Object identity if visible','Location appearance'];
 /** Reorders the dispatched prompt only; saved artwork is still matched on the compiled order.
  * Returns the prompt unchanged unless every part of it is accounted for. */
 export function leadWithSubject(positive,fragments=[]){
- const parts=[...new Map(fragments.map(f=>[f.label+': '+f.value,f.label]))].filter(([part])=>positive.includes(part));
+ const parts=[...new Map(fragments.flatMap(f=>[[f.label+': '+f.value,f.label],[compactText(f),f.label]]))].filter(([part])=>positive.includes(part));
  let rest=positive;
  for(const [part] of [...parts].sort((a,b)=>b[0].length-a[0].length))rest=rest.replace(part,'');
  if(!parts.length||rest.replace(/(?:, )/g,''))return positive;
@@ -160,7 +166,7 @@ export function formatCheckpointPrompt(positive,{model,renderingStyle,explicit=f
  if(explicit)return {positive,strategy:'Explicit user prompt; no checkpoint formatting applied'};
  const led=leadWithSubject(positive,fragments),order=led!==positive?'subject first':'compiler order kept';
  positive=led;
- if(model==='animagine'&&renderingStyle==='Anime'){
+ if(model==='animagine'){
    const tagged=positive.startsWith(tags)||positive.endsWith(tags)?positive:prioritizeSubject?positive+', '+tags:tags+', '+positive;
    return tagged.length<=3800&&words(tagged)<=300?{positive:tagged,strategy:`Animagine XL quality tags and complete visual fragments (${order})`}:{positive,strategy:`Animagine XL: optional tags omitted to preserve the prompt budget (${order})`};
  }
