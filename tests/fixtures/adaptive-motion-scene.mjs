@@ -15,4 +15,3 @@ export function response(draft,expanded=false){
  {title:'Pause',seconds:4,fields:[],characterIds:[actor],objectIds:[],camera:'Static',narrationWords:0,dialogueLines:1,states:[{at:0,description:'Mateo waits beside the elevator',change:'new-composition',preserve:'Same clothing and office',visibleSubjectIds:[actor,env],focus:'Mateo',framing:'Medium shot',visibleText:''}],movements:[]}]};
 }
 export const compile=(draft,expanded=false)=>compileScene(response(draft,expanded),draft,draft.scenes[0],p,config,'adaptive-scene');
-
