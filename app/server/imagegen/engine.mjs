@@ -285,6 +285,57 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     if(!a||!['image/png','image/jpeg','image/webp'].includes(a.mime)||a.bytes>16*1024*1024)throw err(400,'Choose a local '+name+' image from this project (up to 16 MB).');
     return {asset:a.id,mime:a.mime};
   };
+  /** What ComfyUI is sent for an item. Dispatch and the checks before every submission and retry both use this. */
+  function applyGuidance(item,config){
+    // The project style is protected: corrections, reused settings and hand-written prompts cannot drop or replace it.
+    // The editable prompt stays as written; the guided text is what ComfyUI receives.
+    delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;delete item.conflicts;
+    if(config){
+      // An assembled correction is not hand-edited text: nothing in it came from another style.
+      const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true&&!item.structured||item.manualPrompt===true,people:showsPeople(item)});
+      item.dispatchPositive=guarded.positive;item.dispatchNegative=guarded.negative;
+      // A whole-prompt replacement still has to describe the state this frame is for.
+      const parts=item.compiler?.resolvedSpecification?.fragments??[],state=parts.find(f=>f.label==='Current visual state')?.value;
+      if(item.positiveExplicit&&!item.structured&&state&&!item.dispatchPositive.toLowerCase().includes(state.toLowerCase())){
+        const names=(item.compiler.resolvedSpecification.visibleIdentities??[]).filter(x=>x.kind!=='background');
+        const lost=names.filter(x=>!item.dispatchPositive.toLowerCase().includes(String(x.name).toLowerCase()));
+        const kept=parts.filter(f=>/identity if visible$/i.test(f.label)&&lost.some(x=>f.value.startsWith(x.name))).map(f=>f.label+': '+f.value);
+        item.dispatchPositive=[item.dispatchPositive,'Current visual state: '+state,...kept].join(', ');
+        item.warnings??=[];item.warnings.push('The current visual state of this frame was added to your prompt.');
+      }
+      item.conflicts=[...guarded.conflicts];
+      if(item.positiveExplicit&&!item.structured&&namesOtherTechnique(item.dispatchPositive,item.renderingStyle)){item.warnings??=[];item.warnings.push('Your prompt may name another technique. Only known technique names are checked; review it before generating.');}
+      if(item.dispatchPositive.length>4000)item.conflicts.push('The prompt and the required guidance together are longer than 4000 characters. Shorten the prompt.');
+      if(item.structured&&item.model==='animagine'){const tags='masterpiece, best quality';if((item.dispatchPositive+', '+tags).length<=3800)item.dispatchPositive+=', '+tags;}
+      item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
+      for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
+    }
+  }
+  const stale=reason=>err(409,reason+' Saved pictures are kept; start a new generation with the current settings.','stale_recipe');
+  /** The saved recipe must still be the one the project would make now. Checked just before each submission and before a retry.
+   * It reads only what the picture depends on, so unrelated edits do not stop a job. */
+  async function assertRecipeCurrent(item,comfy){
+    const projectId=projectOf(item.sceneId).project.id,{config,visual}=projectPolicy(projectId);
+    if(config){
+      if(visual.requiresStyleConfirmation)throw stale('The rendering style needs to be confirmed again.');
+      if(visual.renderingStyle!==item.renderingStyle)throw stale('The project style changed from '+item.renderingStyle+' to '+visual.renderingStyle+'.');
+      const savedVersion=item.recipe?.protected?.style?.registryVersion;
+      if(savedVersion!==undefined&&savedVersion!==renderingStyleRegistryVersion)throw stale('The rendering style definitions changed.');
+    }
+    const installed=decorateRegistry((await comfy.checkpoints()).registry).find(r=>r.filename===item.checkpoint);
+    if(!installed?.compatible)throw stale('The checkpoint '+item.checkpoint+' is no longer available.');
+    if(config&&!installed.styles.includes(item.renderingStyle))throw stale('The checkpoint '+item.checkpoint+' no longer supports '+item.renderingStyle+'.');
+    for(const asset of [item.reference?.asset,item.reference?.styleReference?.asset,item.source?.asset].filter(Boolean)){
+      const saved=get('SELECT meta FROM imagegen_results WHERE id=?',asset),made=saved&&JSON.parse(saved.meta).renderingStyle;
+      if(config&&made&&made!==item.renderingStyle)throw stale('A reference or source picture was made in another style.');
+    }
+    for(const libraryId of [item.reference?.libraryId,item.reference?.styleReference?.libraryId].filter(Boolean))
+      if(requirements?.staleLibrary(projectId,libraryId))throw stale('An approved reference is outdated.');
+    // The exact text: rebuilt from the saved editable prompt, it must equal what was saved for sending.
+    const now=structuredClone(item);applyGuidance(now,config);
+    if((now.dispatchPositive??now.positive)!==(item.dispatchPositive??item.positive)||(now.dispatchNegative??now.negative)!==(item.dispatchNegative??item.negative))
+      throw stale('The saved prompt is not what the project would send now.');
+  }
   async function resolveItems(items,{found,comfy=client()}={}){
     found??=await comfy.checkpoints();
     const registry=decorateRegistry(found.registry),prefs=settings();
@@ -311,29 +362,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         const formatted=formatCheckpointPrompt(item.positive,{model:picked.id,renderingStyle:item.renderingStyle,explicit:item.positiveExplicit===true,prioritizeSubject:item.fullFrame===true,fragments:item.compiler.resolvedSpecification.fragments});
         item.positive=formatted.positive;item.compiler={...item.compiler,checkpointStrategy:formatted.strategy,budgetEvidence:promptBudgetEvidence(item.positive,item.negative,{checkpoint:item.checkpoint,explicit:item.positiveExplicit===true})};
       }
-      // The project style is protected: corrections, reused settings and hand-written prompts cannot drop or replace it.
-      // The editable prompt stays as written; the guided text is what ComfyUI receives.
-      delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;delete item.conflicts;
-      if(config){
-        // An assembled correction is not hand-edited text: nothing in it came from another style.
-        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true&&!item.structured||item.manualPrompt===true,people:showsPeople(item)});
-        item.dispatchPositive=guarded.positive;item.dispatchNegative=guarded.negative;
-        // A whole-prompt replacement still has to describe the state this frame is for.
-        const parts=item.compiler?.resolvedSpecification?.fragments??[],state=parts.find(f=>f.label==='Current visual state')?.value;
-        if(item.positiveExplicit&&!item.structured&&state&&!item.dispatchPositive.toLowerCase().includes(state.toLowerCase())){
-          const names=(item.compiler.resolvedSpecification.visibleIdentities??[]).filter(x=>x.kind!=='background');
-          const lost=names.filter(x=>!item.dispatchPositive.toLowerCase().includes(String(x.name).toLowerCase()));
-          const kept=parts.filter(f=>/identity if visible$/i.test(f.label)&&lost.some(x=>f.value.startsWith(x.name))).map(f=>f.label+': '+f.value);
-          item.dispatchPositive=[item.dispatchPositive,'Current visual state: '+state,...kept].join(', ');
-          item.warnings??=[];item.warnings.push('The current visual state of this frame was added to your prompt.');
-        }
-        item.conflicts=[...guarded.conflicts];
-        if(item.positiveExplicit&&!item.structured&&namesOtherTechnique(item.dispatchPositive,item.renderingStyle)){item.warnings??=[];item.warnings.push('Your prompt may name another technique. Only known technique names are checked; review it before generating.');}
-        if(item.dispatchPositive.length>4000)item.conflicts.push('The prompt and the required guidance together are longer than 4000 characters. Shorten the prompt.');
-        if(item.structured&&item.model==='animagine'){const tags='masterpiece, best quality';if((item.dispatchPositive+', '+tags).length<=3800)item.dispatchPositive+=', '+tags;}
-        item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
-        for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
-      }
+      applyGuidance(item,config);
       item.warnings??=[];if(item.compiler?.budgetEvidence?.overConservativeBudget)item.warnings.push('Explicit prompt exceeds the conservative automatic budget; exact encoder token counts are unverified.');if(picked.warning&&!item.warnings.includes(picked.warning))item.warnings.push(picked.warning);item.inspectionPolicy=visual.generation.inspection?'standard':'technical-only';
       if(item.reference){
         const meta=get('SELECT meta FROM imagegen_results WHERE id=?',item.reference.asset);const ref=meta?JSON.parse(meta.meta):null;
@@ -658,6 +687,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
                 }
                 const workflow=buildWorkflow({checkpoint:item.checkpoint,positive:item.dispatchPositive??item.positive,negative:item.dispatchNegative??item.negative,width:item.width,height:item.height,
                   seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,reference,pose,source,denoise:item.denoise??1,verifiedCheckpoint:item.verifiedCheckpoint});
+                // The reference check explains a reference's own change; the recipe check covers everything else.
+                assertRequirementCurrent(item);
+                await assertRecipeCurrent(item,comfy);
                 assertDispatchCurrent(req,item);
                 if(item.sequenceKey)assertOpeningReady(projectOf(item.sceneId).project.id,item.sequenceKey);
                 assertRequirementCurrent(item);
@@ -1018,6 +1050,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     let index=0;
     for(const item of items){
       if(item.sequenceKey&&!completed.has(index))assertOpeningReady(projectOf(item.sceneId).project.id,item.sequenceKey);
+      // Retried as saved or not at all: an outdated recipe is never rebuilt behind the user's back.
+      if(Array.from({length:item.count??1},(_,c)=>index+c).some(i=>!completed.has(i)))await assertRecipeCurrent(item,client());
       index+=item.count??1;
     }
     return startJob(items,{name:saved.name.startsWith('Retry · ')?saved.name:'Retry · '+saved.name,retry:{parent:id,signature,completed,dispatchRevision:originalDispatchRevision,dispatchRevisionVersion}});

@@ -87,7 +87,7 @@ test('6. the server and the screen agree on which references still need generati
   assert.ok(plan.body.items?.some(i=>i.requirementId===reference.id),'not eligible on the server: '+JSON.stringify(plan.body.error));
 });
 
-test('7. a retry is refused when the saved dispatched text no longer matches the current recipe',gap(4,'retry compares editable text and settings, never the dispatched conditioning'),async t=>{
+test('7. a retry is refused when the saved dispatched text no longer matches the current recipe',async t=>{
   const {mock,f,setup,references}=await project(t,{reference:true,renderingStyle:'Anime'});
   for(let n=1;n<=4;n++)mock.state.failNumbers.add(n);
   const reference=(await references())[0];
