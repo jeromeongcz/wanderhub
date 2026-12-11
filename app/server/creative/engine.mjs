@@ -570,7 +570,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(body.operation==='estimate'){
       // Read-only size check: the same prompt the start would send, measured without calling the provider or creating a job.
       if(!Array.isArray(body.shotIds)||!body.shotIds.length||body.shotIds.length>9)throw error(400,'Choose 1–9 shots to check.');
-      const size=ids=>{const repair=scopedRepair(c.draft,ids,[]);if(!repair?.prompt)throw error(400,'Those shots have no repair to request.');return Buffer.byteLength(repair.prompt);};
+      const size=ids=>{const repair=scopedRepair(c.draft,ids,[],c.config);if(!repair?.prompt)throw error(400,'Those shots have no repair to request.');return Buffer.byteLength(repair.prompt);};
       const perShot=Object.fromEntries(body.shotIds.map(id=>[id,size([id])]));
       const bytes=size(body.shotIds);
       return {limit:28_000,bytes,fits:bytes<=28_000,perShot};
@@ -733,7 +733,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // project timestamp still prove the rejected response belongs here.
     if(spec.context&&hash(projectContext(p,seriesContext(p)))!==spec.context)throw conflict();
     const currentFingerprint=hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
-    const legacyFingerprint=stageScene&&hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)]);
+    const legacyFingerprint=stageScene&&!c.config.motionPlanning&&hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)]);
     const unstyledFingerprint=hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,withoutStyle(prompt)]);
     if(currentFingerprint!==row.fingerprint&&legacyFingerprint!==row.fingerprint&&unstyledFingerprint!==row.fingerprint&&p.updated>row.created)
       throw error(409,'The project or creative brief changed since this response. Keep the current draft and start a new request.');
@@ -853,7 +853,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const requireSequences=wantsSequences(c.config.details?.fields);
     if(sourcesMode&&c.config.details&&c.config.details.research!=='automatic')throw error(400,'Choose automatic source suggestions in the production brief.');
     if(sourcesMode&&(body.target||body.scene!=null))throw error(400,'Choose one creative operation.');
-    const repair=repairShotIds!==null?scopedRepair(c.draft,repairShotIds,priorRepairRejections):null;
+    const repair=repairShotIds!==null?scopedRepair(c.draft,repairShotIds,priorRepairRejections,c.config):null;
     const target=repair??(body.target?targetedRefinement(body.target,c.draft??{scenes:[],characters:[],environments:[],props:[]},c.config):null);
     const scene=sourcesMode||target?null:body.scene??null;
     if(scene!==null&&(!Number.isSafeInteger(scene)||scene<0||!c.draft?.scenes[scene]))throw error(400,'Choose a scene to refine.');
@@ -872,7 +872,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
     // Answers saved before the style directive existed are still reusable, with no new AI request.
     const unstyledKey=stage?hash(['creative-staged-v4:'+stage,id,route,withoutStyle(prompt)]):null;
-    const legacyKey=stageScene&&(expectedFingerprint||body.reuseSaved===true)
+    const legacyKey=stageScene&&!c.config.motionPlanning&&(expectedFingerprint||body.reuseSaved===true)
       ?hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)])
       :null;
     if(expectedFingerprint&&expectedFingerprint!==key&&expectedFingerprint!==legacyKey&&expectedFingerprint!==unstyledKey)

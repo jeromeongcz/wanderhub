@@ -44,3 +44,7 @@ The existing sequence timeline remains authoritative for playback. Full-frame vi
 The visual-spec resolver applies structured state overrides before compilation. A conservative model-specific formatter runs after checkpoint routing, without changing explicit user prompts. Guided mode selects a primary visible conditioning identity, records other identities as text-only, and requires accepted opening anchors and applicable exact-version assessments. Fast mode preserves legacy behavior. A persisted dispatch revision protects new queued submissions against changed inputs.
 
 Actual ComfyUI capabilities, model conditioning fidelity, exact tokenizer usage, and artistic motion require live evidence; no new animation backend is implied.
+
+## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
+
+Research & Ideas offers optional Motion & Animation preferences in the existing versioned creative configuration. They guide future scene/shot/movement planning requests while preserving advanced text and existing scripts, scene approvals and artwork. Image quality and state planning remain distinct. A read-only saved-artwork budget check reuses the existing planner before approval; generation remains approval-gated. Adaptive state-count policy is deferred to Phase 2. See [implementation, precedence and verification](docs/ADAPTIVE-MOTION-V3-SETTINGS.md).

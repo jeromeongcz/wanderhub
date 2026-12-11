@@ -1,3 +1,4 @@
+import {MotionPlanningSettings,type MotionBudget} from './motion-planning-settings.tsx';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {renderingStyleRegistry,renderingStyleByName,type RenderingStyle} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
@@ -114,6 +115,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       return {...x,draft:next,[direction]:x[direction].slice(0,-1),[opposite]:[...x[opposite].slice(-29),x.draft]};
     });
   }
+  const [motionBudget,setMotionBudget]=useState<MotionBudget|null>(null);
   const report=useProductionReview(draft,persisted.previousApproved,config,project,library,requirements,images,persisted.existingSceneAssets??{});
   const visual=migrateVisualConfig(config,(persisted.approved||draft?.artDirection?.approved?draft?.artDirection:persisted.previousApproved?.artDirection)?.fields);
   const blocked=report?.issues.some(x=>x.severity==='Blocking');
@@ -141,6 +143,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [stillReview,setStillReview]=useState<{shotId:string;reason:string}|null>(null);
   const [localProduction,setLocalProduction]=useState<{label:string;state:'supported'|'unsupported'|'unverified';reason:string}[]|null>(null);
   const [seenVersion,setSeenVersion]=useState(restored?.version??persisted.version);
+  const motionBudgetEpoch=useRef(0);
+  useEffect(()=>{motionBudgetEpoch.current++;setMotionBudget(null);return ()=>{motionBudgetEpoch.current++;};},[project.id,seenVersion,config,draft]);
   // Restored edits keep the version they started from, so a plan saved since then is reported instead of overwritten.
   const [baseline,setBaseline]=useState(()=>restored?{...persisted,version:restored.version,config:restored.baseConfig,draft:restored.baseDraft}:persisted);
   const [busy,setBusy]=useState('');
@@ -296,6 +300,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   }
   const pendingScenePlans=staging?.scenes.filter(x=>!x.planned&&!!x.id&&(draft?.scenes.find(s=>s.production?.id===x.id)?.production?.shots.length??0)>0).length??0;
   // CR-SP-006: the same lifecycle as Scene Production (runLifecycle). Busy state and messages are this studio's own.
+  async function checkMotionBudget(){
+    const epoch=++motionBudgetEpoch.current;
+    await runLifecycle({begin:()=>{setBusy('Checking saved artwork requirements');setError('');setMotionBudget(null);},fail:setError,end:()=>setBusy('')},async()=>{
+      const saved=await request<MotionBudget>(`/projects/${project.id}/sequences/planning-budget`);
+      if(epoch===motionBudgetEpoch.current)setMotionBudget(saved);
+    },'Could not check saved artwork requirements.');
+  }
   async function send(action:string,label:string,body:unknown,updates=true,onSaved?:()=>void){
     if(newVideo)return;
     await runLifecycle({begin:()=>{setBusy(label);setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
@@ -840,7 +851,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <label>Mode<select value={config.mode} onChange={e=>patch('mode',e.target.value)}>{select(['Automatic','Guided','Manual'])}</select></label>
           <details className="soft-details"><summary>Artwork quality and continuity</summary><label>Image generation quality<select value={migrateVisualConfig(config).generation.quality} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,quality:e.target.value as 'project'|'Draft'|'Cinematic'|'Premium'})}>
             <option value="project">Match production quality</option>{select(['Draft','Cinematic','Premium'])}</select>
-            <small>Sets the ComfyUI image preset and animated-shot image-count cap. “Match production quality” uses the setting above.</small></label>
+            <small>Sets the ComfyUI image preset. Full-frame shots use their authored visual states; image quality does not set their count. “Match production quality” uses the setting above.</small></label>
           <div className="chip-toggles">
             {(['characterConsistency','environmentConsistency','frameContinuity'] as const).map(key=><label className={'chip-toggle'+(migrateVisualConfig(config).generation[key]?' on':'')} key={key}><input type="checkbox" checked={migrateVisualConfig(config).generation[key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,[key]:e.target.checked})}/>{({characterConsistency:'Character consistency',environmentConsistency:'Environment consistency',frameContinuity:'Frame continuity'})[key]}</label>)}
           </div></details><div className="chip-toggles">
@@ -866,6 +877,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </div></details>
         </fieldset>
           </div>
+        <MotionPlanningSettings config={config} disabled={disabled||locked||stale} onChange={value=>patch('motionPlanning',value)} budget={motionBudget}
+          canCheck={!newVideo&&!!draft&&!draftDirty&&!configDirty&&!stale&&online} checking={busy==='Checking saved artwork requirements'} checkBudget={()=>void checkMotionBudget()}/>
         </div>
       </div>
       <EnhancedBrief value={config.details} factual={fact} disabled={disabled||locked||stale} onChange={v=>patch('details',v)}/>

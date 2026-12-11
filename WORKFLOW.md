@@ -87,3 +87,7 @@ Limitations: artistic output of new techniques has not been verified with live g
 Approve creative intent in Creative Studio, then inspect the Scene Production preflight. Check local capabilities on demand; this does not generate artwork. Resolve the required primary reference, inspect the resolved specification and effective recipe, generate the opening artwork, prepare/review/approve it, and generate dependent states in guided mode. Fast mode remains available for rapid drafts.
 
 In Scene Assets, use visual-review, correction and outdated filters separately from technical approval. Keep old versions and regenerate only the selected affected state. Compare the approved artwork through preview, scrubbing and native HyperFrames export. A successful render is not proof of the intended physical action.
+
+## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
+
+Research & Ideas offers optional Motion & Animation preferences in the existing versioned creative configuration. They guide future scene/shot/movement planning requests while preserving advanced text and existing scripts, scene approvals and artwork. Image quality and state planning remain distinct. A read-only saved-artwork budget check reuses the existing planner before approval; generation remains approval-gated. Adaptive state-count policy is deferred to Phase 2. See [implementation, precedence and verification](docs/ADAPTIVE-MOTION-V3-SETTINGS.md).

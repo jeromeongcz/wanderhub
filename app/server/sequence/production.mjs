@@ -163,13 +163,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(row.kind==='landmarks')return analyzeLandmarks(row.project_id,scope);
     throw err(409,'This sequence operation is not supported for retry.');
   }
-  function load(id,{candidateId,fps}={}){
+  function load(id,{candidateId,fps,planningPreview=false}={}){
     fps??=outputRate(id);
     const project=get('SELECT id,format FROM projects WHERE id=?',id);
     if(!project)throw err(404,'Project not found.');
     const {draft:savedDraft,approved,config}=creative.read(id);
     // CR-003: an approved plan with its scene outline opens Scene Production even before any shot is planned.
-    if(!approved||!wantsSequences(config.details?.fields)||!(isSequencePlan(savedDraft)||savedDraft?.scenes?.length>0))throw err(409,'Approve a Creative Studio plan first.');
+    if((!approved&&!planningPreview)||!wantsSequences(config.details?.fields)||!(isSequencePlan(savedDraft)||savedDraft?.scenes?.length>0))throw err(409,'Approve a Creative Studio plan first.');
     const {draft,recovered}=recoverArtwork(savedDraft);
     const budgetText=config.details?.fields['Asset generation budget'];
     const budget=budgetText?.trim()?Number(budgetText):Infinity;
@@ -434,6 +434,19 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const loaded=load(id,options);
     const reconciled=imagegen.requirements?.sync(id,{addOnly:true,notify:false});
     return reconciled?.added?load(id,options):loaded;
+  }
+  // Read-only Creative Studio estimate: reuse the authoritative planner before plan approval.
+  // No reference sync, candidate activation, job or generation; execution still uses approval-gated load().
+  function planningBudget(id){
+    const loaded=load(id,{planningPreview:true}),{plan,byKey}=loaded;
+    const missing=plan.assets.filter(row=>lifecycle(loaded,row).needsGeneration).length;
+    const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
+    const timing=estimateGeneration(samples,missing);
+    const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
+    return {assets:plan.assets.map(row=>({fingerprint:row.fingerprint})),
+      referenceReadiness:requiredReferences(id,loaded,plan.assets,references,imagegen.referenceResults(id),false,true),
+      budget:Number.isFinite(loaded.budget)?loaded.budget:null,
+      summary:{missing,reusable:plan.assets.filter(row=>!!row.assetId).length,estimatedSeconds:timing.seconds,measured:timing.measured}};
   }
   function inspect(id,{fps}={}){
     fps??=outputRate(id);
@@ -1469,7 +1482,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {approvedPictureImpact,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**
