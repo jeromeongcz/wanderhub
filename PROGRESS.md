@@ -1,3 +1,9 @@
+## Reference Artwork — direct missing-reference generation (2026-12-11)
+
+- Generate missing references prepares the current generation plan and starts its batch in one action. The existing action lifecycle provides busy state, progress and errors.
+- Generate missing and Regenerate sit beside each other for the selected reference group on desktop and mobile. Generate missing is disabled when that group has no missing references.
+- Typecheck, production build and Chrome checks passed at 1280px and 390px. Tests verified generation starts from one click, the two buttons share a row, and Generate missing becomes disabled after draft images are available. Image generation used a simulated local service.
+
 ## Scene sidebar scrolling (2026-12-11)
 
 - The scene list scrolls inside the sidebar, with its header above the scrolling area. Scene cards keep their full height as the list grows. The desktop height leaves room for the production action bar, and the scrollbar uses the current theme.

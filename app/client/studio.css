@@ -2211,3 +2211,6 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 .production-options>summary{display:flex;align-items:center;gap:8px;cursor:pointer}
 .production-options>.seq-filters{margin-top:10px}
+
+.reference-generation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.reference-generation-actions>button{min-width:0;white-space:normal;min-height:44px}
