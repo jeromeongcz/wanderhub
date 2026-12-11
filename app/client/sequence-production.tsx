@@ -638,11 +638,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           {!referenceStage&&missing>0&&<small className="selection-time"><Clock3 size={14} aria-hidden="true"/>{timeText} ({sheet.summary.estimate})</small>}
         </header>
         <div className="selection-layout">
-        <aside className="selection-overview" aria-label="Overview">
-        <div className="reference-selection-counts" role="group" aria-label="Artwork and reference progress">
-            {(referenceStage?[[referenceCounts.missing,'missing references'],[referenceCounts.outdated,'outdated references'],[referenceCounts.review,'needs approval'],[referenceCounts.failed,'failed references'],[referenceCounts.approved,'approved references']]:[[missing,'missing artwork images'],[approved,'approved artwork images']]).map(([count,label])=><div key={label} className={count&&label!=='approved references'&&label!=='approved artwork images'?'attention':''}><span><strong>{count} </strong>{label}</span></div>)}
+        {referenceStage&&<aside className="selection-overview" aria-label="Overview">
+        <div className="reference-selection-counts" role="group" aria-label="Reference progress">
+            {([[referenceCounts.missing,'missing references'],[referenceCounts.outdated,'outdated references'],[referenceCounts.review,'needs approval'],[referenceCounts.failed,'failed references'],[referenceCounts.approved,'approved references']] as const).map(([count,label])=><div key={label} className={count&&label!=='approved references'?'attention':''}><span><strong>{count} </strong>{label}</span></div>)}
         </div>
-        </aside>
+        </aside>}
         {referenceStage&&<div className="selection-column selection-references" aria-label="References">
           {!!displayRefNeeds.length&&<details className="reference-attention-list" open={displayRefNeeds.length<=3}><summary className="reference-attention" role="status"><CircleAlert size={16}/><strong>{displayRefNeeds.length} {displayRefNeeds.length===1?'reference requires':'references require'} attention</strong></summary>
           <ul className="sequence-reference-blockers" aria-label="Required references">
