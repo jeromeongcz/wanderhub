@@ -1,3 +1,10 @@
+## Regeneration Reliability V2.1 — Phase 4 dispatch and retry safety (2026-12-11)
+
+- Immediately before each ComfyUI submission the saved recipe is checked: project style, style definitions, checkpoint availability and support, reference and source pictures, outdated library references and the exact text to be sent. Existing reference, revision and opening-approval checks remain.
+- An outdated item is not submitted and says why; finished pictures keep their own metadata. A retry whose recipe no longer matches is refused, never rebuilt.
+- A title change does not stop a running reference batch. A shot job's review lease still covers the whole plan, so editing another scene also stops it; narrowing that is not done.
+- No image was generated.
+
 ## Regeneration Reliability V2.1 — Phase 3 regeneration settings (2026-12-11)
 
 - When an earlier candidate's checkpoint cannot make the current style, the plan is refused with two explicit choices ("Use current project style", "Reuse compatible settings"), each listing what changes. Nothing is swapped or sent until one is picked.
