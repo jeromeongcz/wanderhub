@@ -134,6 +134,10 @@ export function AiAssessment({saved,item,busy,generateBusy,pending,inspector,con
     {(error||saved.error)&&<p role="alert" className="error">{error||saved.error}</p>}
     </div>
     </Popup>}
+    {review&&<div className="ai-assessment-result" aria-label="Saved AI review result">
+      <p>{review.summary||'AI review is saved.'}</p>
+      <button type="button" onClick={()=>setViewing(true)}>View review details</button>
+    </div>}
     {regenerate&&review?.verdict==='redo'&&<RegenerateDialog title={labelOf({...item,review})} onClose={()=>setRegenerate(false)}>
       {inspector({positive:review.prompt,...(review.negative?{negative:review.negative}:{})},()=>setRegenerate(false))}</RegenerateDialog>}
     {viewing&&review&&createPortal(<ResultsDialog title="Review result" items={[{...item,review}]} blocked={regenerateBlocked} pending={new Map(pending?[[targetOf(item),pending]]:[])} onClose={()=>setViewing(false)}

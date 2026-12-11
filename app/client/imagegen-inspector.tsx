@@ -90,17 +90,23 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
     const ready=current.referenceStatus==='approved';
     const stage=({approved:'Approved and reusable',review:'Needs approval',outdated:'Outdated reference',missing:'Needs an image',failed:'Failed: retry or replace'} as const)[current.referenceStatus??'missing'];
     const candidateCard=(c:(typeof results)[number],canApprove:boolean)=><div className="reference-candidate" key={c.id}>
-      <ArtworkThumbnail className={c.meta.alpha?'checker':''} frame={{key:c.id,src:media(c.id),title:r.name+' reference candidate',note:'Saved reference candidate',alpha:!!c.meta.alpha}}/>
-      <small>Candidate · seed {c.meta.seed}</small>
-      {!owner&&c.meta.positive&&<button type="button" disabled={generateBusy||!!work||queuedPictures.has(r.id)} onClick={()=>{const {seed,positive,negative,model,quality,width,height,steps,cfg,sampler,scheduler}=c.meta;setAsking({id:r.id,corrections:{[r.id]:{seed,positive,negative,model,quality,width,height,steps,cfg,sampler,scheduler}}});}}>Regenerate with these settings</button>}
-      {c.meta.flags?.map((flag,i)=><small key={i}>{flag}</small>)}
-      <div className="inline">
-        {canApprove&&!owner&&<button className="primary" type="button" disabled={busy||!!work} onClick={()=>void act('Approving reference','/asset-list/'+r.id+'/approve',{resultId:c.id})}>Approve this reference</button>}
+      <div className="reference-candidate-layout">
+        <div className="reference-candidate-preview">
+          <ArtworkThumbnail className={c.meta.alpha?'checker':''} frame={{key:c.id,src:media(c.id),title:r.name+' reference candidate',note:'Saved reference candidate',alpha:!!c.meta.alpha}}/>
+          <small>Candidate · seed {c.meta.seed}</small>
+        </div>
+        <div className="reference-candidate-content">
+          {!owner&&c.meta.positive&&<button type="button" disabled={generateBusy||!!work||queuedPictures.has(r.id)} onClick={()=>{const {seed,positive,negative,model,quality,width,height,steps,cfg,sampler,scheduler}=c.meta;setAsking({id:r.id,corrections:{[r.id]:{seed,positive,negative,model,quality,width,height,steps,cfg,sampler,scheduler}}});}}>Regenerate with these settings</button>}
+          {c.meta.flags?.map((flag,i)=><small key={i}>{flag}</small>)}
+          <div className="inline">
+            {canApprove&&!owner&&<button className="primary" type="button" disabled={busy||!!work} onClick={()=>void act('Approving reference','/asset-list/'+r.id+'/approve',{resultId:c.id})}>Approve this reference</button>}
+          </div>
+          <AiAssessment saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
+            item={{key:'reference:'+r.id,kind:'reference',name:r.name,resultId:c.id,requirementId:r.id,asked:{direction:r.description??'',prompt:c.meta.positive??'',negative:c.meta.negative??''}}}
+            inspector={(suggestion,done)=><ReferenceInspectDialog projectId={projectId} requirementIds={[r.id]} corrections={{[r.id]:suggestion}} onCancel={done}
+              onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>
+        </div>
       </div>
-      <AiAssessment saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
-        item={{key:'reference:'+r.id,kind:'reference',name:r.name,resultId:c.id,requirementId:r.id,asked:{direction:r.description??'',prompt:c.meta.positive??'',negative:c.meta.negative??''}}}
-        inspector={(suggestion,done)=><ReferenceInspectDialog projectId={projectId} requirementIds={[r.id]} corrections={{[r.id]:suggestion}} onCancel={done}
-          onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>
     </div>;
     // Main thumbnail: the approved image; otherwise the newest eligible draft (needs approval); otherwise an outdated or invalid image with no approval action.
     const mainImage=current.chosen_asset_id?{id:current.chosen_asset_id,label:ready?'Approved':'Earlier approved',tone:ready?'good':'neutral',alpha:true}

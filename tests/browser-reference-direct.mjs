@@ -31,3 +31,50 @@ for(const width of [1280,390]){
     assert.equal(await none.isDisabled(),true);
   });
 }
+
+test('a completed AI reference review is visible in the draft layout',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const reviewAdapter={catalog:async()=>[{id:'review-fixture',label:'Review fixture',reasoning:['default']}],generate:async()=>({result:{
+    verdict:'usable',followedPrompt:'yes',summary:'The image clearly matches the saved reference direction.',
+    checks:[{asked:'A quiet forest',status:'met',seen:'A quiet, tree-lined forest path.'}],reasons:[],suggestedPrompt:'',suggestedNegative:''
+  }})};
+  const creativeAdapters={Codex:reviewAdapter,'Claude Code':reviewAdapter,'OpenRouter Free':reviewAdapter};
+  const f=await app(t,{mock,creativeAdapters}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const route=await f.post('/ai/routes',{default:{provider:'Codex',model:'review-fixture',reasoning:'default'},overrides:{}});
+  assert.equal(route.status,200,JSON.stringify(route.body));
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  const generate=panel.locator('.reference-generation-actions').getByRole('button',{name:/^Generate \d+ missing required reference/});
+  await generate.click();
+  await until(async()=>mock.state.submissions===1,'reference generation did not start',15000);
+  await panel.getByRole('button',{name:'Review draft (1)',exact:true}).waitFor({timeout:20000});
+  const review=panel.getByRole('button',{name:/^Review references \(1\)$/i});
+  await review.click();
+  const confirmation=page.getByRole('dialog',{name:'Send pictures for review?'});
+  await confirmation.getByRole('button',{name:'Send for review',exact:true}).click();
+  await until(async()=>{
+    const state=await f.state();
+    return state.jobs.find(j=>j.process==='review'&&j.state==='completed');
+  },'AI reference review did not finish',15000);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Review draft (1)',exact:true}).click();
+  const draft=page.getByRole('dialog',{name:/review draft/});
+  await draft.getByText('Usable',{exact:true}).waitFor();
+  await draft.getByText('The image clearly matches the saved reference direction.',{exact:true}).waitFor();
+  const layout=draft.locator('.reference-candidate-layout');
+  const preview=layout.locator('.reference-candidate-preview'),content=layout.locator('.reference-candidate-content');
+  let imageBox=await preview.boundingBox(),contentBox=await content.boundingBox();
+  assert.ok(imageBox.x+imageBox.width<=contentBox.x,'desktop places review details beside the image');
+  await draft.getByRole('button',{name:'View review details',exact:true}).click();
+  await page.getByRole('dialog',{name:'Review result'}).getByText('A quiet, tree-lined forest path.').waitFor();
+  await page.getByRole('dialog',{name:'Review result'}).getByRole('button',{name:'Close'}).click();
+  await page.setViewportSize({width:390,height:844});
+  imageBox=await preview.boundingBox();contentBox=await content.boundingBox();
+  assert.ok(contentBox.y>=imageBox.y+imageBox.height,'mobile stacks review details below the image');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+});
