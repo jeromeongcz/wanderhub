@@ -1,3 +1,9 @@
+## Sidebar action counts and sequence labels (2026-12-11)
+
+- Shot rows include the total structured actions across their sequences. Complete full-frame shots can have zero structured actions while using visual states for animation.
+- The sequence selector displays Narration once when its name and kind match, and retains both for differently named sequences.
+- Typecheck passed.
+
 ## Sidebar shot sequence summaries (2026-12-11)
 
 - Shot rows show their sequence count beside duration and approval status. Shots using a full-frame background composition show Complete shot in that position.
