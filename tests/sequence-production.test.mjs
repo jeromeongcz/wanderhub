@@ -455,3 +455,26 @@ test('exact text is saved as a new editable version of a complete shot and keeps
   assert.equal((await rows())[0].binding??null,null,'saving text approves nothing');
   assert.equal((await send(row.fingerprint,picture(64,90),{...layer,source:lettered.body.id})).status,409,'editing starts again from the picture without text');
 });
+
+test('production sidebar receives the same movements and states as the creative plan',async t=>{
+ const {motionSummaryLabel}=await import('../app/shared/motion-coverage.ts');
+ const f=await app(t);
+ const {base,approve}=await project(f,draft=>{
+  const shot=draft.scenes[0].production.shots[0];
+  const background=shot.sequences.find(sequence=>sequence.kind==='background');
+  background.fullFrame=true;
+  background.alpha=false;
+  background.method='frames';
+  background.poses=['0s: Forest path in rain','2s: Traveler reaches the house'];
+  background.frameHint=2;
+  shot.motionIntents=[{id:'approach-house',subjectId:background.subjectId,type:'environment-motion',visible:'Rain passes across the forest path.',start:0,end:shot.seconds,evidence:'Rain falls',importance:'required',actionIds:[],sequenceIds:[background.id]}];
+ });
+ assert.equal((await approve()).status,200);
+ const saved=(await f.get(base+'/creative')).body;
+ const response=await f.get(base+'/sequences');
+ assert.equal(response.status,200);
+ const shot=response.body.shots[0];
+ assert.deepEqual(shot.motionIntents,saved.draft.scenes[0].production.shots[0].motionIntents);
+ assert.equal(shot.motionIntents.length,1);
+ assert.match(motionSummaryLabel([shot]),/1 movement · 2 visual states/);
+});

@@ -1,3 +1,9 @@
+## Production sidebar movement and visual-state summaries (2026-12-11)
+
+- Scene Production now includes the saved shot's movement intentions in its response. The sidebar uses the same summary calculation as Scene & Shot Planning, showing movement and visual-state counts and identifying full-frame shots as Animated shot or Still shot.
+- The prior action counter only counted structured action records. It did not describe full-frame animation.
+- Typecheck, production build, a saved-plan response regression and desktop/mobile Chrome navigation checks passed.
+
 ## Sidebar action counts and sequence labels (2026-12-11)
 
 - Shot rows include the total structured actions across their sequences. Complete full-frame shots can have zero structured actions while using visual states for animation.
