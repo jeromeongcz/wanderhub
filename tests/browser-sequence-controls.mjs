@@ -198,7 +198,7 @@ test('required references send the user directly to review without losing shot s
     const counts=panel.getByRole('group',{name:'Reference progress'});
     // Artwork counts are only in the header stats; the selection card does not repeat them.
     assert.equal(await panel.getByText(/missing artwork images?$/).count(),0);
-    await counts.getByText('1 missing reference',{exact:false}).first().waitFor();
+    await counts.locator('.seq-stat').filter({hasText:'missing references'}).getByText('1',{exact:true}).waitFor();
     await panel.getByRole('button',{name:'Review required references',exact:true}).click();
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
