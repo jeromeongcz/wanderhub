@@ -392,7 +392,7 @@ test('the first history click adds earlier images while full-frame production hi
     const assets=panel.getByRole('region',{name:'Scene Assets gallery'});
     const saved=assets.getByRole('article',{name:/^walk frame/});
     await saved.first().waitFor();
-    assert.equal(await saved.count(),8);
+    assert.equal(await saved.count(),1,'one card per frame; the other saved versions are in Version history');
     await assets.getByRole('button',{name:'Approved',exact:true}).click();
     const card=assets.getByRole('article',{name:/Approved/});
     assert.equal(await assets.getByRole('button',{name:/^Load earlier/}).count(),0);

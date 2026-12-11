@@ -300,10 +300,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     setVersions({row,use,title,items:have,next:null});
     void loadOlder(row,use,title,have,null);
   }
-  /** Acting on a version also keeps it in the gallery, so its next step is on a card. */
+  const [pinned,setPinned]=useState<Record<string,{id:string;newest:string}>>({});
+  /** Acting on a version shows it on the frame's card, so its next step is there. */
   function keepVersion(row:Frame,c:Candidate){
     setHistory(v=>{const prior=v[row.fingerprint],items=prior?.items??[];
       return items.some(x=>x.id===c.id)||row.candidates.some(x=>x.id===c.id)?v:{...v,[row.fingerprint]:{items:[...items,c],next:prior?.next??0}};});
+    setPinned(v=>({...v,[row.fingerprint]:{id:c.id,newest:row.candidates[0]?.id??''}}));
     setVersions(null);
   }
   function useVersion(row:Frame,c:Candidate){
@@ -379,7 +381,16 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     if(shot!==nextShot)setShot(nextShot);
   },[sheet,scene,shot,planning]);
   const stateSeconds=(use:Use,row:Frame)=>{const s=sequenceById.get(use.sequenceId);const count=row.visualContext?.stateCount;const at=s&&count?keyframeSeconds(s,count,use.frame,fps):null;return at==null?null:+at.toFixed(2);};
-  const shownAssets=assetEntries.filter(e=>(!assetModel||assetModel===e.candidate.model)&&statusMatches(e.row,e.candidate));
+  const matchingAssets=assetEntries.filter(e=>(!assetModel||assetModel===e.candidate.model)&&statusMatches(e.row,e.candidate));
+  // One card per frame: the newest version that matches, or the one just chosen from Version history until a newer one arrives.
+  const newestId=(row:Frame)=>row.candidates[0]?.id??'';
+  const cardRank=(e:(typeof matchingAssets)[number])=>{
+    const pin=pinned[e.row.fingerprint];
+    if(pin&&pin.newest===newestId(e.row)&&pin.id===e.candidate.id)return -1;
+    const at=e.row.candidates.findIndex(c=>c.id===e.candidate.id);
+    return at<0?e.row.candidates.length:at;
+  };
+  const shownAssets=matchingAssets.filter(e=>!matchingAssets.some(o=>o.row.fingerprint===e.row.fingerprint&&cardRank(o)<cardRank(e)));
   const selectedAssets=[...new Map(shownAssets.filter(e=>selectedCandidates[e.row.fingerprint]===e.candidate.id).map(e=>[e.row.fingerprint,e])).values()];
   const selectedNeedPreparation=selectedAssets.filter(e=>!e.candidate.prepared&&currentCandidate(e.candidate)&&!e.row.referenceOutdated);
   const canLoadVersions=(row:Frame)=>history[row.fingerprint]?.next!==null&&
