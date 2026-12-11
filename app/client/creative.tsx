@@ -1,3 +1,4 @@
+import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
 import {renderingStyleRegistry,renderingStyleByName,type RenderingStyle} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
 import { ReviewV2, useProductionReview } from './creative-review-v2.tsx';
@@ -180,6 +181,16 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const disabled=!online||!!busy||!!active||waitingForReplacement;
   const locked=!!persisted.approved;
   const configDirty=!newVideo&&JSON.stringify(config)!==JSON.stringify(baseline.config);
+  // Before a style change is saved, say what it would leave outdated.
+  const [styleNotice,setStyleNotice]=useState('');
+  const savedStyle=migrateVisualConfig(baseline.config).renderingStyle;
+  useEffect(()=>{
+    setStyleNotice('');
+    if(newVideo||visual.requiresStyleConfirmation||visual.renderingStyle===savedStyle)return;
+    let live=true;
+    request<StyleImpact>('/projects/'+project.id+'/style-impact?style='+encodeURIComponent(visual.renderingStyle)).then(x=>{if(live)setStyleNotice(styleImpactMessage(x));}).catch(()=>{if(live)setStyleNotice('The affected artwork could not be counted. Saving a new style marks artwork made in the old one as outdated; nothing is deleted.');});
+    return()=>{live=false;};
+  },[!!newVideo,project.id,visual.renderingStyle,savedStyle,visual.requiresStyleConfirmation]);
   const draftDirty=JSON.stringify(draft)!==JSON.stringify(baseline.draft)||editJson!==null;
   useEffect(()=>{
     if(newVideo)return;
@@ -799,6 +810,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
                   art={name=>renderingStyleByName(name)!.thumbnail} selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/></div>)}
             <button type="button" aria-expanded={allRenderingStyles} onClick={()=>setAllRenderingStyles(v=>!v)}>{allRenderingStyles?'Show suggested styles':'View all 18 rendering styles'}</button>
             {!visual.requiresStyleConfirmation&&<p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>}
+            {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
             <small>Licensed visual examples. Recommended model family: {renderingStyleByName(visual.renderingStyle)?.recommendedModels.join(' or ')}. Actual results depend on the installed checkpoint and may differ from these examples. <a href="/rendering-styles/credits.html" target="_blank" rel="noreferrer">Thumbnail credits</a></small>
           </div>
           {visual.requiresStyleConfirmation&&<small className="muted">Your old theme specifies atmosphere, not rendering technique. Pick a style before generating new artwork. Existing artwork is kept.</small>}

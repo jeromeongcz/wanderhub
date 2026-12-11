@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ImageGenError } from './comfyui.mjs';
 import { modelIds } from './workflow.mjs';
+import { migrateVisualConfig, renderingStyles } from '../../shared/image-generation-v2.ts';
+import { styleMatch } from '../../shared/style-compatibility.ts';
 
 const kinds=['background','character','object'];
 const roleOf={background:'Background',character:'Character',object:'Object'};
@@ -29,6 +31,13 @@ export function createRequirements({store,publish,artwork}){
     created INTEGER NOT NULL, PRIMARY KEY(requirement_id,version))`);
   const draftFor=id=>{const row=get('SELECT draft FROM creative_plans WHERE project_id=?',id);return row?.draft?JSON.parse(row.draft):null;};
   const normalize=value=>String(value??'').trim().replace(/\s+/g,' ');
+  // The style images are generated in now, resolved the same way generation resolves it; null while it still needs confirming.
+  const selectedStyle=id=>{
+    const row=get('SELECT config,draft FROM creative_plans WHERE project_id=?',id);if(!row?.config)return null;
+    const visual=migrateVisualConfig(JSON.parse(row.config),(row.draft?JSON.parse(row.draft):null)?.artDirection?.fields);
+    return visual.requiresStyleConfirmation?null:visual.renderingStyle;
+  };
+  const madeIn=resultId=>{const row=resultId&&get('SELECT meta FROM imagegen_results WHERE id=?',resultId);return row?JSON.parse(row.meta).renderingStyle??null:null;};
   const physical={
     character:['Ethnicity and race','Physical appearance','Anatomy and proportions','Facial characteristics','Hair','Clothing','Accessories','Appearance restrictions'],
     background:['Location description','Architecture','Landscape','Color palette','Environmental details'],
@@ -52,21 +61,24 @@ export function createRequirements({store,publish,artwork}){
     const current=revision(owner,draft);
     const version=versionsFor(owner.id).find(v=>v.asset_id===owner.chosen_asset_id&&v.library_id===owner.library_id);
     const approved=!!owner.library_id&&!!get('SELECT l.approved FROM library_entries l JOIN assets a ON a.id=l.asset_id WHERE l.id=? AND a.id=?',owner.library_id,owner.chosen_asset_id)?.approved;
-    const selectedStyle=JSON.parse(get('SELECT config FROM creative_plans WHERE project_id=?',row.project_id)?.config??'{}').renderingStyle;
-    const styleChanged=!!selectedStyle&&!!version?.metadata.renderingStyle&&selectedStyle!==version.metadata.renderingStyle;
+    const chosenStyle=owner.chosen_asset_id?styleMatch(version?.metadata.renderingStyle??madeIn(owner.chosen_asset_id),selectedStyle(row.project_id)):null;
+    const styleChanged=chosenStyle==='other';
     const stale=!!owner.chosen_asset_id&&(!approved||styleChanged||!!version?.metadata.identityRevision&&version.metadata.identityRevision!==current);
-    return {owner,version,current,approved,stale,key:stale?'stale:'+current:approved&&!version?.metadata.legacyIdentity?'reference:'+owner.library_id:null};
+    return {owner,version,current,approved,stale,chosenStyle,key:stale?'stale:'+current:approved&&!version?.metadata.legacyIdentity?'reference:'+owner.library_id:null};
   }
   function readiness(row,draft){
     const status=state(row,draft),owner=status.owner??row;
     const candidates=all("SELECT meta FROM imagegen_results WHERE requirement_id=? AND state!='discarded'",owner.id).map(x=>JSON.parse(x.meta));
-    const current=candidates.filter(x=>x.identityRevision?x.identityRevision===status.current:!status.stale);
+    const style=selectedStyle(row.project_id);
+    // A candidate in another style is kept, but it is not a draft to review.
+    const sameIdentity=candidates.filter(x=>x.identityRevision?x.identityRevision===status.current:!status.stale);
+    const current=sameIdentity.filter(x=>styleMatch(x.renderingStyle,style)!=='other');
     const usable=current.some(x=>!x.inspection?.blocking?.length);
-    return status.approved&&!status.stale?'approved':usable?'review':status.stale?'outdated':
+    return status.approved&&!status.stale?'approved':usable?'review':status.stale||current.length<sameIdentity.length?'outdated':
       (owner.last_error||current.length)?'failed':'missing';
   }
   const parse=(row,draft)=>row&&{...row,scenes:JSON.parse(row.scenes),required:!!row.required,edited:!!row.edited,
-    referenceStatus:readiness(row,draft),identityRevision:revision(row,draft),referenceStale:state(row,draft).stale,versions:versionsFor(row.id)};
+    referenceStatus:readiness(row,draft),referenceStyle:state(row,draft).chosenStyle??null,renderingStyle:selectedStyle(row.project_id),identityRevision:revision(row,draft),referenceStale:state(row,draft).stale,versions:versionsFor(row.id)};
   const list=()=>{const drafts=new Map();return all('SELECT * FROM asset_requirements ORDER BY project_id,kind,created').map(row=>{
     if(!drafts.has(row.project_id))drafts.set(row.project_id,draftFor(row.project_id));
     return parse(row,drafts.get(row.project_id));
@@ -198,6 +210,19 @@ export function createRequirements({store,publish,artwork}){
     });
     publish();return {id};
   }
+  function refuseOtherStyle(projectId,meta){
+    const style=selectedStyle(projectId);
+    if(styleMatch(meta.renderingStyle,style)==='other')throw err(409,'This image was made in '+meta.renderingStyle+', but the project now uses '+style+'. Generate a new one; the old image stays in history.','reference_style');
+  }
+  /** What changing to another style would leave outdated. Read-only. */
+  function styleImpact(projectId,style){
+    if(!renderingStyles.includes(style))throw err(400,'Choose a rendering style.');
+    project(projectId);
+    const chosen=all('SELECT chosen_asset_id AS id FROM asset_requirements WHERE project_id=? AND chosen_asset_id IS NOT NULL AND identity_source IS NULL',projectId).map(x=>styleMatch(madeIn(x.id),style));
+    // Shot prompts name the style, so every picture in use becomes outdated when the style changes.
+    const shots=style===selectedStyle(projectId)?0:get('SELECT count(*) AS n FROM sequence_frames WHERE project_id=? AND approved IS NOT NULL',projectId).n;
+    return {style,references:chosen.filter(x=>x==='other').length,shotPictures:shots,unrecorded:chosen.filter(x=>x==='unverified').length};
+  }
   /** Adds an existing generated image (for example one made in the Scene picture tab) to this asset's candidates. */
   function adopt(id,body){
     const row=one(id);
@@ -205,6 +230,7 @@ export function createRequirements({store,publish,artwork}){
     if(!result||result.project_id!==row.project_id)throw err(404,'Choose one of this project’s generated images.');
     const owner=result.requirement_id?get('SELECT chosen_asset_id FROM asset_requirements WHERE id=?',result.requirement_id):null;
     if(owner?.chosen_asset_id===result.id)throw err(409,'That image is the approved image of another asset.');
+    refuseOtherStyle(row.project_id,JSON.parse(result.meta));
     run('UPDATE imagegen_results SET requirement_id=? WHERE id=?',id,result.id);
     publish();return one(id);
   }
@@ -222,6 +248,7 @@ export function createRequirements({store,publish,artwork}){
     if(row.identity_source)throw err(409,'Approve the reference on the shared identity owner.');
     const identityRevision=row.identityRevision;
     if(meta.identityRevision&&meta.identityRevision!==identityRevision&&body.confirmCurrentIdentity!==true)throw err(409,'This image was generated for an older appearance. Generate a new reference or explicitly confirm this image still matches.');
+    refuseOtherStyle(row.project_id,meta);
     if(meta.inspection?.blocking?.length)throw err(422,'This image failed technical inspection. Generate or import a valid replacement.');
     const entry=await artwork.promote(result.id,{title:text(body.title??row.name,100,'Title'),role:roleOf[row.kind],
       license:meta.rights,tags:['generated',meta.model,row.kind],parent:null});
@@ -259,5 +286,5 @@ export function createRequirements({store,publish,artwork}){
       return !!old&&old!==revision(row);
     });
   }
-  return {referenceFor,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
+  return {styleImpact,referenceFor,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
 }
