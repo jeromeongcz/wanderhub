@@ -2146,9 +2146,16 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 /* Scene Production keeps navigation and workspace in separate grid cells. */
 .scene-production-v2>.scene-navigator{
   grid-column:1;grid-row:1;top:calc(var(--top) + 12px);
-  max-height:calc(100svh - var(--top) - 24px);overflow:hidden
+  grid-template-rows:auto minmax(0,1fr);
+  max-height:calc(100svh - var(--top) - 110px);overflow:hidden
 }
-.scene-production-v2 .scene-navigator-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.scene-production-v2 .scene-navigator-list{
+  min-height:0;grid-auto-rows:max-content;align-content:start;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface)
+}
+.scene-production-v2 .scene-navigator-list::-webkit-scrollbar{width:7px}
+.scene-production-v2 .scene-navigator-list::-webkit-scrollbar-thumb{background:var(--accent);border-radius:8px}
+.scene-production-v2 .scene-navigator-list::-webkit-scrollbar-track{background:var(--surface)}
 .scene-production-v2 .scene-nav-scene>button{align-items:flex-start}
 .scene-production-v2 .scene-nav-scene strong,.scene-production-v2 .scene-nav-shots button>span{
   white-space:normal;overflow-wrap:anywhere
