@@ -89,6 +89,16 @@ test('the saved-review response includes reference results for reference candida
   assert.equal(h.review.reviews(h.project).reviews.find(r=>r.key==='reference:r1'&&r.resultId==='ref')?.review.outdated,true);
 });
 
+test('an older reference candidate can be reviewed on its own, as the screen shows it',async t=>{
+  const h=await harness(t,{answer:n=>n===1?redo:usable});
+  h.world.candidates.push({id:'two',requirement_id:'r1',meta:{identityRevision:'v1'}});
+  await h.finished(h.start({scope:'one',key:'reference:r1',resultId:'two'}).id);
+  assert.equal(h.sent[0].images[0].path.endsWith('two'),true);
+  assert.deepEqual(h.store.all('SELECT result_id,verdict FROM artwork_reviews').map(r=>[r.result_id,r.verdict]),[['two','redo']]);
+  assert.throws(()=>h.start({scope:'one',key:'reference:r1',resultId:'gone'}),/no longer here/);
+  assert.equal(h.sent.length,1);
+});
+
 test('unreadable answers are not saved, and three in a row stop the run',async t=>{
   assert.equal(readReview('{"verdict":"maybe","reasons":[]}'),null);
   assert.equal(readReview({...redo,suggestedPrompt:''}),null);

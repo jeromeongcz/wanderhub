@@ -59,7 +59,9 @@ export function createArtworkReview({store,media,creative,sequences,requirements
     const found=[];
     for(const r of references){
       if(r.identity_source)continue;
-      const picture=candidates.find(c=>c.requirement_id===r.id&&(c.meta.identityRevision?c.meta.identityRevision===r.identityRevision:!r.referenceStale));
+      const current=candidates.find(c=>c.requirement_id===r.id&&(c.meta.identityRevision?c.meta.identityRevision===r.identityRevision:!r.referenceStale));
+      // A review of one candidate looks at that candidate, as the screen shows it. Otherwise the current one is used.
+      const picture=pick?.key==='reference:'+r.id?candidates.find(c=>c.id===pick.resultId&&c.requirement_id===r.id)??null:current;
       const resultId=picture?.id??r.chosen_asset_id??null;
       const data={type:r.kind==='background'?'location':r.kind,name:r.name,description:r.description,appearance:appearance(r),style:picture?.meta.renderingStyle??null,
         generationPrompt:picture?.meta.positive??'',excluded:picture?.meta.negative??''};
