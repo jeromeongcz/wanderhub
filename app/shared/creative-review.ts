@@ -1,3 +1,4 @@
+import {shotMotionPlanning} from './motion-scene-planning.ts';
 import {missingAppearance,invalidArtworkStates} from './artwork-planning.ts';
 import {safeBackground} from './scene-plan-repair.ts';
 import {poseRepairId} from './pose-timing-repair.ts';
@@ -149,13 +150,21 @@ export function inspectProduction(input:Inputs){
       }
       if(wantsSequences(config.details?.fields)){
         for(const required of q.motionIntents??[]){
-          const unresolved=evaluateMotionAtExportRates(required,q.sequences??[]);
+          const unresolved=evaluateMotionAtExportRates(required,q.sequences??[],false,{seconds:q.seconds,subjects:[...q.characterIds,...q.objectIds,draft.environments.find(e=>e.name===scene.environment)?.identity?.id??'']});
           if(unresolved.coverage==='unresolved'){
             const safe=safeMotionLink(required,q.sequences??[]);
             const finding=motionLinkRepairId(id??'',q.id,required.id);
             issues.push({id:finding,repairability:safe?'local':'creative',...(safe?{repairId:finding}:{}),severity:required.importance==='required'?'Warning':'Unverified',area:'scenes',text:'Animation readiness: '+tag+q.title+' · '+required.visible+' — '+unresolved.reason,sceneId:id,shotId:q.id,...(safe?{sequenceId:safe}:required.sequenceIds?.length===1?{sequenceId:required.sequenceIds[0],repair:'motion' as const}:{})});
           }
         }
+        const motionPlan=shotMotionPlanning(q,config,{subjects:[...q.characterIds,...q.objectIds,draft.environments.find(e=>e.name===scene.environment)?.identity?.id??'']});
+        const grouped=new Map<string,{details:Set<string>;movements:Set<string>}>();
+        for(const movement of motionPlan?.movements??[])for(const finding of movement.coverage.findings){
+          if(finding.code.startsWith('technical-'))continue; // Existing animation-readiness findings already expose these blockers.
+          const group=grouped.get(finding.code)??{details:new Set<string>(),movements:new Set<string>()};
+          group.details.add(finding.detail);group.movements.add(movement.visible);grouped.set(finding.code,group);
+        }
+        for(const [code,group] of grouped)issues.push({id:JSON.stringify(['planned-motion',id,q.id,code]),repairability:'review',severity:'Warning',area:'scenes',sceneId:id,shotId:q.id,text:'Motion coverage review: '+tag+q.title+' · '+[...group.movements].join('; ')+' — '+[...group.details].join(' ')});
         if(hasConfirmedStill(q))add('Info','scenes','Intentional still: '+tag+q.title+' — '+q.intentionalStill!.reason,id,q.id);
         if(missingMotionDirection([q])){
           const summary=shotMotionSummary([q]);

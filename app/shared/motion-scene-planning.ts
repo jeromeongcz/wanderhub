@@ -1,12 +1,12 @@
 import type {CreativeConfig} from './creative.ts';
 import type {ShotSpec} from './creative-v2.ts';
 import {recommendMotionStates} from './motion-planning-policy.ts';
-import {evaluateMotionAtExportRates} from './motion-coverage.ts';
+import {evaluatePlannedMotionCoverage} from './motion-coverage.ts';
 import {checkVisualStates} from './visual-state-checks.ts';
 import {stateDirectionAt,stateProgression} from './sequences.ts';
 
 /** Derived planning information only: never an editable second plan, asset inventory or approval decision. */
-export function shotMotionPlanning(shot:ShotSpec,config:Pick<CreativeConfig,'motionPlanning'>){
+export function shotMotionPlanning(shot:ShotSpec,config:Pick<CreativeConfig,'motionPlanning'>,scope:{subjects?:readonly string[]}={}){
  if(!config.motionPlanning)return null;
  const settings=config.motionPlanning,fullFrames=shot.sequences?.filter(s=>s.fullFrame)??[];
  const occurrences=fullFrames.reduce((n,s)=>n+(s.method==='static'?1:s.poses.length),0);
@@ -28,9 +28,9 @@ export function shotMotionPlanning(shot:ShotSpec,config:Pick<CreativeConfig,'mot
   const simultaneousActions=Math.max(1,...boundaries.map(at=>overlapping.filter(m=>m.start<=at&&m.end>at).length));
   // No compatibility counts or new-image budget is guessed here. The asset planner resolves unique requirements separately.
   const recommendation=recommendMotionStates(intent,{shotSeconds:shot.seconds,detail:settings.detail,...intent.planning,simultaneousActions,framing:view,faceVisible,subjectVisible,sequence,camera:shot.camera});
-  const technical=evaluateMotionAtExportRates(intent,shot.sequences??[]);
+  const coverage=evaluatePlannedMotionCoverage(intent,shot,recommendation,scope);
   return {intentId:intent.id,subjectId:intent.subjectId,visible:intent.visible,start:intent.start,end:intent.end,
-   plannedStates:relevant.length,recommendation,technicalCoverage:technical.coverage,technicalReason:technical.reason};
+   plannedStates:coverage.planned.states,recommendation,coverage,technicalCoverage:coverage.technical.coverage,technicalReason:coverage.technical.reason};
  });
  return {shotId:shot.id,title:shot.title,seconds:shot.seconds,mode:settings.stateMode,occurrences,
   movements,checks:fullFrames.flatMap(s=>checkVisualStates(s,{framing:shot.fields.Framing})),planningReview:shot.planningReview??null,

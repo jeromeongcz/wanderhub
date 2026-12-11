@@ -1,7 +1,9 @@
+import type {MotionRecommendation} from './motion-planning-policy.ts';
+import type {ShotSpec} from './creative-v2.ts';
 import {visualStateFrame as frameAt} from './visual-state-timing.ts';
 import type {MotionIntent} from './motion-intent.ts';
 import type {Sequence} from './sequences.ts';
-import {visualStateDescription,stateDirectionAt} from './sequences.ts';
+import {visualStateDescription,stateDirectionAt,stateProgression,visualStateId} from './sequences.ts';
 import {poseDurations} from './image-generation-v2.ts';
 import {effectKind} from './sequence-readiness.ts';
 import {sequenceMethodCapability} from './production-capabilities.ts';
@@ -15,7 +17,7 @@ type Intent=Pick<MotionIntent,'subjectId'|'type'|'start'|'end'|'actionIds'|'sequ
 
 /** A change is evidence of temporal coverage, not of semantic or artistic correctness.
  * Use the same half-open frame windows as full-frame assembly. */
-export type MotionDiagnosticCode='invalid-interval'|'unsupported-rate'|'missing-link'|'stale-link'|'missing-composition'|'still-composition'|'duplicate-states'|'invalid-state-timing'|'no-presentation-frame'|'outside-sequence'|'transition-outside-interval'|'subject-not-visible'|'unverified-action-coverage'|'ambiguous-link'|'covered';
+export type MotionDiagnosticCode='invalid-interval'|'unsupported-rate'|'missing-link'|'stale-link'|'missing-composition'|'still-composition'|'duplicate-states'|'invalid-state-timing'|'no-presentation-frame'|'outside-sequence'|'transition-outside-interval'|'subject-not-visible'|'unverified-action-coverage'|'ambiguous-link'|'unknown-subject'|'unsupported-method'|'covered';
 const diagnosticText:Record<MotionDiagnosticCode,string>={
  'invalid-interval':'Movement start and end must form a positive interval within the shot.',
  'unsupported-rate':'Motion coverage is verified at 24 and 30 fps.',
@@ -31,6 +33,8 @@ const diagnosticText:Record<MotionDiagnosticCode,string>={
  'subject-not-visible':'The intended subject is explicitly absent on both sides of each relevant transition. Review visibility and composition.',
  'unverified-action-coverage':'Linked structured actions do not establish supported, continuous movement coverage.',
  'ambiguous-link':'Multiple complete compositions could cover this movement. Choose the intended sequence.',
+ 'unknown-subject':'The movement subject is not registered in this shot.',
+ 'unsupported-method':'A linked sequence uses an unsupported execution method.',
  'covered':''
 };
 function fullFrameDiagnostic(sequence:Sequence,intent:Pick<Intent,'start'|'end'>&Partial<Pick<Intent,'subjectId'>>,fps=30):MotionDiagnosticCode{
@@ -62,7 +66,7 @@ export function fullFrameDepictsChange(sequence:Sequence,intent:Pick<Intent,'sta
 /** Recompute from authored links and the current schedule; never trust cached coverage.
  * The existing one-candidate full-frame inference remains optional for plan normalization.
  * No input mutation, AI, or image/asset readiness checks. */
-export function evaluateMotionCoverage(intent:Intent,sequences:Sequence[],fps=30,inferFullFrame=false):{coverage:MotionIntent['coverage'];reason:string;sequenceIds:string[];code:MotionDiagnosticCode}{
+export function evaluateMotionCoverage(intent:Intent,sequences:Sequence[],fps=30,inferFullFrame=false,scope:{seconds?:number;subjects?:readonly string[]}={}):{coverage:MotionIntent['coverage'];reason:string;sequenceIds:string[];code:MotionDiagnosticCode}{
   let sequenceIds=[...new Set((intent.sequenceIds??[]).filter(id=>sequences.some(s=>s.id===id)))];
   if(inferFullFrame&&!intent.sequenceIds?.length&&!sequenceIds.length){
     const candidates=sequences.filter(s=>fullFrameDepictsChange(s,intent,fps));
@@ -71,6 +75,14 @@ export function evaluateMotionCoverage(intent:Intent,sequences:Sequence[],fps=30
   const unresolved=(code:MotionDiagnosticCode)=>({coverage:'unresolved' as const,reason:diagnosticText[code],sequenceIds,code});
   if(!Array.isArray(intent.actionIds)||!Number.isFinite(intent.start)||!Number.isFinite(intent.end)||intent.end<=intent.start||intent.start<0)return unresolved('invalid-interval');
   if(![24,30].includes(fps))return unresolved('unsupported-rate');
+  if(scope.seconds!==undefined&&(!Number.isFinite(scope.seconds)||scope.seconds<=0||intent.end>scope.seconds))return unresolved('invalid-interval');
+  if(scope.subjects&&!scope.subjects.includes(intent.subjectId))return unresolved('unknown-subject');
+  if(scope.seconds!==undefined){
+    if((intent.sequenceIds??[]).some(id=>!sequences.some(s=>s.id===id))||intent.actionIds.some(id=>!sequences.some(s=>s.actions?.some(a=>a.id===id))))return unresolved('stale-link');
+    const linked=sequences.filter(s=>sequenceIds.includes(s.id)||s.actions?.some(a=>intent.actionIds.includes(a.id)));
+    if(linked.some(s=>!Number.isFinite(s.start)||!Number.isFinite(s.end)||s.start<0||s.end<=s.start||s.end>scope.seconds!))return unresolved('invalid-state-timing');
+    if(linked.some(s=>sequenceMethodCapability(s.method)!=='supported'||s.actions?.some(a=>intent.actionIds.includes(a.id)&&sequenceMethodCapability(a.productionMethod??s.method)!=='supported')))return unresolved('unsupported-method');
+  }
   const spans:[number,number][]=[];
   for(const sequence of sequences){
     if(sequenceIds.includes(sequence.id)&&fullFrameDepictsChange(sequence,intent,fps))
@@ -160,10 +172,10 @@ export function safeMotionLink(intent:Intent,sequences:Sequence[]){
  const candidates=sequences.filter(s=>s.fullFrame&&s.kind==='background'&&sequences.filter(x=>x.id===s.id).length===1&&[24,30].every(fps=>evaluateMotionCoverage({...intent,sequenceIds:[s.id]},sequences,fps).coverage==='covered'));
  return candidates.length===1?candidates[0]!.id:null;
 }
-export function evaluateMotionAtExportRates(intent:Intent,sequences:Sequence[],inferFullFrame=false){
+export function evaluateMotionAtExportRates(intent:Intent,sequences:Sequence[],inferFullFrame=false,scope:{seconds?:number;subjects?:readonly string[]}={}){
  const inferred=inferFullFrame?safeMotionLink(intent,sequences):null;
  const candidate=inferred?{...intent,sequenceIds:[inferred]}:intent;
- const result24=evaluateMotionCoverage(candidate,sequences,24),result30=evaluateMotionCoverage(candidate,sequences,30);
+ const result24=evaluateMotionCoverage(candidate,sequences,24,false,scope),result30=evaluateMotionCoverage(candidate,sequences,30,false,scope);
  const failure=result24.coverage==='unresolved'?{...result24,fps:24}:result30.coverage==='unresolved'?{...result30,fps:30}:null;
  return failure?{...failure,reason:failure.reason+' ('+failure.fps+' fps)'}:{...result30,fps:30};
 }
@@ -194,4 +206,68 @@ export function missingMotionSequence(q:import('./creative-v2.ts').ShotSpec){
   if(!['static','frames'].includes(s.method)||s.actions?.length||s.speed!==1||s.loop||s.start!==0||s.end!==q.seconds||s.stateDirections?.some(d=>d.manualOverride))return undefined;
   if(s.method==='frames'&&(s.poses.length<2||s.poses.length>=24||s.poses.some(p=>!/^\s*\d+(?:\.\d+)?\s*s?\s*[-:—]/.test(p))))return undefined;
   return s;
+}
+
+export type PlannedMotionStatus='adequate-planned-coverage'|'limited-motion'|'needs-additional-states'|'needs-production-method-review';
+export type MotionPlanningFinding={code:string;severity:'warning'|'blocking'|'info';detail:string;stateIds?:string[]};
+/** Planning structure only. No image semantics, automatic repair or artistic approval. */
+export function evaluatePlannedMotionCoverage(intent:MotionIntent,shot:Pick<ShotSpec,'seconds'|'sequences'|'motionIntents'|'characterIds'|'objectIds'|'fields'>,recommendation:MotionRecommendation,scope:{subjects?:readonly string[]}={}){
+ const sequences=shot.sequences??[],subjects=[...shot.characterIds,...shot.objectIds,...sequences.filter(s=>['background','environment','lighting'].includes(s.kind)).map(s=>s.subjectId)].filter(Boolean);
+ const technical=evaluateMotionAtExportRates(intent,sequences,false,{seconds:shot.seconds,subjects:scope.subjects??subjects});
+ const linked=sequences.filter(s=>intent.sequenceIds?.includes(s.id)&&s.fullFrame);
+ const findings:MotionPlanningFinding[]=[];
+ const add=(code:string,detail:string,stateIds?:string[])=>{if(!findings.some(f=>f.code===code))findings.push({code,severity:'warning',detail,...(stateIds?.length?{stateIds}:{})});};
+ const plain=(text:string)=>text.normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const states=linked.flatMap(sequence=>{
+  const rows=sequence.method==='static'?[{at:sequence.start,state:sequence.description,index:0,stateId:visualStateId(sequence,0)}]:stateProgression(sequence);
+  return rows.map((row,i)=>({...row,end:rows[i+1]?.at??sequence.end,direction:stateDirectionAt(sequence,row.index)})).filter(row=>row.at<=intent.end&&row.end>intent.start);
+ });
+ const actors=states.map(state=>state.direction?.subjectStates?.find(s=>s.identityId===intent.subjectId));
+ const declaredPhases=[...new Set(actors.flatMap(actor=>actor?.phase?.trim()?[actor.phase.trim()]:[]))];
+ const phases=declaredPhases.map(plain);
+ const initial=/^(initial|preparation|anticipation|start)$/.test(plain(actors[0]?.phase??''));
+ const outcome=/^(final|outcome|recovery|continuation|completed)$/.test(plain(actors.at(-1)?.phase??''));
+ const progression=phases.some(p=>/^(action initiation|intermediate progression|contact or critical change|weight transfer|continued stride|follow through|takeoff|airborne progression|landing)$/.test(p));
+ const nativeProcedural=technical.coverage==='covered'&&states.length===0&&['environmental','camera'].includes(recommendation.category)&&sequences.some(s=>s.method==='procedural'&&s.actions?.some(a=>intent.actionIds.includes(a.id)));
+ const continuous=!nativeProcedural&&(intent.planning?.continuous===true||['locomotion','cyclic-body'].includes(recommendation.category));
+ const limitedByCount=!nativeProcedural&&!!recommendation.desiredRange&&states.length<recommendation.desiredRange.min;
+ if(limitedByCount)add('insufficient-planned-states',`${states.length} authored states overlap this movement; the advisory range is ${recommendation.desiredRange!.min}–${recommendation.desiredRange!.max}. Review coverage, not just the count; fewer states alone do not block production.`);
+ if(states.length&&(!initial||!outcome))add('missing-movement-phases','Initial/outcome phase evidence is incomplete or unrecognized. Review or annotate existing subject states; unfamiliar phase labels are not forbidden.');
+ if(intent.planning?.storyCritical&&recommendation.phases.includes('contact-or-critical-change')&&!phases.some(p=>/^(contact|critical change|contact or critical change|landing)$/.test(p)))add('missing-critical-phase','No recognized contact/change phase is annotated for this story-critical movement. Inspect the existing states and unfamiliar phase labels before requesting additional artwork.');
+ if(continuous&&!progression)add('missing-intermediate-progression','No recognizable intermediate subject phase is recorded for continuous movement. Review physical progression before adding or generating states.');
+ const physical=actors.map(actor=>actor?JSON.stringify(['pose','expression','action','placement','facing','depth','target'].map(k=>plain(String(actor[k as keyof typeof actor]??'')))):null);
+ if(states.some((state,i)=>i>0&&plain(state.state)===plain(states[i-1]!.state)&&physical[i]===physical[i-1]))add('equivalent-state-descriptions','Adjacent states repeat equivalent wording and subject details. Phase-label changes alone do not establish physical change.');
+ if(actors.length>1&&actors.every(Boolean)&&new Set(physical).size===1&&actors.some(actor=>actor?.pose?.trim()||actor?.action?.trim()||actor?.expression?.trim()))add('equivalent-subject-states','The subject has the same structured physical description throughout this movement. Changing the background wording or phase label does not establish subject progression.');
+ if(actors.length&&actors.every(actor=>actor?.changes===false))add('missing-subject-change','Every authored subject override says this subject stays unchanged during its required movement.');
+ const visible=states.filter(s=>s.at<intent.end&&s.direction?.visibleSubjectIds&&!s.direction.visibleSubjectIds.includes(intent.subjectId));
+ if(visible.length)add('incorrect-subject-visibility','The subject is explicitly absent at '+visible.map(s=>s.at+'s').join(', ')+'. Review an intended exit/off-screen interval or correct visibility.',visible.map(s=>s.stateId));
+ if(states.length&&!actors.some(Boolean))add('unverified-subject-progression','Only whole-composition wording is available; subject-specific physical progression has not been established.');
+ const duration=intent.end-intent.start,holdThreshold=Math.max(1,Math.min(2,duration/3));
+ const longHolds=continuous?states.filter(state=>Math.min(state.end,intent.end)-Math.max(state.at,intent.start)>holdThreshold+1e-8):[];
+ if(longHolds.length)add('excessive-continuous-hold',`Continuous movement holds one or more states longer than the advisory ${holdThreshold.toFixed(2)}s review threshold (states starting at ${longHolds.map(s=>s.at+'s').join(', ')}). Intentional limited animation remains a reviewable creative choice.`,longHolds.map(s=>s.stateId));
+ if(['object-interaction','multi-character-interaction'].includes(recommendation.category)){
+  const objectIds=shot.objectIds.includes(intent.subjectId)?[intent.subjectId]:[...new Set(actors.flatMap(a=>a?.target&&shot.objectIds.includes(a.target)?[a.target]:[]))];
+  if(!objectIds.length&&recommendation.category==='object-interaction')add('missing-object-state-change','No specific object-state progression is assigned. Review the existing complete-state descriptions or identify the relevant object.');
+  if(objectIds.some(id=>new Set(states.map(s=>s.direction?.subjectStates?.find(a=>a.identityId===id)).filter(Boolean).map(a=>JSON.stringify([a!.pose,a!.action,a!.placement,a!.changes]))).size<2))add('missing-object-state-change','The interacting object has no distinct structured physical states. A hand gesture or changing phase label alone is not evidence that the object changes.');
+ }
+ const peers=(shot.motionIntents??[]).filter(other=>other.id!==intent.id&&other.subjectId!==intent.subjectId&&other.start<intent.end&&other.end>intent.start);
+ if((shot.motionIntents??[]).some(other=>other.id!==intent.id&&other.subjectId===intent.subjectId&&other.start<intent.end&&other.end>intent.start))add('unresolved-simultaneous-movements','This subject has overlapping movement intentions. Review that its combined state instructions represent every intended action; a single subject assignment does not prove each action is covered.');
+ if(peers.some(peer=>states.some(s=>s.at<peer.end&&s.end>peer.start&&!s.direction?.subjectStates?.some(a=>a.identityId===peer.subjectId&&(a.changes===false||a.action?.trim())))))add('unresolved-simultaneous-movements','Overlapping subjects lack independent action or unchanged-subject assignments in one or more shared states.');
+ if(['subtle-facial','head-movement','speech-related'].includes(recommendation.category)&&states.some((s,i)=>actors[i]?.faceVisible===false||/\b(?:wide|long shot|establishing)\b/i.test(s.direction?.framing||shot.fields.Framing||'')&&!/\bmedium\b/i.test(s.direction?.framing||shot.fields.Framing||'')))add('inadequate-facial-framing','At least one relevant state hides the face or frames it too widely for the requested facial motion. More states cannot fix unsuitable framing.');
+ if(linked.some(s=>s.loop)||states.some((s,i)=>i>0&&states.slice(0,i).some(prior=>plain(prior.state)===plain(s.state))))add('repeated-motion-review','Review cycle phases, identity, composition and travel continuity. Repeated full frames must not reset forward movement; this check cannot establish a natural gait.');
+ if(recommendation.status==='needs-review'&&recommendation.review.length)add('production-method-review',recommendation.review.join(' '));
+ if(technical.coverage!=='covered')findings.unshift({code:'technical-'+technical.code,severity:intent.importance==='required'?'blocking':'warning',detail:technical.reason});
+ const methodReview=recommendation.category==='custom'||recommendation.category==='speech-related'||recommendation.status==='needs-review'||linked.some(s=>s.loop);
+ let plannedStatus:PlannedMotionStatus=methodReview?'needs-production-method-review':(continuous&&!progression&&states.length<3)||findings.some(f=>['missing-subject-change','excessive-continuous-hold','equivalent-state-descriptions','equivalent-subject-states'].includes(f.code))?'needs-additional-states':findings.length?'limited-motion':'adequate-planned-coverage';
+ if(technical.coverage!=='covered')plannedStatus='needs-production-method-review';
+ return {technical:{status:technical.coverage==='covered'?'technically-valid' as const:'technically-invalid' as const,...technical},
+  planned:{status:plannedStatus,scope:'declared-structure-only' as const,states:states.length,nativeProcedural,declaredPhases},
+  artistic:{status:'needs-visual-verification' as const,reason:'Planning checks do not inspect generated pixels or rendered playback. Use the existing human artwork and playback review.'},
+  blocking:intent.importance==='required'&&technical.coverage!=='covered',findings};
+}
+
+/** Reuse the generation service's actual budget decision; never estimate by summing per-action recommendations. */
+export function motionBudgetFinding(check:{requested:number;remaining:number|null;exceeds:boolean;occupied?:number;limit?:number|null}):MotionPlanningFinding|null{
+ if(check.exceeds&&check.limit!=null&&check.occupied!==undefined&&check.occupied>check.limit)return {code:'image-budget',severity:'warning',detail:`Existing or running artwork occupies ${check.occupied} slots against the saved project limit of ${check.limit}. Retain existing artwork and review the budget before additional generation; nothing was deleted or simplified.`};
+ return check.exceeds?{code:'image-budget',severity:'warning',detail:`The selected saved artwork needs ${check.requested} new images, but only ${check.remaining??'an unknown number of'} project-budget slot${check.remaining===1?' remains':'s remain'}. Review compatible reuse, budget, or an explicit creative alternative; no movement phases were removed.`}:null;
 }

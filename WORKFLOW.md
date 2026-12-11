@@ -99,3 +99,7 @@ The shared [motion-planning policy](docs/ADAPTIVE-MOTION-V3-POLICY.md) recommend
 ## Adaptive Motion V3 — Phase 3 integration (2026-12-11)
 
 Configured scene planning, regeneration and scoped refinement/repair now use the shared advisory motion policy within existing requests. Optional per-subject phase/face visibility and movement hints remain in the authoritative shot/state records. Scene & Shot Planning exposes a collapsed motion readout and actual saved-shot artwork estimates; recommendations do not establish artistic acceptance. Existing speech, timing, compatible artwork and protected directions are preserved. See [scope, verification and limitations](docs/ADAPTIVE-MOTION-V3-SCENE-PLANNING.md). Broader adequacy validation and expansion controls remain later phases.
+
+## Adaptive Motion V3 — Phase 4 coverage (2026-12-11)
+
+The existing coverage system distinguishes technical validity, planned adequacy and artistic verification. Scene/shot readouts and review group actionable progression, phase, framing, interaction and budget findings. Advisory ranges alone do not block a shot; invalid required execution still does. No project, artwork approval or human visual review is rewritten. See [implementation and verification](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). Targeted expansion controls remain Phase 5.

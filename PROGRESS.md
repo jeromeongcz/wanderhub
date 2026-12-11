@@ -1,3 +1,12 @@
+## Adaptive Motion & Visual State Planning V3 — Phase 4 (2026-12-11)
+
+- User authorized Phase 4 only. `feature/adaptive-motion-coverage`, based on unchanged latest main `05aa796` plus unmerged Phases 0–3. No merge performed.
+- Extended the existing coverage validator with separate technical, planned and artistic-evidence statuses. Diagnostics cover sparse/equivalent progression, missing phases, long continuous holds, visibility/framing, object changes, simultaneous actions, cycles and budget conflicts. Ranges/phase annotations remain advisory, not creative whitelists or hard image-count gates.
+- Shot-scoped technical checks enforce bounds, registered subjects, stale links and unsupported methods through existing server/compiler paths. Required invalid execution stays blocked; a free-text alternative note cannot bypass it. Native procedural effects do not require unnecessary new artwork states.
+- Existing readout and Review & Approval show grouped actionable findings. Budget inspection reuses the actual generation-budget decision, including occupied/running slots, rather than summing movement estimates. Human artwork reviews and saved data remain unchanged.
+- Verification: 22 new coverage tests; 175 focused tests passed. Four desktop/mobile browser checks passed at 1440/390 px with screenshots inspected. Typecheck/build/diff checks passed; existing bundle advisory remains. No live generation, benchmark, native render, new dependency/model or real-project change.
+- [Full evidence, heuristics and limits](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). Artistic motion remains unverified by planning. Phase 5 expansion/review controls remain separate. Stop for review; no later phase or merge authorized.
+
 ## Adaptive Motion & Visual State Planning V3 — Phase 3 (2026-12-11)
 
 - User authorized Phase 3 only. `feature/adaptive-motion-scene-planning` builds on unchanged main `05aa796` plus unmerged Phases 0–2. No branch was merged.

@@ -1,7 +1,7 @@
 import {Move} from 'lucide-react';
 import {motionPlanningDefaults,motionPlanningOptions,advancedMotionPreferences,motionPlanningPrecedence,type MotionPlanning,type MotionPlanningKey} from '../shared/motion-planning.ts';
 import type {CreativeConfig} from '../shared/creative.ts';
-export type MotionBudget={assets:{fingerprint:string}[];referenceReadiness?:{key:string;stage:string}[];summary:{missing:number;reusable:number;estimatedSeconds:number;measured?:boolean};budget:number|null};
+export type MotionBudget={budgetCheck?:{requested:number;remaining:number|null;exceeds:boolean};motionFindings?:{code:string;severity:string;detail:string}[];assets:{fingerprint:string}[];referenceReadiness?:{key:string;stage:string}[];summary:{missing:number;reusable:number;estimatedSeconds:number;measured?:boolean};budget:number|null};
 const titles:Record<MotionPlanningKey,string>={detail:'Animation detail',stateMode:'Visual-state planning mode',facialPriority:'Facial animation priority',multiCharacterPriority:'Multi-character priority'};
 export function MotionPlanningSettings({config,disabled,onChange,budget,canCheck,checking,checkBudget}:{config:CreativeConfig;disabled:boolean;onChange:(value:MotionPlanning|undefined)=>void;budget:MotionBudget|null;canCheck:boolean;checking:boolean;checkBudget:()=>void}){
  const value=config.motionPlanning,advanced=advancedMotionPreferences(config);
@@ -31,6 +31,7 @@ export function MotionPlanningSettings({config,disabled,onChange,budget,canCheck
 }
 
 export function MotionBudgetSummary({budget}:{budget:MotionBudget}){return <div role="status">
+    {budget.motionFindings?.map(f=><p key={f.code}>{f.detail}</p>)}
     <p>{budget.assets.length} unique shot artwork requirements · {budget.summary.reusable} compatible approved artwork slots · {budget.summary.missing} new shot images required.</p>
     {budget.referenceReadiness?<p>{new Set(budget.referenceReadiness.map(r=>r.key)).size} required identity references · {new Set(budget.referenceReadiness.filter(r=>['missing','outdated','failed'].includes(r.stage)).map(r=>r.key)).size} references need new images. Candidates awaiting approval are not counted as missing images.</p>:<p>Reference requirements are not available.</p>}
     <p>{budget.budget===null?'No saved image-count limit.':`Saved image budget: ${budget.budget}.`} {budget.summary.measured?`Estimated shot-artwork time: ${Math.ceil(budget.summary.estimatedSeconds/60)} minutes, based on recorded generation observations; reference generation is separate.`:'Generation time is unknown: no measured performance for this saved selection.'}</p>
