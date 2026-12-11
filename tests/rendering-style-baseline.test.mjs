@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {protectStyle} from '../app/shared/protected-style.ts';
+import {styleMatch,styleImpactMessage} from '../app/shared/style-compatibility.ts';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {app,mockComfy,job,until,generateReferences,productionAssets} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
@@ -179,14 +180,14 @@ async function changeStyle(f,setup,style){
   assert.equal(saved.status,200,JSON.stringify(saved.body));
 }
 
-test('gap (Phase 4): a candidate made in another style no longer counts as ready for review',{todo:'readiness ignores a candidate\'s rendering style'},async t=>{
+test('a candidate made in another style no longer counts as ready for review',async t=>{
   const {f,setup,reference}=await dispatch(t,'Anime');
   await changeStyle(f,setup,'Watercolor');
   const after=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
   assert.notEqual(after.referenceStatus,'review');
 });
 
-test('gap (Phase 4): an approved reference in another style reads as outdated, not as a draft to review',{todo:'readiness reports review because the same picture still counts as a usable candidate'},async t=>{
+test('an approved reference in another style reads as outdated, not as a draft to review',async t=>{
   const {f,setup,reference,result}=await dispatch(t,'Anime');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   await changeStyle(f,setup,'Watercolor');
@@ -264,6 +265,43 @@ test('a failed shot job cannot be retried with the old recipe after the style ch
     assert.ok(retry.status>=400,path+': '+JSON.stringify(retry.body));
   }
   assert.equal(mock.state.submissions,sent,'nothing was dispatched');
+});
+
+// ---- artwork lifecycle (Phase 4) ----
+test('an image made in another style cannot be approved or adopted, and matching the style again restores it',async t=>{
+  const {f,setup,reference,result}=await dispatch(t,'Anime');
+  await changeStyle(f,setup,'Watercolor');
+  for(const path of ['/approve','/adopt']){
+    const refused=await f.post('/asset-list/'+reference.id+path,{resultId:result.id});
+    assert.equal(refused.status,409,path+': '+JSON.stringify(refused.body));
+    assert.match(refused.body.error,/made in Anime, but the project now uses Watercolor/);
+  }
+  await changeStyle(f,setup,'Anime');
+  assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
+  assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStyle,'match');
+});
+
+test('changing the style counts as outdated, never as missing, and the count is shown before saving',async t=>{
+  const {f,setup,reference,result}=await dispatch(t,'Anime');
+  assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
+  const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+  const impact=async style=>(await f.get('/projects/'+setup.id+'/style-impact?style='+encodeURIComponent(style))).body;
+  assert.deepEqual(await impact('Anime'),{style:'Anime',references:0,shotPictures:0,unrecorded:0});
+  assert.equal((await impact('Watercolor')).references,1);
+  assert.equal((await f.get('/projects/'+setup.id+'/style-impact?style=Nope')).status,400);
+  assert.ok(frames.status<500);
+  await changeStyle(f,setup,'Watercolor');
+  const row=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
+  assert.equal(row.referenceStatus,'outdated');assert.equal(row.referenceStyle,'other');
+  const missing=await f.post('/projects/'+setup.id+'/imagegen/plan',{scope:'missing',includeOptional:true});
+  assert.ok(!(missing.body.items??[]).some(i=>i.requirementId===reference.id),'outdated is not also counted as missing');
+});
+
+test('artwork with no recorded style is never reported as a match',()=>{
+  assert.equal(styleMatch(null,'Anime'),'unverified');assert.equal(styleMatch('Anime',null),'unverified');
+  assert.equal(styleMatch('Anime','Watercolor'),'other');assert.equal(styleMatch('Anime','Anime'),'match');
+  assert.equal(styleImpactMessage({style:'Anime',references:0,shotPictures:0,unrecorded:0}),'');
+  assert.match(styleImpactMessage({style:'Watercolor',references:2,shotPictures:1,unrecorded:3}),/2 approved references and 1 shot picture in use as outdated\. 3 approved references have no recorded style/);
 });
 
 // ---- behaviour that already works, locked so a later phase cannot lose it ----

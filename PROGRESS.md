@@ -1,3 +1,10 @@
+## Rendering Style Consistency V2 — Phase 4 artwork compatibility (2026-12-11)
+
+- A reference or candidate made in another style reads as outdated (not missing or ready to review) and cannot be approved, adopted or restored. Matching the style again makes it usable. Nothing is deleted or regenerated.
+- Artwork with no recorded style is "unverified", never a match; it is not blocked, so existing projects keep working.
+- Creative Studio shows how many approved references and shot pictures a style change would mark outdated, before it is saved.
+- Shot frames were already outdated by a style change through their fingerprints. The new notice and card labels have not been checked in a browser; no image was generated.
+
 ## Rendering Style Consistency V2 — Phase 3 regeneration and correction (2026-12-11)
 
 - The project style is applied at one dispatch step. Hand corrections, motion corrections, "Regenerate with these settings" and hand-written asset prompts keep it; another style's wording and exclusions are removed from edited text, with a note.
