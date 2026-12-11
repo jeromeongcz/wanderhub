@@ -1,3 +1,7 @@
+## Adaptive Motion V3 — Phase 5 (partial, for review)
+
+- Visual-state timeline, insert/timing/decision controls and a proposal diff with stale-proposal refusal (app/shared/motion-review.ts, readout). AI expansion per movement and its acceptance UI are NOT done. Tests: 8 unit + extended readout browser test at 1440/390 px. Full suite not run.
+
 ## Adaptive Motion & Visual State Planning V3 — Phase 4 (2026-12-11)
 
 - User authorized Phase 4 only. `feature/adaptive-motion-coverage`, based on unchanged latest main `05aa796` plus unmerged Phases 0–3. No merge performed.

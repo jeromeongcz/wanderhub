@@ -1,0 +1,95 @@
+/** Phase 5 review and targeted edits for one shot's full-frame visual states. Pure and deterministic: no AI request,
+ * no artwork, no approval change. Existing state IDs and directions are kept; every edit is validated before it is returned. */
+import type {Sequence,VisualStateDirection} from './sequences.ts';
+import {stateDirectionAt,stateProgression,visualStateDescription,visualStateId,fullFrameDescriptionMax} from './sequences.ts';
+
+export const maxVisualStates=24;
+export type TimelineRow={index:number;stateId:string;at:number;endAt:number;description:string;movementIds:string[];
+  subjects:{identityId:string;action?:string;phase?:string;changes?:boolean}[];expectedChange:string;artwork:'unknown'|'saved'|'missing'};
+
+/** A stable basis for one sequence's visual states; a proposal made against an older basis is stale and is refused. */
+export function proposalBasis(sequence:Sequence){
+  const text=JSON.stringify([sequence.start,sequence.end,sequence.method,sequence.poses,sequence.visualStateIds??null,sequence.stateDirections??null]);
+  let hash=0x811c9dc5;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)>>>0;}
+  return hash.toString(16).padStart(8,'0');
+}
+export function isStaleProposal(proposal:{basis:string},sequence:Sequence){return proposal.basis!==proposalBasis(sequence);}
+
+/** One row per visual state with its time window, the movements that overlap it, and its authored directions. */
+export function stateTimeline(sequence:Sequence,intervals:{id:string;start:number;end:number}[]=[],artwork:Record<string,'saved'|'missing'>={}):TimelineRow[]{
+  const states=stateProgression(sequence);
+  return states.map((state,i)=>{
+    const at=state.at??sequence.start,endAt=states[i+1]?.at??sequence.end;
+    const direction=stateDirectionAt(sequence,i);
+    return {index:i,stateId:visualStateId(sequence,i),at,endAt,description:state.state,
+      movementIds:intervals.filter(m=>m.start<endAt&&m.end>at).map(m=>m.id),
+      subjects:(direction?.subjectStates??[]).map(s=>({identityId:s.identityId,action:s.action,phase:s.phase,changes:s.changes})),
+      expectedChange:direction?.changes??direction?.change??'',
+      artwork:artwork[visualStateId(sequence,i)]??'unknown'};
+  });
+}
+
+/** Adds a visual state at a chosen time. Existing state IDs and directions move with their states, so unchanged artwork keeps its keys. */
+export function insertState(sequence:Sequence,input:{at:number;description:string;id?:string}):{sequence:Sequence;stateId:string}{
+  if(sequence.method!=='frames')throw new Error('Change this sequence to multiple visual states before inserting one.');
+  const description=input.description.replace(/\s+/g,' ').trim();
+  if(!description||description.length>fullFrameDescriptionMax)throw new Error('Describe the inserted state in up to '+fullFrameDescriptionMax+' characters.');
+  if(!Number.isFinite(input.at)||input.at<=sequence.start||input.at>=sequence.end)throw new Error('Choose a time inside the sequence, after its first state and before its end.');
+  const existing=stateProgression(sequence);
+  if(existing.some(s=>Math.abs((s.at??-1)-input.at)<1e-6))throw new Error('Another state is already at this time.');
+  if(existing.length>=maxVisualStates)throw new Error('A shot can have at most '+maxVisualStates+' visual states.');
+  const ids=existing.map((_,i)=>visualStateId(sequence,i));
+  const stateId=input.id??('state-'+Math.random().toString(36).slice(2,10));
+  if(ids.includes(stateId))throw new Error('That state ID already exists.');
+  const rows=existing.map((s,i)=>({at:s.at??sequence.start,id:ids[i]!,pose:sequence.poses[i]!,index:i}));
+  rows.push({at:input.at,id:stateId,pose:input.at+'s - '+description,index:-1});
+  rows.sort((a,b)=>a.at-b.at);
+  // Materialise the old directions under their current IDs, so they follow their state when the order changes.
+  const directions:VisualStateDirection[]=[];
+  for(const row of rows){
+    if(row.index<0)continue;
+    const direction=stateDirectionAt(sequence,row.index);
+    if(direction)directions.push({...direction,stateId:row.id});
+  }
+  return {stateId,sequence:{...sequence,poses:rows.map(r=>r.pose),visualStateIds:rows.map(r=>r.id),stateDirections:directions}};
+}
+
+/** Moves one existing state in time without changing its text, ID or direction. */
+export function adjustStateTiming(sequence:Sequence,stateId:string,at:number):Sequence{
+  const states=stateProgression(sequence);
+  const index=states.findIndex(s=>s.stateId===stateId);
+  if(index<0)throw new Error('That visual state is no longer in this sequence. Reopen the review.');
+  if(index===0)throw new Error('The first state is fixed at the start of the sequence.');
+  const previous=states[index-1]?.at??sequence.start,next=states[index+1]?.at??sequence.end;
+  if(!Number.isFinite(at)||at<=previous||at>=next)throw new Error('Keep the state between its neighbours: after '+previous+'s and before '+next+'s.');
+  const pose=sequence.poses[index]!;
+  const text=visualStateDescription(pose);
+  const poses=sequence.poses.map((p,i)=>i===index?at+'s - '+text:p);
+  return {...sequence,poses};
+}
+
+export type ProposalDiff={added:string[];removed:string[];retimed:string[];reworded:string[];unchanged:string[];
+  affected:string[];newArtwork:number;artworkCompatibility:'unknown'|'none-needed'};
+/** What a proposal changes, by state ID. Artwork for added or reworded states is new; compatibility is unknown until the asset planner checks it. */
+export function proposalDiff(before:Sequence,after:Sequence):ProposalDiff{
+  const old=new Map(stateProgression(before).map((s,i)=>[visualStateId(before,i),s]));
+  const next=new Map(stateProgression(after).map((s,i)=>[visualStateId(after,i),s]));
+  const added=[...next.keys()].filter(id=>!old.has(id));
+  const removed=[...old.keys()].filter(id=>!next.has(id));
+  const retimed=[...next.keys()].filter(id=>old.has(id)&&old.get(id)!.at!==next.get(id)!.at&&old.get(id)!.state===next.get(id)!.state);
+  const reworded=[...next.keys()].filter(id=>old.has(id)&&old.get(id)!.state!==next.get(id)!.state);
+  const affected=[...new Set([...added,...reworded])];
+  const unchanged=[...next.keys()].filter(id=>old.has(id)&&!affected.includes(id)&&!retimed.includes(id));
+  return {added,removed,retimed,reworded,unchanged,affected:[...affected,...retimed],newArtwork:added.length+reworded.length,
+    artworkCompatibility:affected.length?'unknown':'none-needed'};
+}
+
+/** A bounded decision note for the shot. It records the choice; it never changes timing, states or validation results. */
+export function limitedAnimationDecision(input:{decision:'limited'|'alternative';reason:string;alternative?:string}):string{
+  const reason=input.reason.replace(/\s+/g,' ').trim();
+  if(!reason)throw new Error('Explain the limited-animation decision.');
+  const alternative=(input.alternative??'').replace(/\s+/g,' ').trim();
+  const text=(input.decision==='limited'?'Limited animation accepted: ':'Alternative proposed: ')+reason+(alternative?' Alternative: '+alternative:'')+' This records a review decision only; technical validity and approvals are unchanged.';
+  if(text.length>800)throw new Error('Keep the decision under 800 characters.');
+  return text;
+}
