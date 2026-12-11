@@ -480,7 +480,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         if(!Array.isArray(raw?.replacements))return rejected;
         const oldShots=saved.draft.scenes.flatMap(s=>s.production?.shots??[]);
         const newShots=c.draft.scenes.flatMap(s=>s.production?.shots??[]);
-        const eligible=repairCandidates(c.draft);
+        const eligible=repairCandidates(c.draft,c.config);
         return rejected.map(row=>{
           if(row.reason!=='A proposed state has invalid timing, description or visible identities.')return row;
           const q=eligible.find(q=>q.sequences.some(s=>s.id===row.sequenceId));
@@ -495,7 +495,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     };
     if(body.operation==='review'){
       const saved=parse(current?.proposal);
-      const candidates=repairCandidates(c.draft);
+      const candidates=repairCandidates(c.draft,c.config);
       // Older versions stored rejected model output separately. Read only the
       // saved response for the exact job bound to this project's current revision.
       const skipped=diagnoseRejections(saved);
@@ -599,7 +599,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(prior?.changes?.length)throw error(409,'Review and approve the pending proposals before requesting a replacement batch.');
     const rejected=diagnoseRejections(prior);
     const selected=new Set(body.shotIds);
-    const previousRejections=rejected.filter(r=>repairCandidates(c.draft).some(q=>selected.has(q.id)&&q.sequences.some(s=>s.id===r.sequenceId)));
+    const previousRejections=rejected.filter(r=>repairCandidates(c.draft,c.config).some(q=>selected.has(q.id)&&q.sequences.some(s=>s.id===r.sequenceId)));
     if(previousRejections.length&&body.confirmRetry!==true)throw error(409,'The selected scope includes rejected proposals. Review their reasons and explicitly confirm a new AI attempt.');
     if(body.sequenceIds!==undefined&&(!Array.isArray(body.sequenceIds)||!body.sequenceIds.length||body.sequenceIds.length>9||body.sequenceIds.some(x=>typeof x!=='string')))throw error(400,'Select 1–9 movements to repair.');
     if(body.sequenceIds!==undefined&&body.shotIds.length!==1)throw error(400,'Request a movement repair for one shot at a time.');
