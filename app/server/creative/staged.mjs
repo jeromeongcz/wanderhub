@@ -8,7 +8,7 @@ import {decodePlan,validatePlan} from './schema.mjs';
 import {guardVisual} from './production.mjs';
 import {repairShotPlan} from './auto-repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
-import {visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax} from '../../shared/sequences.ts';
+import {visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels} from '../../shared/sequences.ts';
 
 const fail=message=>{throw new CreativeError(400,message,'validation');};
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -41,8 +41,8 @@ export function scenePlanningSchema(draft,scene){
  const bounded=(items,ids,maxItems)=>ids.length?arr(items,maxItems):{...arr(items),maxItems:0};
  const state=shape({
    at:num,description:str,primaryConditioningId:visible.length?{anyOf:[subject,{type:'null'}]}:{type:'null'},overrides:fields(overrideKeys),
-   subjectStates:bounded(shape({identityId:subject,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText}),visible,24),
-   change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:bounded(subject,visible,24),focus:str,framing:str,visibleText:str,
+   subjectStates:bounded(shape({identityId:subject,appearance:optionalText,clothing:optionalText,pose:optionalText,placement:optionalText,expression:optionalText,action:optionalText,importance:{anyOf:[choice(subjectImportance),{type:'null'}]}}),visible,24),
+   change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:bounded(subject,visible,24),focus:str,framing:str,visibleText:str,faceImportance:{anyOf:[choice(faceImportanceLevels),{type:'null'}]},
  });
  const movement=shape({subjectId:subject,type:str,visible:str,start:num,end:num,importance:choice(['required','optional'])});
  const shot=shape({
@@ -179,6 +179,8 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   'Include state overrides and subjectStates only for meaningful changes. Describe required movement using the subject ID, visible action and shot-relative interval.',
   'Give each story-critical physical movement a distinct state transition strictly inside its interval, with the subject visible on at least one side. Leave enough time for each state at 24 and 30 fps.',
   'A single state is a deliberate still. Describe its visible result. Keep the approved story beat intact.',
+  'Write what a camera would see, not the intention: body position, hands, weight, object positions. Say who does what, and never repeat one generic action across states.',
+  'For each subject that matters, give its importance and action. Set faceImportance to required only when the face carries the moment, and then frame close enough to show it; keep legs and feet in frame when they act.',
   `Allocate speech using integer counts on every shot: narrationWords takes the next words from the approved narration, and dialogueLines takes the next complete approved dialogue lines. Use zero for silence. Counts across the shots must total ${speechWords(scene.narration).length} narration words and ${scene.dialogue.length} dialogue lines exactly.`,
   'A narration word is one non-whitespace token. Punctuation attached to a word counts with that word. WanderHub will copy the approved words and speakers into the shots.',
   'Keep the assigned narration within 500 characters per shot. Budget about 145 words per minute. Give longer shots more speech when appropriate. Never overlap narration with dialogue or overlap two dialogue lines.',
@@ -389,7 +391,7 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
      const primary=typeof x.primaryConditioningId==='string'?x.primaryConditioningId:null;
      if(primary&&allowed.has(primary)&&!visibleSubjectIds.includes(primary)){visibleSubjectIds.push(primary);notes.push(`${s.title}: added ${names.get(primary)??primary} to the visible subjects because it is this state's main reference.`);}
      const overrides=Object.fromEntries(list(x.overrides??[],overrideKeys.length,'state overrides').map(v=>{if(!overrideKeys.includes(v.key))fail('Unknown state override.');return [v.key,compactText(v.value,creativeTextSafetyMax,'state override',true)];}));
-     return {...overrides,...(x.primaryConditioningId!=null?{primaryConditioningId:x.primaryConditioningId}:{}),...(x.subjectStates?.length?{subjectStates:x.subjectStates}:{}),state:method==='static'?staticVisualState:descriptions[i],stateId:id(seqId,'state',i,descriptions[i]),change:x.change,preserve:compactText(x.preserve,creativeTextSafetyMax,'preservation',true),visibleSubjectIds,focus:compactText(x.focus,creativeTextSafetyMax,'focus',true),framing:compactText(x.framing,creativeTextSafetyMax,'framing',true),visibleText:compactText(x.visibleText,creativeTextSafetyMax,'visible text',true)};
+     return {...overrides,...(x.primaryConditioningId!=null?{primaryConditioningId:x.primaryConditioningId}:{}),...(x.subjectStates?.length?{subjectStates:x.subjectStates}:{}),...(x.faceImportance?{faceImportance:x.faceImportance}:{}),state:method==='static'?staticVisualState:descriptions[i],stateId:id(seqId,'state',i,descriptions[i]),change:x.change,preserve:compactText(x.preserve,creativeTextSafetyMax,'preservation',true),visibleSubjectIds,focus:compactText(x.focus,creativeTextSafetyMax,'focus',true),framing:compactText(x.framing,creativeTextSafetyMax,'framing',true),visibleText:compactText(x.visibleText,creativeTextSafetyMax,'visible text',true)};
    });
    const pairs=list(s.fields,shotFields.length,'shot directions');
    if(pairs.some(x=>!x||!shotFields.includes(x.key))||new Set(pairs.map(x=>x.key)).size!==pairs.length)fail('Shot '+s.title+': invalid or duplicate shot directions.');

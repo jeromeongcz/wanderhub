@@ -10,8 +10,12 @@ export const staticVisualState='Static composition';
 /** Complete composition descriptions are distinct from their stored timestamp prefix. */
 export const fullFrameDescriptionMax=creativeTextSafetyMax;
 export const fullFramePoseLineMax=fullFrameDescriptionMax+32;
-export type SubjectStateOverride={identityId:string;appearance?:string;clothing?:string;pose?:string;placement?:string;expression?:string};
-export type VisualStateDirection={subjectStates?:SubjectStateOverride[];state:string;stateId?:string;primaryConditioningId?:string;manualOverride?:boolean;shotDescription?:string;change:typeof visualChangeMagnitudes[number];preserve:string;visibleSubjectIds?:string[];focus?:string;placement?:string;framing?:string;visibleText?:string;expression?:string;changes?:string;composition?:string;foreground?:string;midground?:string;background?:string;lighting?:string;atmosphere?:string;perspective?:string;cameraDirection?:string;continuity?:string};
+export const subjectImportance=['primary','secondary','supporting','extra'] as const;
+export const faceImportanceLevels=['required','useful','none'] as const;
+export type SubjectStateOverride={identityId:string;appearance?:string;clothing?:string;pose?:string;placement?:string;expression?:string;
+  /** How much this subject matters in this state, and what it visibly does. Only the action reaches the prompt. */
+  importance?:typeof subjectImportance[number];action?:string};
+export type VisualStateDirection={faceImportance?:typeof faceImportanceLevels[number];subjectStates?:SubjectStateOverride[];state:string;stateId?:string;primaryConditioningId?:string;manualOverride?:boolean;shotDescription?:string;change:typeof visualChangeMagnitudes[number];preserve:string;visibleSubjectIds?:string[];focus?:string;placement?:string;framing?:string;visibleText?:string;expression?:string;changes?:string;composition?:string;foreground?:string;midground?:string;background?:string;lighting?:string;atmosphere?:string;perspective?:string;cameraDirection?:string;continuity?:string};
 export type Sequence={
   id:string; name:string; kind:SequenceKind; subjectId:string; track:string;
   /** A background-kind sequence whose images contain the complete shot composition. */
