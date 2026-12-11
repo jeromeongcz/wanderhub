@@ -293,6 +293,8 @@ export function Studio() {
   const dirty=!!project&&!isNew&&draft!==project.premise;
   const scenes=state.scenes.filter(s=>s.project_id===project?.id);
   const running=state.jobs.filter(j=>j.state==='running');
+  // Jobs waiting for their turn count in the header too, so one running and one waiting shows 2.
+  const waiting=state.jobs.filter(j=>j.state==='queued');
   const work=workOf(pending,running);
   const projectJobs=state.jobs.filter(j=>j.project_id===project?.id||scenes.some(s=>s.id===j.scene_id));
   const savedImagesKey=state.imagegen.results.filter(result=>result.project_id===project?.id).map(result=>result.id).sort().join('|');
@@ -427,7 +429,7 @@ export function Studio() {
             <i className="status-dot active" aria-hidden="true"/> {online?'Local':'Offline'}
             <span className="visually-hidden"> workspace {online?'connected':'disconnected'}</span>
           </span>
-          <button className="header-jobs" data-drop-trigger aria-expanded={dialog==='jobs'} aria-label={`Jobs (${running.length} active)`} onClick={()=>{setFocusedJob('');setDialog(dialog==='jobs'?null:'jobs');}}><Layers size={17}/> <span>Jobs</span> <b>{running.length}</b></button>
+          <button className="header-jobs" data-drop-trigger aria-expanded={dialog==='jobs'} aria-label={`Jobs (${running.length} active${waiting.length?`, ${waiting.length} waiting`:''})`} onClick={()=>{setFocusedJob('');setDialog(dialog==='jobs'?null:'jobs');}}><Layers size={17}/> <span>Jobs</span> <b>{running.length+waiting.length}</b></button>
         </div>
         <button className={'ai-chip'+(running.length?' busy':'')} data-drop-trigger onClick={()=>{if(running.length){setFocusedJob('');setDialog(dialog==='jobs'?null:'jobs');}else{goto('Settings');setSetting('ai');}}}
           title={activeLabel} aria-label={`AI provider: ${activeLabel}`}>
