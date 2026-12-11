@@ -1,7 +1,7 @@
 /** Technical approval, visual assessment and dependency currency are separate facts. */
 export type ArtworkStatus='missing'|'generating'|'draft'|'prepared'|'needs-correction'|'approved'|'outdated'|'failed';
 /** Visual status of the active version. `pending` means no assessment yet for a version that needs one. */
-export type ArtworkVisualStatus='not-required'|'pending'|'accepted'|'needs-correction'|'acknowledged';
+export type ArtworkVisualStatus='not-required'|'pending'|'accepted'|'needs-correction'|'acknowledged'|'unverified';
 export type ArtworkLifecycle={status:ArtworkStatus;visual:ArtworkVisualStatus;approved:boolean;needsGeneration:boolean;hasArtwork:boolean;hasCurrentCandidate:boolean;canPrepare:boolean;canApprove:boolean;outdated:boolean};
 type Binding={original_id:string;approved?:number|null}|null|undefined;
 type Candidate={id:string;prepared?:unknown;outdated?:boolean;sourceOutdated?:boolean;visualReview?:{status:string;override?:unknown}|null};
@@ -10,6 +10,7 @@ export const candidateApproved=(binding:Binding,c:Candidate)=>!!binding?.approve
 export const artworkStatusLabels:Record<ArtworkStatus,string>={missing:'Missing',generating:'Generating',draft:'Needs preparation',prepared:'Ready to review','needs-correction':'Needs correction',approved:'Approved',outdated:'Outdated',failed:'Failed'};
 /** Technical approval is shown in `status`; a pending visual assessment is shown beside it, never folded into it. */
 export function artworkStatusText(l:Pick<ArtworkLifecycle,'status'|'visual'>){
+ if(l.status==='approved'&&l.visual==='unverified')return 'Approved · visual review unverified';
  return l.status==='approved'&&l.visual==='pending'?'Approved · visual review pending':artworkStatusLabels[l.status];
 }
 export function resolveArtworkLifecycle({binding,candidates,referenceOutdated=false,operation,visualRequired=false}:{binding:Binding;candidates:Candidate[];referenceOutdated?:boolean;operation?:'generating'|'failed'|null;visualRequired?:boolean}):ArtworkLifecycle{
@@ -23,6 +24,6 @@ export function resolveArtworkLifecycle({binding,candidates,referenceOutdated=fa
  const canApprove=!approved&&usable.some(c=>!!c.prepared);
  const status:ArtworkStatus=operation==='generating'?'generating':active?.visualReview?.status==='needs-correction'?'needs-correction':approved?'approved':outdated&&!hasCurrentCandidate?'outdated':canApprove?'prepared':hasCurrentCandidate?'draft':operation==='failed'?'failed':'missing';
  const review=active?.visualReview;
- const visual:ArtworkVisualStatus=!visualRequired?'not-required':!review?'pending':review.status==='accepted'?'accepted':review.status==='needs-correction'?(review.override?'acknowledged':'needs-correction'):'pending';
+ const visual:ArtworkVisualStatus=!visualRequired?'not-required':!review?'pending':review.status==='accepted'?'accepted':review.status==='needs-correction'?(review.override?'acknowledged':'needs-correction'):review.status==='unverified'?'unverified':'pending';
  return {status,visual,approved,needsGeneration,hasArtwork,hasCurrentCandidate,canPrepare,canApprove,outdated};
 }

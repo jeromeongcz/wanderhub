@@ -176,3 +176,17 @@ Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the 
   and a mask interface. That is left for a later phase; no claim is made about it.
 - **Not verified:** no image was generated. Whether the adapter now follows the right character, or that the crowd
   stays consistent, is unknown until generated benchmark evidence exists.
+
+## 14. Phase 6 (done)
+
+- Review criteria extended (all optional, so earlier reviews stay valid): style, face, anatomy, object, count, action,
+  preservation, continuity, playback. A new review must answer every criterion.
+- Review states: pass, wrong (needs correction), not applicable, and **unverified** ("cannot tell"). An unverified review
+  is shown as "Approved · visual review unverified" and is never counted as accepted. Not reviewed is the existing pending state.
+- A "Review look" form on each saved complete-shot picture records each criterion. Wrong criteria get deterministic,
+  editable suggested corrections, which "Use these for a correction" hands to the existing correction request. That
+  request still shows its exact prompts and regenerates only the selected keyframes.
+- Approval protection, unchanged and now tested: a new candidate does not revoke an approval; a wrong approved picture is
+  withdrawn with its dependent shot and scene approvals; a reference change outdates artwork. Unverified does not withdraw.
+- **Not verified:** the review form has no browser test; it is covered by typecheck and the server test only. The
+  suggestions are fixed wording, not analysis of the picture. No automatic AI review was added.

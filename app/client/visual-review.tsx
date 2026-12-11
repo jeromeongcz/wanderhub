@@ -1,7 +1,7 @@
 import {styleEvidence,styleMatch} from '../shared/style-compatibility.ts';
 import {useState} from 'react';
 import {Popup} from './popup.tsx';
-import {visualReviewCriteria} from '../shared/visual-review.ts';
+import {visualReviewCriteria,correctionSuggestions} from '../shared/visual-review.ts';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
 import type {ImageGenResult} from '../shared/model.ts';
 
@@ -29,4 +29,33 @@ export function RecordedGeneration({meta,approval,selectedStyle}:{meta?:ImageGen
  {meta.dispatchedWorkflow&&<><button type="button" aria-expanded={showGraph} onClick={()=>setShowGraph(s=>!s)}>{showGraph?'Hide':'Show'} exact workflow JSON</button>{showGraph&&<pre>{JSON.stringify(meta.dispatchedWorkflow,null,2)}</pre>}</>}
  </div></Popup>}
  </>;
+}
+
+const choiceLabels:Record<VisualReviewChoice,string>={pass:'Correct',issue:'Wrong: needs correction','not-applicable':'Not applicable',unverified:'Cannot tell'};
+/** Records a per-criterion look review. Nothing is accepted until every criterion has an answer. Suggestions for wrong criteria are
+ * deterministic and editable; they can be handed to the correction request, which still shows its prompts before anything generates. */
+export function LookReview({required=[],initial,busy,onSave,onUseSuggestions,onClose}:{required?:readonly string[];initial?:Record<string,VisualReviewChoice>;busy:boolean;onSave:(checks:Record<string,VisualReviewChoice>,notes:string)=>void;onUseSuggestions:(text:string)=>void;onClose:()=>void}){
+  const [checks,setChecks]=useState<Partial<Record<string,VisualReviewChoice>>>(initial??{});
+  const [notes,setNotes]=useState('');
+  const [edited,setEdited]=useState<Record<string,string>>({});
+  const suggestions=correctionSuggestions(checks);
+  const complete=visualReviewCriteria.every(c=>checks[c.id]!==undefined);
+  const options=(c:(typeof visualReviewCriteria)[number]):VisualReviewChoice[]=>['pass','issue','unverified',...(c.optional&&!required.includes(c.id)?['not-applicable' as const]:[])];
+  return <div className="form look-review">
+    <p className="muted">Answer every criterion. Technical success does not count as a visual acceptance, and a cannot-tell answer is kept as unverified.</p>
+    <fieldset className="form"><legend>Criteria</legend>
+      {visualReviewCriteria.map(c=><label key={c.id}>{c.label}{required.includes(c.id)&&<small> · required</small>}
+        <select aria-label={c.label} value={checks[c.id]??''} onChange={e=>setChecks({...checks,[c.id]:e.target.value as VisualReviewChoice})}>
+          <option value="">Choose…</option>{options(c).map(o=><option key={o} value={o}>{choiceLabels[o]}</option>)}
+        </select></label>)}
+    </fieldset>
+    {suggestions.length>0&&<fieldset className="form"><legend>Suggested corrections</legend>
+      <p className="muted">Based on the planned requirements. Edit them before using them.</p>
+      {suggestions.map(s=><label key={s.criterion}>{s.label}<textarea rows={2} maxLength={600} value={edited[s.criterion]??s.text} onChange={e=>setEdited({...edited,[s.criterion]:e.target.value})}/></label>)}
+      <button type="button" disabled={busy} onClick={()=>onUseSuggestions(suggestions.map(s=>(edited[s.criterion]??s.text).trim()).filter(Boolean).join(' '))}>Use these for a correction</button>
+    </fieldset>}
+    <label>Notes (optional)<textarea rows={2} maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+    <div className="inline"><button type="button" onClick={onClose}>Cancel</button>
+      <button type="button" className="primary" disabled={busy||!complete} onClick={()=>onSave(checks as Record<string,VisualReviewChoice>,notes)}>Save look review</button></div>
+  </div>;
 }

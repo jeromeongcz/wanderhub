@@ -1,3 +1,7 @@
+## Visual Production Quality V3 — Phase 6 (2026-12-11)
+
+- Nine new optional review criteria (face, anatomy, count, action, style, object, preservation, continuity, playback), an unverified state, a per-criterion look review with deterministic editable suggestions. Approval protection verified by tests. No browser test for the review form yet.
+
 ## Visual Production Quality V3 — Phase 5 (2026-12-11)
 
 - Structured subject assignment (facing, depth, target, stillness) in plan and prompt; reference choice follows the primary or acting subject; extras and crowds never conditioned; two planning checks. Regional refinement investigated, not built. Mock-verified; no image generated.
