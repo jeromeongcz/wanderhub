@@ -56,15 +56,33 @@ try {
   const styleSelector=page.locator('.rendering-style-selector');
   const suggested=styleSelector.getByRole('group',{name:'Rendering Style',exact:true});
   await suggested.waitFor();
-  assert.deepEqual((await suggested.getByRole('button').allTextContents()).map(x=>x.trim()),['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon']);
-  assert.ok(await suggested.locator('.sample-cover').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width<=112)),'suggested thumbnails stay compact');
+  const names=['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon'];
+  assert.deepEqual((await suggested.getByRole('button').allTextContents()).map(x=>x.trim()).slice(0,6),names);
+  async function assertStyleGridFillsWidth(){
+    const geometry=await suggested.evaluate(grid=>{
+      const bounds=grid.getBoundingClientRect(),parent=grid.parentElement.getBoundingClientRect();
+      const tiles=Array.from(grid.querySelectorAll('.sample-tile'),n=>n.getBoundingClientRect());
+      const top=tiles[0].top,firstRow=tiles.filter(r=>Math.abs(r.top-top)<1);
+      return {width:bounds.width,parentWidth:parent.width,left:Math.abs(firstRow[0].left-bounds.left),right:Math.abs(firstRow.at(-1).right-bounds.right),
+        overflow:tiles.some(r=>r.right>bounds.right+1||r.left<bounds.left-1),compact:Array.from(grid.querySelectorAll('.sample-cover')).every(n=>n.getBoundingClientRect().height<=77)};
+    });
+    assert.ok(Math.abs(geometry.width-geometry.parentWidth)<2,'grid uses available width');
+    assert.ok(geometry.left<2&&geometry.right<2&&!geometry.overflow,'tiles align with both edges without overflow');
+    assert.ok(geometry.compact,'thumbnail height remains compact');
+  }
+  await assertStyleGridFillsWidth();
+  await page.setViewportSize({width:390,height:844});
+  await assertStyleGridFillsWidth();
+  await page.setViewportSize({width:1440,height:900});
   const initialSelected=styleSelector.locator('button[aria-pressed="true"]');
   const initialStyle=await initialSelected.count()?await initialSelected.first().getAttribute('title'):null;
   await styleSelector.getByRole('button',{name:'View all 18 rendering styles'}).click();
   assert.equal(await styleSelector.locator('.sample-tile').count(),18);
   await styleSelector.getByRole('button',{name:'Photorealistic',exact:true}).click();
   await styleSelector.getByRole('button',{name:'Show suggested styles'}).click();
-  assert.equal(await styleSelector.getByRole('group',{name:'Current rendering style'}).getByRole('button',{name:'Photorealistic'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await suggested.getByRole('button',{name:'Photorealistic',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual((await suggested.getByRole('button').allTextContents()).map(x=>x.trim()),[...names,'Photorealistic']);
+  await assertStyleGridFillsWidth();
   if(initialStyle&&initialStyle!=='Photorealistic'){
     await styleSelector.getByRole('button',{name:'View all 18 rendering styles'}).click();
     await styleSelector.getByRole('button',{name:initialStyle,exact:true}).click();
