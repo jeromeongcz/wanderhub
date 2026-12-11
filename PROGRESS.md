@@ -1,3 +1,10 @@
+## Rendering Style Consistency V2 — Phase 0 baseline (2026-12-11)
+
+- Added compiled-prompt and dispatched-workflow evidence for all 18 styles (`benchmarks/rendering-style-v2/`) and `tests/rendering-style-baseline.test.mjs`. No application code changed.
+- Seven gaps for Phases 1–4 are recorded as nine `todo` tests. Live artistic verification remains unverified; no image or AI request was made.
+- The existing CI failure is separate: `tests/sequence-production.test.mjs` approves shots without the motion review that `1cfd80f` made mandatory. Not changed here.
+- Phase 1 is not started.
+
 ## Rendering style grid alignment — December 11, 2026
 
 - Removed the 350px grid and 112px tile caps; equal-width cards now fill the available Creative Studio column, wrap responsively and retain a compact 76px preview-height cap.

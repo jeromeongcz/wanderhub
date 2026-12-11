@@ -1,0 +1,164 @@
+// Phase 0 baseline for Rendering Style Consistency V2. Local only: compilers and a mock ComfyUI, no AI or image generation.
+// Passing tests lock in what works today. Tests marked `todo` describe a gap a later phase must close; they run and are
+// reported, but do not fail the suite. Remove the mark when the phase lands.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {app,mockComfy,job,until,generateReferences,productionAssets} from './helpers/imagegen-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {styles,compileFor,priorityStyles} from '../benchmarks/rendering-style-v2/compile.mjs';
+import {renderingStyleByName} from '../app/shared/rendering-styles.ts';
+import {configDefault} from '../app/server/creative/schema.mjs';
+import {buildPrompt} from '../app/server/creative/schema.mjs';
+import {narrativePrompt,missingNarrativePrompt,scenePlanningPrompt} from '../app/server/creative/staged.mjs';
+
+const technique=style=>renderingStyleByName(style);
+const firstPhrase=style=>technique(style).positive.split(',')[0];
+// The compiler drops a phrase that repeats the style's name in another case (Pixel Art / pixel art).
+const has=(text,phrase)=>text.toLowerCase().includes(phrase.toLowerCase());
+
+test('the registry holds the 18 styles, including every priority style',()=>{
+  assert.equal(styles.length,18);
+  assert.deepEqual(priorityStyles.filter(s=>!styles.includes(s)),[]);
+});
+
+for(const style of styles)test(style+': every image compiler carries the style and routes to a compatible checkpoint',()=>{
+  const c=compileFor(style);
+  assert.equal(c.model,['Anime','2D Cartoon'].includes(style)?'animagine':'sdxl');
+  for(const [kind,built] of Object.entries(c.reference)){
+    assert.ok(has(built.positive,firstPhrase(style)),kind+' reference positive: '+built.positive);
+    assert.ok(built.negative.includes(technique(style).negative.split(',')[0]),kind+' reference negative: '+built.negative);
+  }
+  assert.ok(has(c.keyframe.positive,firstPhrase(style)),c.keyframe.positive);
+  assert.ok(c.fullFrame.dispatched.includes('Rendering style: '+style),c.fullFrame.dispatched);
+  assert.ok(c.fullFrame.negative.includes(technique(style).negative),c.fullFrame.negative);
+});
+
+test('gap (Phase 2): object references ask for a photograph only in photographic styles',{todo:'reference-prompt.ts adds "product photograph" to every style'},()=>{
+  const photographic=['Photorealistic','Documentary'];
+  assert.deepEqual(styles.filter(s=>!photographic.includes(s)&&/photograph/i.test(compileFor(s).reference.object.positive)),[]);
+});
+
+test('gap (Phase 2): full-frame prompts state the style early',{todo:'the compact compiler orders every style fragment last'},()=>{
+  for(const style of priorityStyles){
+    const text=compileFor(style).fullFrame.dispatched,before=text.slice(0,text.indexOf('Rendering style:')).split(/\s+/).length;
+    assert.ok(before<=30,style+' states its style after '+before+' words');
+  }
+});
+
+// ---- planning requests (text sent to the AI) ----
+const project={title:'Forest',title_custom:0,kind:'Folklore',format:'16:9',premise:'A lantern in a forest.'};
+const config=style=>({...configDefault,duration:8,renderingStyle:style});
+const scene={title:'Road',seconds:8,beat:'B',narration:'Rain falls.',dialogue:[],characters:[],environment:'Road',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Rain',sourceIds:[],production:{id:'s1',shots:[]}};
+const draft={title:'Forest',logline:'L',storyArc:'A',characters:[],environments:[{name:'Road',description:'A road.',identity:{id:'env',fields:{}}}],props:[],scenes:[scene],artDirection:{fields:{}},stagedPlanning:{approvedScript:null,planned:{}}};
+const planning={
+  'creative plan':style=>buildPrompt(project,config(style)),
+  'script':style=>narrativePrompt(project,config(style),null,null),
+  'missing script':style=>missingNarrativePrompt(draft,project,{...config(style),duration:16}),
+  'scene shots':style=>scenePlanningPrompt(draft,scene,project,config(style)),
+};
+const carries=name=>styles.every(style=>planning[name](style).includes(firstPhrase(style)));
+
+test('the full creative plan request carries the style guidance for all 18 styles',()=>assert.ok(carries('creative plan')));
+for(const name of ['script','missing script','scene shots'])
+  test('gap (Phase 1): the '+name+' request carries the selected style guidance',{todo:'the request omits the registry guidance'},()=>assert.ok(carries(name)));
+
+// ---- what actually reaches ComfyUI ----
+const conditioning=mock=>[...mock.state.jobs.values()].map(j=>({positive:j.workflow[2].inputs.text,negative:j.workflow[3].inputs.text,checkpoint:j.workflow[1].inputs.ckpt_name}));
+const settled=async(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',20000);
+
+async function dispatch(t,style){
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:style});
+  const sheet=(await f.get(setup.scope)).body,reference=sheet.references.find(r=>r.kind==='background');
+  const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
+  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
+  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
+  return {mock,f,setup,reference,result};
+}
+
+const assertStyled=(workflow,style)=>{
+  assert.ok(has(workflow.positive,firstPhrase(style)),workflow.positive);
+  assert.ok(has(workflow.negative,technique(style).negative.split(',')[0]),workflow.negative);
+};
+
+for(const style of styles)test(style+': the dispatched reference and shot workflows carry the style',async t=>{
+  const {mock}=await dispatch(t,style);
+  assert.equal(conditioning(mock).length,1,'the reference was dispatched');
+  assertStyled(conditioning(mock)[0],style);
+  // The shot frame is dispatched from a project without identity conditioning: the mock ComfyUI has no IP-Adapter nodes.
+  const shots=await mockComfy();t.after(()=>shots.close());
+  const f=await app(t,{mock:shots}),setup=await sequenceControlFixture(f,{prepare:false,renderingStyle:style});
+  const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+  assert.equal(frames.status,202,JSON.stringify(frames.body));await settled(f,frames.body.id);
+  assert.ok(conditioning(shots).length>=1,'a shot frame was dispatched');
+  for(const workflow of conditioning(shots))assertStyled(workflow,style);
+});
+
+test('gap (Phase 3): a hand-corrected prompt cannot drop the style',{todo:'a correction replaces the whole positive prompt'},async t=>{
+  const {mock,f,setup,reference}=await dispatch(t,'Watercolor');
+  const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive:'a narrow road between trees'}},confirm:true});
+  assert.equal(again.status,202,JSON.stringify(again.body));await settled(f,again.body.id);
+  assert.ok(conditioning(mock).at(-1).positive.includes(firstPhrase('Watercolor')),conditioning(mock).at(-1).positive);
+});
+
+async function changeStyle(f,setup,style){
+  const base='/projects/'+setup.id,plan=async()=>(await f.state()).creative[setup.id];
+  assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
+  const current=await plan();
+  const saved=await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:style}});
+  assert.equal(saved.status,200,JSON.stringify(saved.body));
+}
+
+test('gap (Phase 4): a candidate made in another style no longer counts as ready for review',{todo:'readiness ignores a candidate\'s rendering style'},async t=>{
+  const {f,setup,reference}=await dispatch(t,'Anime');
+  await changeStyle(f,setup,'Watercolor');
+  const after=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
+  assert.notEqual(after.referenceStatus,'review');
+});
+
+test('gap (Phase 4): an approved reference in another style reads as outdated, not as a draft to review',{todo:'readiness reports review because the same picture still counts as a usable candidate'},async t=>{
+  const {f,setup,reference,result}=await dispatch(t,'Anime');
+  assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
+  await changeStyle(f,setup,'Watercolor');
+  assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStatus,'outdated');
+});
+
+test('gap (Phase 3): reusing a candidate’s settings after a style change does not send the old style',{todo:'the old positive prompt is resent and labelled with the new style'},async t=>{
+  const {mock,f,setup,reference,result}=await dispatch(t,'Anime');
+  await changeStyle(f,setup,'Watercolor');
+  const {positive,negative,seed}=result.meta;
+  const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive,negative,seed:seed+1}},confirm:true});
+  if(again.status!==202)return; // refusing the stale recipe also closes the gap
+  await settled(f,again.body.id);
+  assert.ok(!conditioning(mock).at(-1).positive.includes(firstPhrase('Anime')),conditioning(mock).at(-1).positive);
+});
+
+// ---- behaviour that already works, locked so a later phase cannot lose it ----
+test('changing the style marks an approved reference outdated and gives shot frames new fingerprints, keeping history',async t=>{
+  const {f,setup,reference,result}=await dispatch(t,'Anime');
+  assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
+  const before=(await f.get(setup.scope)).body.assets.map(a=>a.fingerprint);
+  await changeStyle(f,setup,'Watercolor');
+  const state=await f.state(),row=state.imagegen.requirements.find(r=>r.id===reference.id);
+  assert.equal(row.referenceStale,true);assert.notEqual(row.referenceStatus,'approved');
+  assert.ok(row.versions.some(v=>v.asset_id===result.id),'the approved version stays in history');
+  assert.ok(state.imagegen.results.some(r=>r.id===result.id),'the candidate is not deleted');
+  const base='/projects/'+setup.id;
+  assert.equal((await f.post(base+'/creative/approve',{version:state.creative[setup.id].version,continue:true})).status,200);
+  const after=(await f.get(setup.scope)).body.assets.map(a=>a.fingerprint);
+  assert.deepEqual(after.filter(x=>before.includes(x)),[]);
+});
+
+test('a failed reference job cannot be retried with the old recipe after the style changes',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());for(let n=1;n<=4;n++)mock.state.failNumbers.add(n); // every automatic attempt fails
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  const reference=(await f.get(setup.scope)).body.references.find(r=>r.kind==='background');
+  const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
+  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
+  assert.equal((await job(f,first.body.id)).state,'failed');
+  await changeStyle(f,setup,'Watercolor');
+  const sent=mock.state.submissions;
+  const retry=await f.post('/jobs/'+first.body.id+'/image-retry',{});
+  assert.equal(retry.status,409,JSON.stringify(retry.body));
+  assert.equal(mock.state.submissions,sent,'nothing was dispatched');
+});
