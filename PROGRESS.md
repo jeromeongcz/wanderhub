@@ -1,3 +1,10 @@
+## Rendering Style Consistency V2 — Phase 1 Creative Studio (2026-12-11)
+
+- Script, missing-script, creative-plan, scene-shot, targeted-refinement and repair requests now start with the chosen rendering technique, its exclusions and the visual theme. No extra AI request; saved approvals and plan bases are unchanged.
+- AI-proposed script art direction that names another technique is replaced or dropped. Art direction the user wrote or approved is left alone. A project with no chosen style gets no directive.
+- Answers saved under the previous wording are still recognised for reuse and recovery.
+- Planning wording only: whether providers follow it is unverified. Image prompt compilation (Phase 2) is unchanged.
+
 ## Rendering Style Consistency V2 — Phase 0 baseline (2026-12-11)
 
 - Added compiled-prompt and dispatched-workflow evidence for all 18 styles (`benchmarks/rendering-style-v2/`) and `tests/rendering-style-baseline.test.mjs`. No application code changed.
