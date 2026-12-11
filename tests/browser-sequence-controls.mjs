@@ -216,8 +216,11 @@ test('required references send the user directly to review without losing shot s
     await workspace.getByRole('button',{name:'Generate reference candidate',exact:true}).click();
     await (await generationDialog(page)).getByRole('button',{name:'Cancel',exact:true}).click();
     assert.equal(mock.state.submissions,0);
-    // Nothing approved yet: no version history is offered, only candidates.
-    assert.equal(await workspace.getByRole('button',{name:/^Version history/}).count(),0);
+    // Identity settings live inside Version history, so it is offered before anything is approved.
+    assert.equal(await workspace.getByRole('button',{name:'Identity settings',exact:true}).count(),0);
+    await workspace.getByRole('button',{name:'Version history',exact:true}).first().click();
+    await page.getByRole('dialog',{name:/version history/}).getByRole('combobox',{name:/Share physical identity with/}).waitFor();
+    await page.keyboard.press('Escape');await page.getByRole('dialog',{name:/version history/}).waitFor({state:'hidden'});
     await bulk.click();
     assert.equal(await panel.getByRole('region',{name:'Confirm reference batch'}).count(),0);
     // New candidates are drafts, reviewed from Review draft (N) rather than version history.
