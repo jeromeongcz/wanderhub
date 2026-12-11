@@ -18,7 +18,7 @@ Baseline: `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`. Findings, capability matri
 | 3 | `feature/adaptive-motion-scene-planning` | Staged planner integration, meaningful subject-specific states, approved speech/timing preservation | Implemented; review pending |
 | 4 | `feature/adaptive-motion-coverage` | Separate technical validity, planned adequacy and artistic verification; extend existing validator | Implemented; review pending |
 | 5 | `feature/adaptive-motion-review` | Reviewable targeted state expansion; preserve IDs/artwork; explicit acceptance | Implemented; review pending. Timeline, insert, timing, decision, proposal diff, movement-scoped AI expansion with per-movement accept, local suggestions and replan done. Not verified: expansion UI in a browser; artwork-cost and approval invalidation after an applied expansion. See [Phase 5 review](docs/ADAPTIVE-MOTION-V3-REVIEW.md) |
-| 6 | `feature/adaptive-motion-dialogue` | Subject-matched speech/facial/concurrent-action planning within verified renderer capabilities | Not started |
+| 6 | `feature/adaptive-motion-dialogue` | Subject-matched speech/facial/concurrent-action planning within verified renderer capabilities | Implemented for review: speech and face checks and planner wording. No lip-sync claimed; mouth technique unverified. See [Phase 6](docs/ADAPTIVE-MOTION-V3-DIALOGUE.md) |
 | 7 | `feature/adaptive-motion-production` | Existing recipe, opening gates, cost and native playback/export integration | Not started |
 | 8 | `test/adaptive-motion-v3` | Comprehensive offline regression/browser/native verification; optional separately authorized artistic tests | Not started |
 

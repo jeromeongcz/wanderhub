@@ -5,6 +5,7 @@ import {MotionBudgetSummary,type MotionBudget} from './motion-planning-settings.
 import {shotMotionPlanning} from '../shared/motion-scene-planning.ts';
 import {insertState,adjustStateTiming,stateTimeline,limitedAnimationDecision,suggestStateGaps,proposalBasis,shotReviewSummary,type ProposalDiff,type ProposalStateRow} from '../shared/motion-review.ts';
 import {artworkStatusLabels} from '../shared/artwork-lifecycle.ts';
+import {speechPlanningFindings} from '../shared/speech-planning.ts';
 import {fullFrameDescriptionMax} from '../shared/sequences.ts';
 import type {CreativeConfig} from '../shared/creative.ts';
 import type {ShotSpec} from '../shared/creative-v2.ts';
@@ -48,6 +49,8 @@ export function MotionPlanningReadout({movementRepair,shot,config,projectId,envi
  const proposal=sequence&&movementRepair?.proposals.find(p=>p.sequenceId===sequence.id);
  const stale=!!proposal?.basis&&!!sequence&&proposal.basis!==proposalBasis(sequence);
  const summary=shotReviewSummary(shot,report,budget?{newImages:budget.budgetCheck?.requested??null}:null);
+ const speech=speechPlanningFindings(shot);
+ const yesNo=(v:boolean|null)=>v===null?'unknown':v?'yes':'no';
  const gaps=sequence?suggestStateGaps(sequence,report.movements.map(m=>({id:m.intentId,start:m.start,end:m.end}))):[];
  return <details className="soft-details" aria-label="Action-aware motion plan"><summary>Action-aware motion plan · {report.occurrences} state occurrences</summary>
   <p>Planning mode: {report.mode}. Recommendations are advisory; timing validity does not establish artistic motion. {report.uniqueArtwork}</p>
@@ -93,6 +96,11 @@ export function MotionPlanningReadout({movementRepair,shot,config,projectId,envi
       <details><summary>Before and after</summary><p>Before: {proposal.before}</p><p>After: {proposal.after}</p></details>
       <div className="inline"><button type="button" className="primary" disabled={stale||movementRepair.busy} onClick={()=>movementRepair.apply(sequence.id)}>Accept this movement's change</button></div>
     </div>}
+  </section>}
+  {speech.length>0&&<section aria-label="Speech and face"><h4>Speech and face</h4>
+    <p className="muted">Checks whether each speaker is visibly present while speaking. Full-frame keyframes do not move the mouth, so no lip-sync is planned or claimed.</p>
+    <ul>{speech.map(line=><li key={line.sequenceId}><strong>{line.kind==='narration'?'Narration':'Speaker '+(line.speakerId||'unassigned')}</strong> {line.start.toFixed(1)}–{line.end.toFixed(1)}s · visible: {yesNo(line.visible)} · face readable: {yesNo(line.faceVisible)} · moving: {line.movingSameSubject}
+      <ul>{line.findings.map(f=><li key={f.code}>{f.severity==='warning'?<strong>{label(f.code)}: </strong>:null}{f.detail}</li>)}</ul></li>)}</ul>
   </section>}
   {sequence&&gaps.length>0&&<section aria-label="Suggested states"><h4>Where a state may be missing</h4>
     <p className="muted">Suggested times only. You write any state; nothing is inserted automatically.</p>
