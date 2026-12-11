@@ -1781,3 +1781,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Shot Selection shows the saved opening image, a full-resolution viewer, the shot’s planned states and approval progress. The gallery interleaves saved versions and missing placeholders in timestamp order. Sequence stats show the approved and required keyframe counts for the selection. Sequence and image controls are available under Advanced frame tools in the artwork workspace.
 - The shot card owns the artwork action from opening generation through preparation, review, approval and remaining keyframes. The gallery batch action for generating all artwork was removed. Animated full-frame keyframes require opening approval in Fast and Guided modes. Guided also requires visual acceptance. Legacy layered generation keeps its existing behavior. Requests, dispatch and retries check the opening gate.
 - The targeted browser and server suite passed with 122 passes and two speech tests skipped because local voices were unavailable. The 1280px and 390px fixtures covered a 7-second shot at 0s, 2.4s and 5s, including the 1-of-3 approval count, the two eligible missing images, progressive updates and version preservation. Typecheck, production build and diff checks passed. Image generation used a simulated service. Live image generation and video rendering were outside this verification.
+
+## Scene review count and workspace filters — December 11, 2026
+
+- The scene artwork review action labels its count as unreviewed artwork. The count covers generated scene images awaiting AI review across the scene's shots.
+- Removed Sequence and Image Model filters from Motion & Animation, Audio & Effects, and Scene Preview & Approval. Artwork workspace filters remain available.
+- Typecheck and production build passed. Five targeted browser checks passed, including each workspace's filter visibility. No AI review or image generation was run.
