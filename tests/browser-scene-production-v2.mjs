@@ -225,7 +225,9 @@ test('required reference approval gates every downstream workspace and reference
 
 
 test('Across the Road preview uses planned state timestamps and keeps artwork controls beneath review',async t=>{
-  const f=await app(t),setup=await sequenceControlFixture(f,{
+  // Inspecting prompts asks ComfyUI which models it has, so this needs the mock.
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{
     prepare:false,fullFrame:true,animated:true,shotLengths:[7,2,2,1],duration:12,
   });
   const sheet=await f.get(setup.scope);

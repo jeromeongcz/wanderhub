@@ -106,7 +106,8 @@ export async function app(t,{mock,dir:given,clientOptions={},creativeAdapters}={
   const state=()=>fetch(api()+'/state').then(r=>r.json());
   const f={dir,post,state,url:()=>api().slice(0,-4),file:path=>fetch(api()+path).then(async r=>{assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());}),get:path=>fetch(api()+path).then(async r=>({status:r.status,body:await r.json()})),
     stop:async()=>{await server.close();server=null;},restart:async()=>{server=await start({port:0,dir,imagegenClient:{pollMs:30,...clientOptions},creativeAdapters});}};
-  if(mock)await post('/imagegen/settings',{url:mock.url});
+  // Never the real ComfyUI on this machine: without a mock, point at a port nothing listens on.
+  await post('/imagegen/settings',{url:mock?.url??'http://127.0.0.1:9'});
   return f;
 }
 export async function sceneFor(f,format='16:9'){
