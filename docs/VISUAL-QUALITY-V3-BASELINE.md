@@ -124,3 +124,15 @@ your separate authorization.
 - "Visible subjects" is stated once in what is dispatched; stored frame prompts and fingerprints are unchanged.
 
 Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the live comparison in section 8.
+
+## 10. Phase 2 (done)
+
+- A state can record face detail, and each subject its importance and visible action. All optional: existing plans,
+  prompts and artwork fingerprints are unchanged. Only the action reaches the image prompt. The AI planner is asked for
+  these fields and for physically visible wording; **no AI request has been made with the new schema**.
+- Plan checks, shown in Scene & Shot Planning and with frame inspection, none blocking: repeated state, facial detail in
+  a wide framing, leg action in a close-up, a named but hidden subject, two subjects in one spot. They match wording only.
+- Hidden subjects given an override were already refused; movement without any state change is already reported by
+  motion coverage.
+- Not done: a check for missing object-state changes (no reliable wording rule), and interaction target, facing, depth
+  and crowd fields (Phase 5).

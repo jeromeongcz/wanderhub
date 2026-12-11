@@ -1,3 +1,4 @@
+import {checkVisualStates} from '../../shared/visual-state-checks.ts';
 import {compileImagePrompt,migrateVisualConfig,timedPose,poseDurations,preferredShotIdentity} from '../../shared/image-generation-v2.ts';
 import {compileFullFrameVisual} from './visual-spec.mjs';
 import { plannedFrames,visualStateDescription,stateProgression,stateDirectionAt,visualStateId,ambiguousStateDirections } from '../../shared/sequences.ts';
@@ -129,6 +130,9 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
             pose:timedPose(pose,i,count,s.start,s.end).pose,perspective:s.perspective,positive:compact(fullFrameContext,s.description,s.positive,spec?.fields?.['Positive prompt'],style['Positive prompt'],s.alpha?'isolated complete subject on plain background':''),
             negative:compact(spec?.fields?.['Negative prompt'],style['Negative prompt'],s.negative),theme:visual.visualTheme,style:visual.renderingStyle,kind,role:s.kind,tags:visual.renderingStyle==='Anime'});
           const fullCompiled=config&&s.fullFrame?compileFullFrameVisual({shot,sequence:s,scene,style,visual,state:visualContext.state,stateDirection,draft,subjects:visibleSubjects.map((subject,index)=>({subject,kind:visualContext.identities[index].kind}))}):null;
+          // Weak points of the authored plan, shown with the frame they belong to.
+          if(fullCompiled)fullCompiled.compiler.reviewWarnings=[...fullCompiled.compiler.reviewWarnings,...checkVisualStates(s,{framing:compact(shot.shot,shot.composition,shot.fields?.Framing),
+            subjects:fullFrameSubjects.map(x=>({id:(x.identity??x).id,name:x.name}))}).filter(x=>x.index===(s.method==='frames'?Math.floor(i*states.length/count):0)).map(x=>x.message)];
           if(fullCompiled){const effective=fullCompiled.compiler.resolvedSpecification;visualContext.framing=effective.framing;visualContext.focus=effective.focus;visualContext.primaryConditioningId=effective.primaryConditioningId;if(effective.subjectStates?.length)visualContext.subjectStates=effective.subjectStates;}
           const prompt=config?(fullCompiled??compiled).positive:legacyPrompt,negative=config?(fullCompiled??compiled).negative:legacyNegative;
           // Preserve stored artwork fingerprints across compiler migration. Changed creative specifications still invalidate them.

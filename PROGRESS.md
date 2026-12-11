@@ -1,3 +1,7 @@
+## Visual Production Quality V3 — Phase 2 (2026-12-11)
+
+- Visual states can record face detail, subject importance and action; non-blocking plan checks appear while planning and inspecting. AI planner schema and instructions updated, not exercised against a provider. No image generated.
+
 ## Visual Production Quality V3 — Phase 1 (2026-12-11)
 
 - Character identity references are cropped from the top so the head reaches the adapter; facial characteristics come before clothing in new reference prompts; "Visible subjects" is dispatched once.
