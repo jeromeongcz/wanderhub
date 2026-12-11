@@ -169,8 +169,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [rememberedTab,setRememberedTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
   const [refineOpen,setRefineOpen]=useState(false);
   const [allRenderingStyles,setAllRenderingStyles]=useState(false);
-  const featuredStyles:RenderingStyle[]=['Photorealistic','Semi-realistic','Graphic Novel','Anime','Stylized 3D','Illustrated'];
-  const visibleRenderingStyles=[...new Set([...featuredStyles,...(visual.requiresStyleConfirmation?[]:[visual.renderingStyle])])];
+  const suggestedStyles:RenderingStyle[]=['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon'];
+  const otherSelectedStyle=!visual.requiresStyleConfirmation&&!suggestedStyles.includes(visual.renderingStyle)?visual.renderingStyle:null;
   const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void;opener?:HTMLElement|null;generationKey?:string}|null>(null);
   const generationBlockersId=useId();
   const [replacement,setReplacement]=useState<{id:string;version:number;draft:Draft|null}|null>(null);
@@ -787,12 +787,18 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <label>Visual atmosphere<input value={migrateVisualConfig(config).visualTheme} maxLength={300} onChange={e=>patch('visualTheme',e.target.value)}/></label>
           <div className="concept-block rendering-style-selector">
             <strong>Rendering Style</strong><p>Choose how your video’s artwork should look.</p>
-            {!allRenderingStyles?<SampleGrid label="Rendering Style" items={visibleRenderingStyles} art={name=>renderingStyleByName(name)!.thumbnail}
-              selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>:
+            {!allRenderingStyles?<><div className="rendering-style-suggestions">
+              <h4>Suggested rendering art styles</h4>
+              <small className="muted">Suggested for local M1 / 16 GB production. These are workflow recommendations, not measured speed or memory guarantees.</small>
+              <SampleGrid label="Rendering Style" items={suggestedStyles} art={name=>renderingStyleByName(name)!.thumbnail}
+                selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
+              </div>{otherSelectedStyle&&<div className="rendering-style-suggestions"><h4>Current selection</h4>
+                <SampleGrid label="Current rendering style" items={[otherSelectedStyle]} art={name=>renderingStyleByName(name)!.thumbnail}
+                  selected={[otherSelectedStyle]} onPick={name=>patch('renderingStyle',name)}/></div>}</>:
               ['Realistic and Cinematic','Illustration and Animation','Artistic and Specialized'].map(category=><div key={category}><h4>{category}</h4>
                 <SampleGrid label={category+' rendering styles'} items={renderingStyleRegistry.filter(s=>s.category===category).map(s=>s.name)}
                   art={name=>renderingStyleByName(name)!.thumbnail} selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/></div>)}
-            <button type="button" aria-expanded={allRenderingStyles} onClick={()=>setAllRenderingStyles(v=>!v)}>{allRenderingStyles?'Show fewer styles':'View all 18 rendering styles'}</button>
+            <button type="button" aria-expanded={allRenderingStyles} onClick={()=>setAllRenderingStyles(v=>!v)}>{allRenderingStyles?'Show suggested styles':'View all 18 rendering styles'}</button>
             {!visual.requiresStyleConfirmation&&<p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>}
             <small>Licensed visual examples. Recommended model family: {renderingStyleByName(visual.renderingStyle)?.recommendedModels.join(' or ')}. Actual results depend on the installed checkpoint and may differ from these examples. <a href="/rendering-styles/credits.html" target="_blank" rel="noreferrer">Thumbnail credits</a></small>
           </div>

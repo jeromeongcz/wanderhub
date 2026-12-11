@@ -53,6 +53,24 @@ try {
   await page.getByRole('heading',{name:'New video',exact:true}).waitFor();
   assert.equal(await page.getByLabel('Content type').inputValue(),'Original short story');
   assert.equal(await page.getByLabel('Aspect ratio').inputValue(),'16:9');
+  const styleSelector=page.locator('.rendering-style-selector');
+  const suggested=styleSelector.getByRole('group',{name:'Rendering Style',exact:true});
+  await suggested.waitFor();
+  assert.deepEqual((await suggested.getByRole('button').allTextContents()).map(x=>x.trim()),['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon']);
+  assert.ok(await suggested.locator('.sample-cover').evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width<=112)),'suggested thumbnails stay compact');
+  const initialSelected=styleSelector.locator('button[aria-pressed="true"]');
+  const initialStyle=await initialSelected.count()?await initialSelected.first().getAttribute('title'):null;
+  await styleSelector.getByRole('button',{name:'View all 18 rendering styles'}).click();
+  assert.equal(await styleSelector.locator('.sample-tile').count(),18);
+  await styleSelector.getByRole('button',{name:'Photorealistic',exact:true}).click();
+  await styleSelector.getByRole('button',{name:'Show suggested styles'}).click();
+  assert.equal(await styleSelector.getByRole('group',{name:'Current rendering style'}).getByRole('button',{name:'Photorealistic'}).getAttribute('aria-pressed'),'true');
+  if(initialStyle&&initialStyle!=='Photorealistic'){
+    await styleSelector.getByRole('button',{name:'View all 18 rendering styles'}).click();
+    await styleSelector.getByRole('button',{name:initialStyle,exact:true}).click();
+    await styleSelector.getByRole('button',{name:'Show suggested styles'}).click();
+  }
+  assert.equal(providerRequests,0,'style selection does not call an AI provider');
   await page.getByText('Full-frame shots',{exact:true}).waitFor();
   assert.equal(await page.getByLabel('Actions per shot',{exact:true}).count(),0,'retired action quota is not shown');
   assert.equal(await page.getByLabel('Production plan format').count(),0,'new projects cannot select the retired production mode');
