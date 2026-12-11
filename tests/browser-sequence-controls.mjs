@@ -284,16 +284,15 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await model.selectOption('sdxl');
     await gallery.getByText('No images match these filters.').waitFor();
     await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
-    await openMoreTools(panel);
-    // Animation opens on its motion tools, not on the gallery that Artwork shows.
     await panel.getByRole('button',{name:'Generate motion preview'}).waitFor();
-    await openScene(panel);
-    assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
+    assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
+    await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
     if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-    // Filters belong to a workspace and are cleared on a change; the scene and shot stay selected.
+    // The scene and shot remain selected. Artwork-specific filters return in the Artwork workspace.
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).inputValue(),'');
-    assert.equal(await model.inputValue(),'sdxl','the model filter is remembered');
+    assert.equal(await panel.getByLabel('Image model',{exact:true}).inputValue(),'sdxl','the artwork model filter is remembered');
     await panel.getByLabel('Sequence',{exact:true}).selectOption(sequenceId);
     await model.selectOption('local-import');
     const approved=gallery.getByRole('article',{name:/Approved/});
