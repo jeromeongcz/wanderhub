@@ -469,8 +469,10 @@ test('production sidebar receives the same movements and states as the creative 
   background.frameHint=2;
   shot.motionIntents=[{id:'approach-house',subjectId:background.subjectId,type:'environment-motion',visible:'Rain passes across the forest path.',start:0,end:shot.seconds,evidence:'Rain falls',importance:'required',actionIds:[],sequenceIds:[background.id]}];
  });
- assert.equal((await approve()).status,200);
- const saved=(await f.get(base+'/creative')).body;
+ const approved=await approve();
+ assert.equal(approved.status,200,JSON.stringify(approved.body));
+ // The approval reply is the saved plan; there is no GET route for it.
+ const saved=approved.body;
  const response=await f.get(base+'/sequences');
  assert.equal(response.status,200);
  const shot=response.body.shots[0];
