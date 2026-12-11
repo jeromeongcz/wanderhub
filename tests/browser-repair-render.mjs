@@ -23,7 +23,7 @@ function plate(index){
 test('reviewed final-state repair survives native HyperFrames export and browser scrubbing',async t=>{
   const f=await app(t),draft=forestPlan(),scene=draft.scenes[0],shot=scene.production.shots[0];
   scene.seconds=3;scene.narration='';scene.production.shots=[shot];
-  shot.seconds=3;shot.camera='Static';shot.fields={Framing:'Wide shot'};shot.motions=[];shot.dialogue=[];
+  shot.seconds=3;shot.camera='Static';shot.fields={Framing:'Wide shot'};shot.motions=[];shot.dialogue=[];shot.objectIds=[];
   const sequence={...newSequence(3),id:'repair-native-frame',fullFrame:true,subjectId:'cedar-forest',name:'Complete shot',description:'Three successive complete views',method:'frames',frameHint:3,poses:['0s - First view','1s - Second view','3s - Final view']};
   sequence.stateDirections=[{state:'Final view',change:'structural',preserve:'Keep the framing constant',visibleSubjectIds:['cedar-forest'],framing:'Static wide view',visibleText:'',foreground:'Final complete view'}];
   shot.sequences=[sequence];
@@ -31,7 +31,7 @@ test('reviewed final-state repair survives native HyperFrames export and browser
   const created=await f.post('/projects',{title:'Repair timing fixture',kind:'Folklore',format:'16:9',premise:draft.logline});
   assert.equal(created.status,201,JSON.stringify(created.body));const id=created.body.id,base='/projects/'+id;
   const post=async(path,body,status=200)=>{const r=await f.post(base+path,body);assert.equal(r.status,status,JSON.stringify(r.body));return r.body;};
-  const cfg=await post('/creative/config',{version:0,config:{...configDefault,duration:3,quality:'Draft',generation:{characterConsistency:false,environmentConsistency:false},details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
+  const cfg=await post('/creative/config',{version:0,config:{...configDefault,generation:{...configDefault.generation,characterConsistency:false,environmentConsistency:false},duration:3,quality:'Draft',generation:{characterConsistency:false,environmentConsistency:false},details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
   const saved=await post('/creative/draft',{version:cfg.version,draft});
   const repair=await post('/creative/timing-repair',{version:saved.version});assert.equal(repair.repairable,1);
   const fixed=await post('/creative/timing-repair',{version:saved.version,proposal:repair.proposal,confirm:true,selected:repair.changes.map(c=>c.id)});

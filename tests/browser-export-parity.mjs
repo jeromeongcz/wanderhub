@@ -71,7 +71,7 @@ for(const fps of [24,30]){
     console.log("PARITY",fps,JSON.stringify(rows.map(r=>[r.at,+r.matched.toFixed(2),+r.far.toFixed(2)])));
     for(const r of rows){
       // The same picture: the floor of this comparison is about 2.7 (colour conversion and scaling), so 4 leaves a margin.
-      assert.ok(r.matched<=4,`at ${r.at}s the preview differs from the export by ${r.matched.toFixed(2)} (greyscale mean, 0–255)`);
+      assert.ok(r.matched<=4,`at ${r.at}s the preview differs from the export by ${r.matched.toFixed(2)} (greyscale mean, 0–255); all samples [time, difference]: ${JSON.stringify(rows.map(x=>[x.at,+x.matched.toFixed(2)]))}`);
       // A different picture: two seconds away is clearly further than the same frame.
       assert.ok(r.far>=r.matched+.5,`at ${r.at}s the preview is no more different from a frame two seconds away (${r.far.toFixed(2)}) than from the export (${r.matched.toFixed(2)})`);
     }

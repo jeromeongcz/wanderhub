@@ -38,13 +38,15 @@ test('script approval gates navigation and remains approved after shot-only reti
   assert.ok(await page.getByRole('button',{name:'Next: Visual Identity'}).isDisabled());
   await page.getByText('Approve the script in Script Writing first.',{exact:true}).waitFor();
   const timing=page.getByRole('tab',{name:/Speech & Timing/});
-  await timing.click();
-  await page.getByRole('region',{name:'Speech and timing'}).waitFor();
-  await page.getByRole('tab',{name:/Script Writing/}).click();
+  // With nothing to correct, Speech & Timing stays closed until the script is approved.
+  assert.ok(await timing.isDisabled());
   await approve.click();
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]')).some(x=>x.textContent.includes('Visual Identity')));
   assert.equal((await f.state()).creative[id].staging.scriptApproved,true);
-  assert.ok(await page.getByRole('tab',{name:/Scene & Shot Planning/}).isEnabled());
+  // The approved script opens Visual Identity; Scene & Shot Planning waits for approved visuals.
+  const planningTab=page.getByRole('tab',{name:/Scene & Shot Planning/});
+  assert.ok(await planningTab.isDisabled());
+  assert.match(await planningTab.getAttribute('title'),/Approve the visual specifications/);
   await timing.click();
   await page.getByRole('button',{name:'Rebalance Shots in Scene'}).click();
   const dialog=page.getByRole('dialog',{name:'Rebalance timing'});
@@ -89,9 +91,8 @@ test('keeping or lengthening is offered, and lengthening asks for the script aga
   assert.equal(after.config.duration,15);
   assert.equal(after.staging.scriptApproved,false);
   assert.equal(await choice.count(),0,'nothing is left over its time');
-  const note=page.getByRole('region',{name:'Speech and timing'}).getByRole('note',{name:'Latest timing change'});
-  await note.getByText(/the video is now 15s \(was 10s\)/).waitFor();
-  assert.match(await note.innerText(),/Video lengthened[\s\S]*no AI was used/);
+  // Speech & Timing closes again once nothing is over its time; the change is still recorded.
+  assert.match(after.lastTiming.title,/Video lengthened/);
+  assert.match(after.lastTiming.detail,/the video is now 15s \(was 10s\)[\s\S]*no AI was used/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=390);
-  if(process.env.WANDERER_CHOICE_SCREENSHOT)await page.getByRole('region',{name:'Speech and timing'}).screenshot({path:process.env.WANDERER_CHOICE_SCREENSHOT+'-notice.png'});
 });
