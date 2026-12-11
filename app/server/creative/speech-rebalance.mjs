@@ -189,25 +189,39 @@ export function manualRetime(draft,targets,validate,total){
   return {draft:next,changes,unresolved:[],transfers:[]};
 }
 
-/** Give every shot enough seconds for its speech by making the video longer. No wording changes and nothing is cut. */
+/** Give every scene and shot enough seconds for its speech by making the video longer. No wording changes and nothing is cut.
+ * A scene's own speech counts, even when its shots carry no speech of their own. Each changed shot is listed once. */
 export function planLengthen(draft){
   const next=structuredClone(draft),changes=[];
   next.scenes.forEach((scene,sceneIndex)=>{
     const shots=scene.production?.shots??[];
+    const sceneSpeech=Math.ceil(sceneSpeechSeconds(scene));
     if(!shots.length){
-      // A scene without shots still grows; it must be listed, or the preview cannot show what Lengthen changes.
-      const speech=sceneSpeechSeconds(scene),to=Math.max(scene.seconds,speech);
-      if(to>scene.seconds)changes.push({sceneIndex,title:scene.title,from:scene.seconds,to,speech});
-      scene.seconds=to;
+      if(sceneSpeech>scene.seconds)changes.push({sceneIndex,title:scene.title,from:scene.seconds,to:sceneSpeech,speech:sceneSpeech});
+      scene.seconds=Math.max(scene.seconds,sceneSpeech);
       return;
     }
-    scene.production.shots=shots.map(q=>{
+    const rows=new Map();
+    let current=shots.map(q=>{
       const speech=shotSpeechSeconds(q);
       if(speech<=q.seconds)return q;
-      changes.push({sceneIndex,shotId:q.id,title:scene.title+' · '+q.title,from:q.seconds,to:speech,speech});
+      rows.set(q.id,{sceneIndex,shotId:q.id,title:scene.title+' · '+q.title,from:q.seconds,to:speech,speech});
       return resize(q,speech);
     });
-    scene.seconds=sum(scene.production.shots.map(q=>q.seconds));
+    // The scene's speech is spoken across its shots, so the shots together must be at least as long as the scene's speech.
+    const total=sum(current.map(q=>q.seconds)),target=Math.max(total,sceneSpeech);
+    if(target>total){
+      const parts=splitSeconds(current.map(q=>q.seconds),target);
+      current=current.map((q,i)=>{
+        if(parts[i]===q.seconds)return q;
+        const row=rows.get(q.id)??{sceneIndex,shotId:q.id,title:scene.title+' · '+q.title,from:q.seconds,speech:sceneSpeech};
+        rows.set(q.id,{...row,to:parts[i],speech:sceneSpeech});
+        return resize(q,parts[i]);
+      });
+    }
+    scene.production.shots=current;
+    changes.push(...rows.values());
+    scene.seconds=sum(current.map(q=>q.seconds));
   });
   return {draft:next,changes,unresolved:[],transfers:[],duration:sum(next.scenes.map(s=>s.seconds))};
 }
