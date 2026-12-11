@@ -191,7 +191,7 @@ export function ArtworkReview({projectId,scene,jobs,busy,generateBusy,pending,ve
       <p><strong>{tally(shown)}</strong></p></div>}
     <div className="artwork-review-bar" role="group" aria-label="Review">
       {showLabels&&<span className="artwork-review-bar-label">Review</span>}
-      {only!=='references'&&(scene?button('Review this scene',{scope:'scene',sceneId:scene,count:frames.filter(waiting).length},true)
+      {only!=='references'&&(scene?button('Review scene artwork · '+frames.filter(waiting).length+' unreviewed',{scope:'scene',sceneId:scene,count:frames.filter(waiting).length},true)
         :button('Review all artworks',{scope:'all',count:shown.filter(waiting).length},true))}
       {only!=='frames'&&!scene&&button('Review references',{scope:'references',count:references.filter(waiting).length})}
       {!bare&&<label className="checkline"><input type="checkbox" checked={onlyRedo} onChange={e=>setOnlyRedo(e.target.checked)}/>Show only Redo</label>}

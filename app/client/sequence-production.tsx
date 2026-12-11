@@ -722,7 +722,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         <div className="line"><div><strong>{planning.scenes.find(s=>s.id===scene)?.title??'Creative plan'}</strong><p className="muted" role="status">{scene?(planning.scenes.find(s=>s.id===scene)?.approved?'Shot plan approved':planning.scenes.find(s=>s.id===scene)?.planned?(planning.approvable?'Shot plan awaits approval in Creative Studio':'Shot plan available'):'Plan this scene in Creative Studio'):'Select a scene to view its shot plan status.'}</p></div><button type="button" disabled={!!work||!online} onClick={()=>{const index=planning.scenes.findIndex(s=>s.id===scene);onPlanShots(index>=0?index:undefined);}}> {scene?'Edit Shot Plan':'Open Scene & Shot Planning'} </button></div>
       </section>}
       {reviewOnly&&selectionControls}
-      {!reviewOnly&&view!=='Visuals'&&selectionControls}
 
       {!reviewOnly&&view==='Visuals'&&<section className="sequence-scope-card reference-selection-card" aria-label={referenceStage?'Generate references for selection':'Generate artwork for selection'}>
         <header className="selection-head">
