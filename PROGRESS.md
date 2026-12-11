@@ -1,3 +1,10 @@
+## Shot Selection V2.1 — December 11, 2026
+
+- Refined the player into a compact segmented view control, a single timeline with clickable state timestamps and scrubber, and playback controls inside the dark preview. Native motion versus still-frame labeling and regular scene preview scrubbing remain intact.
+- Organized keyframes, artwork actions, and motion review into separate sections. The preview stays sticky beside the 60% production column on desktop and stacks above it on phones. Motion status, warnings, and approval blockers now align in compact rows.
+- Added deterministic correction suggestions from planned movement or full-frame state descriptions. Users choose dependent keyframes, select suggestions, edit optional instructions, inspect the per-state text, and confirm before candidates are generated. Opening frames remain excluded from subsequent keyframe correction.
+- Typecheck, production build, desktop/mobile browser checks, motion preview controls, fixture generation eligibility, and motion approval transition passed. Tests used fixture artwork and no live image generation.
+
 ## Shot Selection V2 — December 11, 2026
 
 - Shot Selection keeps the shot header and places playback beside keyframe review on desktop. On phones, playback appears above the artwork and motion controls. Guided preflight and the Artwork & Keyframes gallery follow the selection.
