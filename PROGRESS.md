@@ -1,3 +1,10 @@
+## Regeneration Reliability V2.1 — Phase 7 verification (2026-12-11)
+
+- Added the 306 directed style changes, queued-job style change, partial-failure retry, recovery of earlier approved artwork and end-to-end Regenerate all / Update outdated at 1280 and 390 px. Coverage map: `docs/REGENERATION-VERIFICATION-V2.1.md`.
+- The matrix found a defect: reusing a photographic prompt in another style kept "manga" excluded, which blocked Anime. Fixed.
+- The export comparison now reports the difference pattern; its limit is unchanged and CI's Linux failure is not resolved.
+- Live artistic verification not performed and not authorised.
+
 ## Regeneration Reliability V2.1 — Phase 6 evidence (2026-12-11)
 
 - Inspection receipts and batch recipe comparison include the exact dispatched text. Each new version records why it was made, the version it follows and a recipe hash.
