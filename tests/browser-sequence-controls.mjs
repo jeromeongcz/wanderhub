@@ -36,7 +36,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
       await openMoreTools(panel);
       await panel.getByRole('button',{name:'Review & Approval',exact:true}).click();
-      await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+      await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
       const preview=panel.getByRole('button',{name:'Preview selected shot',exact:true});
       const approve=panel.getByRole('button',{name:'Approve selected shot',exact:true});
       await preview.click();await panel.getByRole('region',{name:'Sequence preview'}).waitFor();
@@ -116,7 +116,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
       const panel=page.getByRole('region',{name:'Automatic sequence production'});
       // Scene Production opens on the first unfinished shot (CR-011). This test checks project-wide scope, so choose All shots.
-      await panel.getByLabel('Shot',{exact:true}).selectOption('');
+      await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
       const card=panel.getByRole('region',{name:'Generate artwork for selection'});
       const generateAll=card.getByRole('button',{name:'Generate missing artwork',exact:true});
       const references=card.getByRole('button',{name:/^Generate all (\d+ )?missing references/});
@@ -130,13 +130,15 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await allDialog.getByRole('button',{name:'Cancel',exact:true}).click();
       assert.equal(mock.state.submissions,0);
       assert.equal(await page.getByLabel('Scene strip').count(),0);
-      await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+      await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
       await card.getByText('SCENE SELECTION',{exact:true}).waitFor();
-      await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+      await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
       await card.getByRole('heading',{name:setup.shot.title,exact:true}).waitFor();
+      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
       await panel.getByLabel('Sequence',{exact:true}).selectOption(setup.camera);
       assert.equal(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).isEnabled(),false);
       await card.getByText(/No images are required/).waitFor();
+      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
       await panel.getByLabel('Sequence',{exact:true}).selectOption('');
       const endpoint='/api'+setup.scope+'/production-assets';
       const shotResponse=page.waitForResponse(r=>r.url().endsWith(endpoint)&&r.request().method()==='POST');
@@ -163,7 +165,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       assert.ok(sheet.assets.some(a=>a.uses.some(u=>u.shotId===setup.shot.id)&&a.candidates.length));
       const other=sheet.assets.filter(a=>a.uses.every(u=>u.shotId!==setup.shot.id));
       assert.ok(other.length>0&&other.every(a=>!a.candidates.length));
-      await panel.getByLabel('Shot',{exact:true}).selectOption('');
+      await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
       const sceneResponse=page.waitForResponse(r=>r.url().endsWith(endpoint)&&r.request().method()==='POST');
       await card.getByRole('button',{name:'Generate missing artwork',exact:true}).click();
       await (await generationDialog(page)).getByRole('button',{name:'Confirm generation'}).click();
@@ -186,7 +188,7 @@ test('required references send the user directly to review without losing shot s
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+    await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
     await openMoreTools(panel);
     // Artwork is one page: no sub-tabs, and the artwork review sits above Scene Assets.
     assert.equal(await panel.locator('nav[aria-label="Workspace sections"]').count(),0);
@@ -206,7 +208,7 @@ test('required references send the user directly to review without losing shot s
     await required.click();
     await panel.getByText('References needed for '+setup.shot.title,{exact:true}).waitFor();
     await panel.getByRole('status').filter({hasText:/Create or choose the required references/}).waitFor();
-    assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(mock.state.submissions,0,'opening review must not start image generation');
     const workspace=panel.getByRole('region',{name:'Reference review'});
@@ -246,7 +248,7 @@ test('required references send the user directly to review without losing shot s
     await page.getByRole('dialog',{name:/review draft/}).getByRole('button',{name:'Approve this reference',exact:true}).first().click();
     await panel.getByText('References ready for '+setup.shot.title,{exact:true}).waitFor();
     await blockedGenerate.and(page.locator(':enabled')).waitFor();
-    assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     const alreadyApproved=await f.post(setup.scope+'/production-assets',{shotId:setup.shot.id,referencesOnly:true,confirm:true});
     assert.equal(alreadyApproved.status,202);
     assert.equal('id' in alreadyApproved.body,false);
@@ -285,8 +287,9 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     await openMoreTools(panel);
     await openScene(panel);
-    await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-    await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+    await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+    await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
     await panel.getByLabel('Sequence',{exact:true}).selectOption(sequenceId);
     const gallery=panel.getByRole('region',{name:'Scene Assets gallery'});
     await gallery.getByRole('button',{name:'Prepare generated frames',exact:true}).waitFor();
@@ -300,8 +303,9 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     // Animation opens on its motion tools, not on the gallery that Artwork shows.
     await panel.getByRole('button',{name:'Generate motion preview'}).waitFor();
     await openScene(panel);
-    assert.equal(await panel.getByLabel('Scene',{exact:true}).inputValue(),setup.sceneId);
-    assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
+    assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).inputValue(),sequenceId);
     assert.equal(await model.inputValue(),'sdxl');
     await model.selectOption('local-import');
@@ -391,10 +395,11 @@ test('the first history click adds earlier images while full-frame production hi
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-    await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+    await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+    await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
     const glyph=row.uses.find(u=>u.shotId===setup.shot.id).sequenceId;
     await openMoreTools(panel);
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
     await panel.getByLabel('Sequence',{exact:true}).selectOption(glyph);
     await openScene(panel);
     const assets=panel.getByRole('region',{name:'Scene Assets gallery'});
@@ -445,7 +450,7 @@ test('sequence workspace lines up with the project header and stepper',async t=>
     const page=await browser.newPage({viewport:{width:1280,height:900}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    await panel.getByLabel('Scene',{exact:true}).waitFor();
+    await page.getByRole('navigation',{name:'Scene navigator'}).waitFor();
     for(const width of [1280,820,390]){
       await page.setViewportSize({width,height:900});
       const boxes=await page.locator('.work').evaluate(work=>{
@@ -547,7 +552,7 @@ test('phone approval records the visual check for that exact version and never s
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await openMoreTools(panel);await openScene(panel);
-  await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   const gallery=panel.getByRole('region',{name:'Scene Assets gallery'}),card=gallery.getByRole('article',{name:/Draft/});
   await card.getByRole('button',{name:/View .* full size/}).click();
   const viewer=page.getByRole('dialog',{name:'Full size frame'});await viewer.waitFor();
@@ -590,7 +595,7 @@ test('finished artwork appears in the mobile gallery before the batch completes'
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     // Scene Production opens on the first unfinished shot (CR-011). This test checks the whole gallery, so choose All shots.
-    await page.getByRole('region',{name:'Automatic sequence production'}).getByLabel('Shot',{exact:true}).selectOption('');
+    await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     const gallery=page.getByRole('region',{name:'Scene Assets gallery'});
     const cards=gallery.locator('.scene-assets-grid .frame-card');
     await gallery.getByText(/No saved artwork/).waitFor();

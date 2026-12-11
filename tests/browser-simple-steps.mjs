@@ -43,7 +43,7 @@ test('scene production shows five execution workspaces and planning returns to C
   assert.equal(await jobs.evaluate(el=>el.open),false);
   // Planning is not mounted in production; the selected scene is passed by stable identity.
   assert.equal(await panel.locator('.seq-planning-editor').count(),0);
-  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await panel.getByRole('button',{name:'Edit Shot Plan',exact:true}).click();
   await page.locator('.creative-studio').waitFor();
   assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('wanderer.view.'+id+'.planSceneKey')??'null'),setup.id),'plan:'+setup.sceneId);

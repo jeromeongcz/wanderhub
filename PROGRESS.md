@@ -1,3 +1,9 @@
+## Scene Production — scene and shot sidebar (2026-12-11)
+
+- Scenes appear as cards with duration, shot count, production status and approval progress. Selecting a scene reveals its nested shot rows and their approval state. The sidebar selects scenes and shots on desktop and mobile, replacing the duplicate workspace dropdowns.
+- Sequence, action and image model controls are grouped under Selection & image options. A custom selection indicator appears when an option is active.
+- Typecheck, production build and four Chrome scenarios passed, including scene and shot selection, expandable options, and responsive layout at six widths. Two broader tests also failed on untouched main: Camera easing was unavailable and an environment-reference fixture was missing.
+
 ## Scene Production — desktop and mobile layout (2026-12-11)
 
 - The desktop workspace occupies its own column beside the scene navigator. This fixes the inherited full-width grid rule that placed the workspace underneath the navigator. The sticky navigator has a scrollable list sized to the viewport.
