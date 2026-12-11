@@ -1,3 +1,7 @@
+## Adaptive Motion V3 — Phase 6 (for review)
+
+- Speech and face checks per spoken line (speaker visibility, face readability, overlapping movement, mouth unverified), shown in the motion readout; planner wording forbids lip-sync claims. No mouth or facial animation added. Tests: 5 unit. Readout section not browser-verified.
+
 ## Adaptive Motion V3 — Phase 5 (for review)
 
 - Visual-state timeline, insert/timing/decision controls, proposal diff, stale refusal, movement-scoped AI expansion with preview and per-movement accept, local state suggestions and local replan (app/shared/motion-review.ts, scoped repair, readout). Tests: motion-review (9), motion-expansion (4), readout browser test at 1440/390 px. Gap closure: shot summary, state-by-state preview, artwork status with thumbnails, browser flow for request/preview/accept, approval withdrawal for a changed shot (draft-save path), duration/dialogue preservation. NOT verified: retime effect on approved artwork; artwork status with an approved plan; engine apply with a real provider response.
