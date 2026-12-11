@@ -1,3 +1,9 @@
+## Suggested rendering art styles — December 11, 2026
+
+- Creative Studio now proposes Anime, Graphic Novel, Semi-realistic, Stylized 3D, Painterly and 2D Cartoon for the user's M1 / 16 GB local workflow; these are advisory, not measured performance claims or automatic hardware detection.
+- Rendering-style thumbnails are more compact; all 18 styles remain accessible, and a selected non-suggested style is shown separately when collapsed. No saved configuration, checkpoint routing or artwork is automatically changed.
+- Added browser regression assertions for the six suggestions, compact tiles, all 18 options, retained non-suggested selection and zero provider calls. Local typecheck/build/browser execution unavailable in the connector session; CI verification pending. No live image generation performed.
+
 ## Shot Selection V2.1 — December 11, 2026
 
 - Refined the player into a compact segmented view control, a single timeline with clickable state timestamps and scrubber, and playback controls inside the dark preview. Native motion versus still-frame labeling and regular scene preview scrubbing remain intact.
