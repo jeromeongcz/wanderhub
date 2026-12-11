@@ -46,7 +46,7 @@ function checkSampling(s,name){
  * One generation at a time, shared with video rendering through the heavy-job lock. Results are saved as drafts;
  * nothing replaces a scene picture or enters the library until the user chooses it.
  */
-export function createImageGen({store,media,publish,lock,requirements=null,exporter=null,clientOptions={},recoverTimeoutMs=3000,progressMs=750}){
+export function createImageGen({store,media,publish,lock,requirements=null,exporter=null,clientOptions={},recoverTimeoutMs=3000,progressMs=750,assertOpeningReady=()=>{}}){
   const installer=createInstaller({publish});
   const {get,all,run,tx}=store;
   store.exec(`
@@ -610,6 +610,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
                 const workflow=buildWorkflow({checkpoint:item.checkpoint,positive:item.positive,negative:item.negative,width:item.width,height:item.height,
                   seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,reference,pose,source,denoise:item.denoise??1,verifiedCheckpoint:item.verifiedCheckpoint});
                 assertDispatchCurrent(req,item);
+                if(item.sequenceKey)assertOpeningReady(projectOf(item.sceneId).project.id,item.sequenceKey);
                 assertRequirementCurrent(item);
                 setProgress(job,total,offset,`${label} · queued in ComfyUI`);
                 run('INSERT INTO imagegen_dispatch_evidence VALUES (?,?,?,?,?,NULL)',promptId,job,i,JSON.stringify(workflow),Date.now());
@@ -961,6 +962,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         if(!existing)throw err(409,'ComfyUI already completed the last image. Recover or import its output before retrying.');
         completed.set(saved.current_index,existing.id);
       }
+    }
+    let index=0;
+    for(const item of items){
+      if(item.sequenceKey&&!completed.has(index))assertOpeningReady(projectOf(item.sceneId).project.id,item.sequenceKey);
+      index+=item.count??1;
     }
     return startJob(items,{name:saved.name.startsWith('Retry · ')?saved.name:'Retry · '+saved.name,retry:{parent:id,signature,completed,dispatchRevision:originalDispatchRevision,dispatchRevisionVersion}});
   }

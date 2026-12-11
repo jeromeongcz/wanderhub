@@ -249,7 +249,7 @@ test('V5 static visual state can remove off-screen characters and replace contra
  assert.ok(!result.assets[0].identityRefs.includes('person'));
 });
 
-test('V5 guided opening gate requires actual visual acceptance and preserves fast mode',async()=>{
+test('Full-frame opening approval applies in Fast mode and Guided adds visual acceptance',async()=>{
  const {openingGate}=await import('../app/server/sequence/opening-gate.mjs');
  const opening={fingerprint:'opening',uses:[{shotId:'shot',sequenceId:'sequence',frame:0}]};
  const dependent={fingerprint:'dependent',uses:[{shotId:'shot',sequenceId:'sequence',frame:1}]};
@@ -260,7 +260,13 @@ test('V5 guided opening gate requires actual visual acceptance and preserves fas
  loaded.visualRejected.set('opening',{status:'needs-correction'});
  assert.equal(openingGate(loaded,[dependent]).waiting.length,1);
  loaded.config.generation.productionMode='fast';
+ assert.equal(openingGate(loaded,[dependent]).waiting.length,1);
+ loaded.visualRejected.clear();
+ loaded.visualAccepted.clear();
  assert.deepEqual(openingGate(loaded,[dependent]).ready,[dependent]);
+ loaded.bindings.clear();
+ const legacy={fingerprint:'legacy',uses:[{shotId:'shot',sequenceId:'layer',frame:1}]};
+ assert.deepEqual(openingGate(loaded,[opening,legacy,dependent]).ready,[opening,legacy]);
 });
 
 test('V5 visual occurrence identity survives text edits, insertions, deletion and trimming',()=>{

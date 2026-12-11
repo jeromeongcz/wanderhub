@@ -12,7 +12,7 @@ Simple by default. Powerful when needed. Artwork and the actual video come befor
 **Gallery standard: Artwork & Keyframes.** The approved gallery layout (Scene Assets gallery in the app) is the look for every gallery:
 - Large artwork thumbnails, each with its timestamp and approval status.
 - A clearly visible scene and shot selection above the gallery.
-- One Generate All and one Generate Missing action, each with an accurate count (for example "Generate Missing Keyframes (3)").
+- Shot Selection uses one primary artwork action. Animated full-frame shots unlock Generate Missing Keyframes after opening approval. Its count and estimate use the eligible missing images.
 - Visible generation progress, and progressive display: each finished image appears as it completes.
 - Click a thumbnail for a full-size preview.
 
