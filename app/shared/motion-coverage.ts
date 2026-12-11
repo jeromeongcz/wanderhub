@@ -123,7 +123,7 @@ export function evaluateMotionCoverage(intent:Intent,sequences:Sequence[],fps=30
 
 /** Authored plan counts, not generated image counts. Keep legacy action records
  * separate from creative movement intentions and complete-shot occurrences. */
-export function shotMotionSummary(shots:import('./creative-v2.ts').ShotSpec[]){
+export function shotMotionSummary(shots:Pick<import('./creative-v2.ts').ShotSpec,'sequences'|'motionIntents'>[]){
   const sequences=shots.flatMap(shot=>shot.sequences??[]);
   const actions=sequences.flatMap(sequence=>sequence.actions??[]);
   const fullFrames=sequences.filter(s=>s.fullFrame&&s.kind==='background');
@@ -133,7 +133,7 @@ export function shotMotionSummary(shots:import('./creative-v2.ts').ShotSpec[]){
   return {sequences:sequences.length,movements:shots.reduce((n,s)=>n+(s.motionIntents?.length??0),0),actions:actions.length,fullFrameStates,actionStates,fullFrame:fullFrames.length>0,animated,
     still:fullFrames.length>0&&fullFrames.every(s=>s.method==='static')};
 }
-export function motionSummaryLabel(shots:import('./creative-v2.ts').ShotSpec[]){
+export function motionSummaryLabel(shots:Pick<import('./creative-v2.ts').ShotSpec,'sequences'|'motionIntents'>[]){
   const s=shotMotionSummary(shots);
   const legacy=s.actions+' action'+(s.actions===1?'':'s')+' · '+s.actionStates+' action state'+(s.actionStates===1?'':'s');
   if(!s.fullFrame&&!s.movements)return legacy;
