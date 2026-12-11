@@ -35,7 +35,7 @@ function ResultsDialog({title,items,blocked,pending,onRegenerate,onClose}:{title
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const sorted=[...items].sort((a,b)=>Number(a.review?.verdict==='usable')-Number(b.review?.verdict==='usable'));
-  return <dialog ref={ref} className="artwork-results" aria-labelledby="artwork-results-title" onCancel={e=>{e.preventDefault();onClose();}}>
+  return <dialog ref={ref} className="artwork-results" aria-labelledby="artwork-results-title" onCancel={e=>{e.preventDefault();if(e.target===e.currentTarget)onClose();}}>
     <div className="dialog-title"><h2 id="artwork-results-title">{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
     <div className="artwork-results-body">{sorted.map(item=>{
       const review=item.review!,followed=review.followedPrompt&&followedText[review.followedPrompt];
@@ -63,7 +63,7 @@ function ResultsDialog({title,items,blocked,pending,onRegenerate,onClose}:{title
 function RegenerateDialog({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
-  return createPortal(<dialog ref={ref} className="artwork-results regenerate-dialog" aria-label={'Regenerate '+title} onCancel={e=>{e.preventDefault();onClose();}}>
+  return createPortal(<dialog ref={ref} className="artwork-results regenerate-dialog" aria-label={'Regenerate '+title} onCancel={e=>{e.preventDefault();if(e.target===e.currentTarget)onClose();}}>
     <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
     <div className="artwork-results-body">{children}</div>
   </dialog>,document.body);
@@ -104,7 +104,7 @@ export function useSavedReviews(projectId:string,jobs:Job[],enabled:boolean){
 }
 
 /** The AI review of one saved picture version, where the picture is. Nothing is sent without the confirmation. */
-export function AiAssessment({saved,item,busy,generateBusy,pending,inspector,context}:{context?:ReactNode;saved:ReturnType<typeof useSavedReviews>;item:Omit<ReviewItem,'review'>&{resultId:string};busy:boolean;generateBusy:boolean;pending?:string;inspector:(suggestion:{positive:string;negative?:string},done:()=>void)=>ReactNode}){
+export function AiAssessment({saved,item,busy,generateBusy,pending,inspector,context,ownDialog}:{context?:ReactNode;/** The inspector opens its own dialog, so it is not wrapped in another one. */ownDialog?:boolean;saved:ReturnType<typeof useSavedReviews>;item:Omit<ReviewItem,'review'>&{resultId:string};busy:boolean;generateBusy:boolean;pending?:string;inspector:(suggestion:{positive:string;negative?:string},done:()=>void)=>ReactNode}){
   const [confirming,setConfirming]=useState(false),[viewing,setViewing]=useState(false),[regenerate,setRegenerate]=useState(false);
   const [error,setError]=useState(''),[starting,setStarting]=useState(false),[showAi,setShowAi]=useState(false);
   const route=saved.data?.route??null;
@@ -134,8 +134,8 @@ export function AiAssessment({saved,item,busy,generateBusy,pending,inspector,con
     {(error||saved.error)&&<p role="alert" className="error">{error||saved.error}</p>}
     </div>
     </Popup>}
-    {regenerate&&review?.verdict==='redo'&&<RegenerateDialog title={labelOf({...item,review})} onClose={()=>setRegenerate(false)}>
-      {inspector({positive:review.prompt,...(review.negative?{negative:review.negative}:{})},()=>setRegenerate(false))}</RegenerateDialog>}
+    {regenerate&&review?.verdict==='redo'&&(ownDialog?inspector({positive:review.prompt,...(review.negative?{negative:review.negative}:{})},()=>setRegenerate(false)):<RegenerateDialog title={labelOf({...item,review})} onClose={()=>setRegenerate(false)}>
+      {inspector({positive:review.prompt,...(review.negative?{negative:review.negative}:{})},()=>setRegenerate(false))}</RegenerateDialog>)}
     {viewing&&review&&createPortal(<ResultsDialog title="Review result" items={[{...item,review}]} blocked={regenerateBlocked} pending={new Map(pending?[[targetOf(item),pending]]:[])} onClose={()=>setViewing(false)}
       onRegenerate={()=>{setViewing(false);setRegenerate(true);}}/>,document.body)}
     {confirming&&route&&createPortal(<ComputeConfirmDialog ai title="Send this picture for review?" confirm="Send for review" lines={reviewConfirmLines(1,route)} onCancel={()=>setConfirming(false)} onConfirm={()=>void send()}/>,document.body)}
