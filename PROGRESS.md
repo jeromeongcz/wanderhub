@@ -1,3 +1,7 @@
+## Adaptive Motion V3 — Phase 7 (offline part)
+
+- Export timing checks for planned states at 24/30 fps across benchmark scenarios; cost per accepted image that reports unknown without measurements. Full unit suite 875 pass, 0 fail. Live export, measured cost, M1 resources and opening-gate interaction not verified.
+
 ## Adaptive Motion V3 — Phase 6 (for review)
 
 - Speech and face checks per spoken line (speaker visibility, face readability, overlapping movement, mouth unverified), shown in the motion readout; planner wording forbids lip-sync claims. No mouth or facial animation added. Tests: 5 unit. Readout section not browser-verified.
