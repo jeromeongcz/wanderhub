@@ -1,3 +1,5 @@
+import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
+import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
 import {compileReferencePrompt} from '../../shared/reference-prompt.ts';
@@ -285,6 +287,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       if(item.requirementId){
         const r=requirements.one(item.requirementId),built=requirementPrompt(r,picked.id,project);
         if(!item.positiveExplicit)item.positive=built.positive;
+        item.manualPrompt=!!r.prompt;
         if(!item.negativeExplicit)item.negative=built.negative;
         item.compiler=built.compiler;item.identityRevision=r.identityRevision;item.warnings??=[];
         const notes=[built.compiler.omitted.length&&!item.positiveExplicit?'Left out of the prompt: '+built.compiler.omitted.join(', ')+'.':null,
@@ -297,6 +300,15 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       if(item.fullFrame&&item.compiler?.resolvedSpecification){
         const formatted=formatCheckpointPrompt(item.positive,{model:picked.id,renderingStyle:item.renderingStyle,explicit:item.positiveExplicit===true,prioritizeSubject:item.fullFrame===true,fragments:item.compiler.resolvedSpecification.fragments});
         item.positive=formatted.positive;item.compiler={...item.compiler,checkpointStrategy:formatted.strategy,budgetEvidence:promptBudgetEvidence(item.positive,item.negative,{checkpoint:item.checkpoint,explicit:item.positiveExplicit===true})};
+      }
+      // The project style is protected: corrections, reused settings and hand-written prompts cannot drop or replace it.
+      // The editable prompt stays as written; the guided text is what ComfyUI receives.
+      delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;
+      if(config){
+        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true||item.manualPrompt===true});
+        item.dispatchPositive=guarded.positive;item.dispatchNegative=guarded.negative;
+        item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle).positive;
+        for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
       }
       item.warnings??=[];if(item.compiler?.budgetEvidence?.overConservativeBudget)item.warnings.push('Explicit prompt exceeds the conservative automatic budget; exact encoder token counts are unverified.');if(picked.warning&&!item.warnings.includes(picked.warning))item.warnings.push(picked.warning);item.inspectionPolicy=visual.generation.inspection?'standard':'technical-only';
       if(item.reference){
@@ -510,7 +522,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const label=item.label??models[item.model]?.label??item.model;
     const evidence=get('SELECT workflow,accepted FROM imagegen_dispatch_evidence WHERE prompt_id=? AND job_id=?',promptId,job);
     const meta={fullFrame:item.fullFrame===true,visualStateId:item.visualStateId??null,visualRequirementFingerprint:item.sequenceKey??null,recipeFingerprint:evidence?.accepted?createHash('sha256').update(evidence.workflow).digest('hex'):null,actualReferenceDependencies:[item.reference,item.reference?.styleReference].filter(r=>r?.asset).map(r=>({libraryId:r.libraryId??null,asset:r.asset})),continuityDecision:item.continuityDecision??null,dispatchedWorkflow:evidence?.accepted?JSON.parse(evidence.workflow):null,dispatchEvidence:evidence?.accepted?'confirmed':evidence?'submission-unconfirmed':'not-recorded',visualTheme:item.visualTheme??null,requestedCheckpoint:item.requestedCheckpoint??null,actualCheckpoint:item.checkpoint,requestedRenderingStyle:item.renderingStyle,effectiveRenderingStyle:item.renderingStyle,renderingStyleRegistryVersion,stylePrompt:renderingStyleByName(item.renderingStyle)?.positive??null,negativeStylePrompt:renderingStyleByName(item.renderingStyle)?.negative??null,referenceSelection:item.referenceSelection??null,visualContext:item.visualContext??null,identityRevision:item.identityRevision,styleRevision:item.styleRevision,referenceDependencies:item.referenceDependencies??null,effectiveSettings:item.effectiveSettings,checkpoint:item.checkpoint,renderingStyle:item.renderingStyle,method:item.method,routing:item.routing,denoise:item.denoise,reference:item.reference,source:item.source,compositionReference:item.compositionReference??null,pose:item.pose,inspectionPolicy:item.inspectionPolicy,compiler:item.compiler,inspection,version:2,model:item.model,label,kind:item.kind,quality:item.quality,seed,width:info.width,height:info.height,steps:item.steps,cfg:item.cfg,
-      sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
+      sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,dispatchedPositive:item.dispatchPositive??item.positive,dispatchedNegative:item.dispatchNegative??item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
       name:item.name,...(item.sequenceKey?{sequenceKey:item.sequenceKey,frameBaseKey:item.frameBaseKey,needsAlpha:item.transparent}:{}),
       ...(item.actionId?{actionId:item.actionId,actionFrame:item.actionFrame,actionRequirementId:item.actionRequirementId}:{}),
       flags:[...(item.warnings??[]),...inspection.warnings],
@@ -607,7 +619,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
                   source={filename:await comfy.uploadReference(await readFile(join(media,asset)),mime,'wanderer-source-'+promptId+'.'+ext,controller.signal)};
                   if(mask)source.mask=await comfy.uploadReference(await readFile(join(media,mask)), 'image/png','wanderer-mask-'+promptId+'.png',controller.signal);
                 }
-                const workflow=buildWorkflow({checkpoint:item.checkpoint,positive:item.positive,negative:item.negative,width:item.width,height:item.height,
+                const workflow=buildWorkflow({checkpoint:item.checkpoint,positive:item.dispatchPositive??item.positive,negative:item.dispatchNegative??item.negative,width:item.width,height:item.height,
                   seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,reference,pose,source,denoise:item.denoise??1,verifiedCheckpoint:item.verifiedCheckpoint});
                 assertDispatchCurrent(req,item);
                 if(item.sequenceKey)assertOpeningReady(projectOf(item.sceneId).project.id,item.sequenceKey);
