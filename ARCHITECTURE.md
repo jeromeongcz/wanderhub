@@ -48,3 +48,7 @@ Actual ComfyUI capabilities, model conditioning fidelity, exact tokenizer usage,
 ## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
 
 Research & Ideas offers optional Motion & Animation preferences in the existing versioned creative configuration. They guide future scene/shot/movement planning requests while preserving advanced text and existing scripts, scene approvals and artwork. Image quality and state planning remain distinct. A read-only saved-artwork budget check reuses the existing planner before approval; generation remains approval-gated. Adaptive state-count policy is deferred to Phase 2. See [implementation, precedence and verification](docs/ADAPTIVE-MOTION-V3-SETTINGS.md).
+
+## Adaptive Motion V3 — Phase 2 advisory policy (2026-12-11)
+
+The shared [motion-planning policy](docs/ADAPTIVE-MOTION-V3-POLICY.md) recommends meaningful ranges/phases using explicit movement context, current native capabilities, timing capacity and planner-supplied reuse/budget evidence. Desired coverage, feasibility, cost and artistic review remain separate. The policy is not yet called by scene planning, generation or approval; integration is Phase 3. No existing project is rewritten.
