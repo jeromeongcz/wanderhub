@@ -89,8 +89,9 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     const prep=await f.post(setup.scope+'/prepare',{shotId:setup.shot.id});
     assert.equal(prep.status,202,JSON.stringify(prep.body));
     await until(async()=>(await job(f,prep.body.id))?.state==='completed','Prepare both keyframes',30000);
-    const approval=await f.post(setup.scope+'/approve-frames',{shotId:setup.shot.id});
-    assert.equal(approval.status,200,JSON.stringify(approval.body));
+    for(const key of keys.slice(1)){
+      await gallery.locator('#gallery-frame-'+key).getByRole('button',{name:'Approve',exact:true}).click();
+    }
     await action('Artwork Complete').waitFor();
     const after=await saved();
     assert.equal(after[0].binding.original_id,openingId);
