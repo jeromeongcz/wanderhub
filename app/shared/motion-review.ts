@@ -119,3 +119,31 @@ export function suggestStateGaps(sequence:Sequence,intervals:{id:string;start:nu
   }
   return out;
 }
+
+/** One row per state in a proposal, before and after, with the time each state moves from and to. */
+export type ProposalStateRow={stateId:string;status:'added'|'removed'|'retimed'|'reworded'|'unchanged';fromAt:number|null;toAt:number|null;description:string};
+export function proposalStateRows(before:Sequence,after:Sequence):ProposalStateRow[]{
+  const old=new Map(stateProgression(before).map((s,i)=>[visualStateId(before,i),s]));
+  const next=new Map(stateProgression(after).map((s,i)=>[visualStateId(after,i),s]));
+  const rows:ProposalStateRow[]=[];
+  for(const [id,s] of next){
+    const prior=old.get(id);
+    const status:ProposalStateRow['status']=!prior?'added':prior.state!==s.state?'reworded':prior.at!==s.at?'retimed':'unchanged';
+    rows.push({stateId:id,status,fromAt:prior?.at??null,toAt:s.at??null,description:s.state});
+  }
+  for(const [id,s] of old)if(!next.has(id))rows.push({stateId:id,status:'removed',fromAt:s.at??null,toAt:null,description:s.state});
+  return rows.sort((a,b)=>(a.toAt??a.fromAt??0)-(b.toAt??b.fromAt??0));
+}
+
+/** The shot summary shown above the movement details. Artwork cost stays unknown until a saved-artwork check has run. */
+export type ShotReviewSummary={seconds:number;movements:{id:string;visible:string;start:number;end:number;complexity:string;advisory:string;findings:number}[];
+  plannedStates:number;findings:number;artwork:{newImages:number|null;status:'unknown'|'checked'}};
+export function shotReviewSummary(shot:{seconds:number;motionIntents?:{id:string;visible:string;start:number;end:number;planning?:{complexity?:string}}[]},report:{occurrences:number;movements:{intentId:string;recommendation:{desiredRange?:{min:number;max:number}|null};coverage:{findings:unknown[]}}[];checks:unknown[]},budget?:{requested?:number;newImages?:number|null}|null):ShotReviewSummary{
+  const intents=new Map((shot.motionIntents??[]).map(m=>[m.id,m]));
+  return {seconds:shot.seconds,plannedStates:report.occurrences,
+    movements:report.movements.map(m=>{const intent=intents.get(m.intentId);const range=m.recommendation.desiredRange;
+      return {id:m.intentId,visible:intent?.visible??m.intentId,start:intent?.start??0,end:intent?.end??0,complexity:intent?.planning?.complexity??'unspecified',
+        advisory:range?`${range.min}–${range.max} states (advisory)`:'no advisory range',findings:m.coverage.findings.length};}),
+    findings:report.checks.length+report.movements.reduce((n,m)=>n+m.coverage.findings.length,0),
+    artwork:budget&&typeof budget.newImages==='number'?{newImages:budget.newImages,status:'checked'}:{newImages:null,status:'unknown'}};
+}

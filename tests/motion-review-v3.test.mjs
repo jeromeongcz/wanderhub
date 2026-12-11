@@ -101,3 +101,39 @@ test('a long gap inside a movement is suggested as a time only, never as written
   assert.deepEqual(suggestStateGaps(sequence,[{id:'short',start:2.9,end:3.4}]),[],'a movement too short to need a state gets no suggestion');
   assert.deepEqual(suggestStateGaps({...sequence,method:'static'},[{id:'step',start:0,end:4}]),[],'still sequences are never suggested states');
 });
+
+test('each proposed state reports its added, retimed or reworded status with the times it moves between',async()=>{
+  const {proposalStateRows} = await import('../app/shared/motion-review.ts');
+  const before=walk();
+  const after=insertState(before,{at:1,description:'Mateo lifts a foot'}).sequence;
+  const rows=proposalStateRows(before,after);
+  assert.deepEqual(rows.map(r=>[r.status,r.toAt]),[['unchanged',0],['added',1],['unchanged',2],['unchanged',3.5]]);
+  const retimed=proposalStateRows(before,adjustStateTiming(before,'middle',2.8));
+  assert.deepEqual(retimed.find(r=>r.stateId==='middle'),{stateId:'middle',status:'retimed',fromAt:2,toAt:2.8,description:'Mateo takes a step'});
+  const removed=proposalStateRows(after,before).find(r=>r.status==='removed');
+  assert.equal(removed.description,'Mateo lifts a foot');
+});
+
+test('the shot summary gives duration, movements, advisory range, findings and an unknown artwork cost until checked',async()=>{
+  const {shotReviewSummary} = await import('../app/shared/motion-review.ts');
+  const shot={seconds:4,motionIntents:[{id:'step',visible:'takes a step',start:1,end:3.4,planning:{complexity:'moderate'}}]};
+  const report={occurrences:3,checks:[{message:'x'}],movements:[{intentId:'step',recommendation:{desiredRange:{min:4,max:6}},coverage:{findings:[{code:'a'}]}}]};
+  const unknown=shotReviewSummary(shot,report,null);
+  assert.equal(unknown.seconds,4);assert.equal(unknown.plannedStates,3);assert.equal(unknown.findings,2);
+  assert.deepEqual(unknown.movements[0],{id:'step',visible:'takes a step',start:1,end:3.4,complexity:'moderate',advisory:'4–6 states (advisory)',findings:1});
+  assert.deepEqual(unknown.artwork,{newImages:null,status:'unknown'});
+  assert.deepEqual(shotReviewSummary(shot,report,{newImages:2}).artwork,{newImages:2,status:'checked'});
+});
+
+test('a recorded limited-animation decision leaves the technical status of the movement unchanged',async()=>{
+  const {shotMotionPlanning} = await import('../app/shared/motion-scene-planning.ts');
+  const {compile,config:cfg} = await import('./fixtures/adaptive-motion-scene.mjs').then(m=>({compile:m.compile,config:m.config}));
+  const {fixture} = await import('./fixtures/adaptive-motion-scene.mjs');
+  const draft=compile(fixture());
+  const shot=draft.scenes[0].production.shots[0];
+  const before=shotMotionPlanning(shot,cfg);
+  const decided={...shot,planningReview:limitedAnimationDecision({decision:'limited',reason:'A still reads as a pause.'})};
+  const after=shotMotionPlanning(decided,cfg);
+  assert.deepEqual(after.movements.map(m=>m.technicalCoverage),before.movements.map(m=>m.technicalCoverage));
+  assert.match(after.planningReview,/records a review decision only/);
+});

@@ -26,11 +26,20 @@ Every edit goes through the shot editor's existing change path, so it is an unsa
 - **Local state suggestions.** The readout lists where a state may be missing: a gap inside a movement longer than the advisory hold threshold. Only a time is suggested, with a button that fills the insert time. The description is written by the person. No filler state is produced.
 - **Replan.** The readout has a "Recalculate this movement's advisory plan" control. It recalculates the local recommendation from the current shot and changes nothing. It is a refresh, not a new planner.
 
-## Still not verified or not built
+## Gap closure (second continuation)
 
-- **Browser flow for expansion.** The request dialog, preview and accept controls are typechecked and built, but no browser test drives them. An earlier browser test was removed because the saved-proposal load path it needs (the repair scope check) is conditional and I did not verify the route to it. A manual check in Creative Studio is still needed.
-- **Artwork cost and approval invalidation** after an applied expansion are **not verified** through the artwork pipeline. The proposal reports new states and marks compatibility unknown; whether unchanged frames keep their saved artwork depends on existing fingerprints, which were not exercised here. The provider was never called, so no live proposal exists to test against.
-- **Engine-level stale and apply tests** need a provider stub the engine does not currently accept. The stale check is covered as a pure function, and the apply path is covered by reading the code.
+- **Shot summary**: seconds, planned state occurrences, movements with complexity, advisory range and findings, and the artwork cost. The cost reads `unknown` until the saved-artwork check has run, then shows the shot's new-image count from that check.
+- **Preview by state**: every state in a proposal, with its status (added, removed, retimed, reworded, unchanged) and the times it moves between. It names how many changed states need review and states that other shots are not changed by the movement.
+- **Artwork status and thumbnails** in the timeline, from the saved sequence sheet. The status is loaded on request and is refused, with the server's reason, when the plan is not approved.
+- **Preservation, tested**: an applied expansion keeps the shot's duration, dialogue and other fields, and every other shot, unchanged. A recorded decision leaves the movement's technical status unchanged.
+- **Approval integrity, tested through the draft save that apply uses**: changing one shot withdraws only that shot's approved artwork. The other shot keeps its approval.
+- **Browser flow**: `tests/browser-motion-expansion.mjs` drives request, preview and accept at 1440 and 390 px with the provider mocked at the HTTP layer. It also checks the refused artwork status message.
+
+## Still not verified
+
+- **Retiming an approved state.** The fixture that could approve a frames movement fails to approve, so a retime's effect on saved artwork is not measured. Whether an unchanged picture stays compatible after a retime is unknown.
+- **Artwork status with an approved plan.** The status view was checked only in its refused case.
+- **Engine-level apply with a real provider response.** No provider is called or stubbed; the apply path is covered by reading the code and by the draft-save test.
 
 ## Verification
 

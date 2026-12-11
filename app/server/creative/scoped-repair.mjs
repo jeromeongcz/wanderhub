@@ -6,7 +6,7 @@ import {validateShot} from './production.mjs';
 import {creativeTextSafetyMax,creativeTextProblem} from '../../shared/creative-text.ts';
 import {evaluateMotionAtExportRates,missingMotionSequence} from '../../shared/motion-coverage.ts';
 import {stateProgression,stateDirectionAt,visualStateId,fullFrameDescriptionMax} from '../../shared/sequences.ts';
-import {proposalDiff,proposalBasis} from '../../shared/motion-review.ts';
+import {proposalDiff,proposalBasis,proposalStateRows} from '../../shared/motion-review.ts';
 import {randomUUID} from 'node:crypto';
 import {canProposeSequenceRepair as canRepair,sequenceMethodCapability} from '../../shared/production-capabilities.ts';
 import {motionTypes} from '../../shared/motion-intent.ts';
@@ -205,7 +205,7 @@ export function scopedRepair(draft,ids,priorRejections=[],config={},sequenceIds=
           patches.set(id,proposed);
           if(newIntent)movementPatches.set(id,newIntent);
           const display=stateProgression(proposed).map(s=>({at:s.at,description:s.state}));
-          changes.push({sequenceId:id,title:old.name,from:old.method,to:'frames',basis:proposalBasis(old),diff:proposalDiff(old,proposed),before:old.method==='static'?'0s: '+old.description:old.poses.join(' | '),after:proposed.poses.join(' | '),...(newIntent?{newIntent}:{}),notes,actions:[{title:'Complete shot progression',type:'visual states',states:display}]});
+          changes.push({sequenceId:id,title:old.name,from:old.method,to:'frames',basis:proposalBasis(old),diff:proposalDiff(old,proposed),rows:proposalStateRows(old,proposed),before:old.method==='static'?'0s: '+old.description:old.poses.join(' | '),after:proposed.poses.join(' | '),...(newIntent?{newIntent}:{}),notes,actions:[{title:'Complete shot progression',type:'visual states',states:display}]});
           continue;
         }
         if(!Array.isArray(r.actions)||r.actions.length!==old.actions.length)fail(422,'The provider omitted authored actions.');
@@ -237,7 +237,7 @@ export function scopedRepair(draft,ids,priorRejections=[],config={},sequenceIds=
         if(!editable&&effectKind(proposed)!==(r.effect==='particles'?'embers':r.effect==='lighting'?'light':r.effect))
           fail(422,'The authored effect directions do not resolve to the proposed native effect. Keep this motion for manual review.');
         patches.set(old.id,proposed);
-        changes.push({sequenceId:old.id,title:old.name,from:old.method,to:r.method,basis:proposalBasis(old),diff:proposalDiff(old,proposed),
+        changes.push({sequenceId:old.id,title:old.name,from:old.method,to:r.method,basis:proposalBasis(old),diff:proposalDiff(old,proposed),rows:proposalStateRows(old,proposed),
           before:old.action,after:proposed.action,actions:actions.map(a=>({title:a.name,type:a.motionType,states:a.visualStates?.map(v=>({at:v.at,description:v.description}))??[]}))});
       }catch(error){
         if(!(error instanceof CreativeError))throw error;

@@ -62,3 +62,15 @@ test('a proposal made for an older sequence is stale once the sequence changes',
   assert.equal(isStaleProposal({basis:change.basis},edited),true);
   assert.equal(visualStateId(seq,0)!==undefined,true);
 });
+
+test('an applied expansion keeps the shot duration, narration, dialogue and every other shot unchanged',()=>{
+  const {draft,shot,seq}=scene();
+  const shotBefore=structuredClone(shot);
+  const otherShots=draft.scenes.flatMap(s=>s.production.shots).filter(q=>q.id!==shot.id).map(q=>structuredClone(q));
+  const out=scopedRepair(draft,[shot.id],[],config,[seq.id]).apply({replacements:[replacement(seq,shot,{at:1.2,description:'Mateo lifts his left foot',visibleSubjectIds:[shot.characterIds[0]],preserve:'same'})]});
+  const shotAfter=out.draft.scenes.flatMap(s=>s.production.shots).find(q=>q.id===shot.id);
+  assert.equal(shotAfter.seconds,shotBefore.seconds,'authored duration is kept');
+  assert.deepEqual(shotAfter.dialogue,shotBefore.dialogue,'dialogue is kept verbatim');
+  assert.deepEqual(shotAfter.fields,shotBefore.fields,'narration and other fields are kept verbatim');
+  for(const other of otherShots)assert.deepEqual(out.draft.scenes.flatMap(s=>s.production.shots).find(q=>q.id===other.id),other,'other shots are unchanged');
+});
