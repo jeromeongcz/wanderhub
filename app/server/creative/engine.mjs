@@ -1,3 +1,4 @@
+import {withStyle,withoutStyle} from './style-directive.mjs';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
 import {confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
@@ -733,7 +734,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(spec.context&&hash(projectContext(p,seriesContext(p)))!==spec.context)throw conflict();
     const currentFingerprint=hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
     const legacyFingerprint=stageScene&&hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)]);
-    if(currentFingerprint!==row.fingerprint&&legacyFingerprint!==row.fingerprint&&p.updated>row.created)
+    const unstyledFingerprint=hash([spec.stage?'creative-staged-v4:'+spec.stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,withoutStyle(prompt)]);
+    if(currentFingerprint!==row.fingerprint&&legacyFingerprint!==row.fingerprint&&unstyledFingerprint!==row.fingerprint&&p.updated>row.created)
       throw error(409,'The project or creative brief changed since this response. Keep the current draft and start a new request.');
     const raw=decodePlan(body.candidate===undefined?row.result:body.candidate);
     if(!isObject(raw)||stringify(raw).length>600_000)throw error(400,'Enter a structured plan under 600,000 characters.');
@@ -864,14 +866,16 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const continuity=seriesContext(p);
-    const prompt=stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?.prompt??(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const prompt=stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     if(Buffer.byteLength(prompt)>28_000)throw error(400,'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
     const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
+    // Answers saved before the style directive existed are still reusable, with no new AI request.
+    const unstyledKey=stage?hash(['creative-staged-v4:'+stage,id,route,withoutStyle(prompt)]):null;
     const legacyKey=stageScene&&(expectedFingerprint||body.reuseSaved===true)
       ?hash(['creative-staged-v4:scene-shots',id,route,legacyScenePlanningPrompt(c.draft,stageScene,p,c.config)])
       :null;
-    if(expectedFingerprint&&expectedFingerprint!==key&&expectedFingerprint!==legacyKey)
+    if(expectedFingerprint&&expectedFingerprint!==key&&expectedFingerprint!==legacyKey&&expectedFingerprint!==unstyledKey)
       throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
@@ -879,7 +883,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
       const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)
-        ??(legacyKey?get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',legacyKey,id,stage):null);
+        ??(legacyKey?get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',legacyKey,id,stage):null)
+        ??get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',unstyledKey,id,stage);
       if(!saved)throw error(404,'No compatible saved response was found. No AI request was sent.');
       const draft=compileStage(saved.result,c,stageScene);
       tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return {cached:true,...(repairNotes.length?{repairs:[...repairNotes]}:{})};

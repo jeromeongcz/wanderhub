@@ -9,7 +9,8 @@ import {styles,compileFor,priorityStyles} from '../benchmarks/rendering-style-v2
 import {renderingStyleByName} from '../app/shared/rendering-styles.ts';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {buildPrompt} from '../app/server/creative/schema.mjs';
-import {narrativePrompt,missingNarrativePrompt,scenePlanningPrompt} from '../app/server/creative/staged.mjs';
+import {narrativePrompt,missingNarrativePrompt,scenePlanningPrompt,compileNarrative} from '../app/server/creative/staged.mjs';
+import {styleDirective,alignArtFields,withoutStyle} from '../app/server/creative/style-directive.mjs';
 
 const technique=style=>renderingStyleByName(style);
 const firstPhrase=style=>technique(style).positive.split(',')[0];
@@ -60,7 +61,42 @@ const carries=name=>styles.every(style=>planning[name](style).includes(firstPhra
 
 test('the full creative plan request carries the style guidance for all 18 styles',()=>assert.ok(carries('creative plan')));
 for(const name of ['script','missing script','scene shots'])
-  test('gap (Phase 1): the '+name+' request carries the selected style guidance',{todo:'the request omits the registry guidance'},()=>assert.ok(carries(name)));
+  test('the '+name+' request carries the selected style guidance for all 18 styles',()=>assert.ok(carries(name)));
+
+test('every planning request states technique, exclusions and theme first, and keeps its data last',()=>{
+  for(const style of styles)for(const [name,build] of Object.entries(planning)){
+    const prompt=build(style);
+    assert.ok(prompt.startsWith('Rendering technique chosen by the user (authoritative): '+style+'. '),name+' '+style);
+    assert.ok(prompt.includes('Avoid: '+technique(style).negative),name+' '+style);
+  }
+  const themed=narrativePrompt(project,{...config('Anime'),visualTheme:'quiet unease'},null,null);
+  assert.match(themed,/the visual theme is: quiet unease/);
+  assert.equal(JSON.parse(themed.slice(themed.lastIndexOf('\n')+1)).duration,8);
+});
+
+test('a project with no chosen style is not told one, and its art direction is left as proposed',()=>{
+  for(const unchosen of [{...configDefault,renderingStyle:undefined,style:'Neon noir'},{...configDefault,renderingStyle:undefined,style:'AI decides'}]){
+    assert.equal(styleDirective(unchosen),'');
+    assert.deepEqual(alignArtFields({'Art style':'painted watercolor'},unchosen),{'Art style':'painted watercolor'});
+  }
+});
+
+test('AI-proposed art direction cannot swap in another technique, and the narrative is untouched',()=>{
+  const proposed={'Art style':'photorealistic cinema','Positive prompt':'live-action photograph, 35mm','Color palette':'teal and amber','Shading technique':'soft cel shading, no photographs'};
+  assert.deepEqual(alignArtFields(proposed,config('Anime')),{'Art style':'Anime','Color palette':'teal and amber','Shading technique':'soft cel shading, no photographs'});
+  assert.deepEqual(alignArtFields(proposed,config('Photorealistic')),proposed);
+  const narrative={title:'Forest',logline:'L',storyArc:'A',script:[],characters:[],environments:[{name:'Road',description:'A road.'}],props:[],artDirection:{fields:{'Art style':'anime'}},
+    scenes:[{title:'Road',seconds:8,beat:'B',narration:'A photograph falls.',dialogue:[],characters:[],environment:'Road',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Rain',sourceIds:[]}]};
+  const compiled=compileNarrative(narrative,{scenes:[],characters:[],environments:[],props:[]},project,config('Watercolor'),'p');
+  assert.equal(compiled.artDirection.fields['Art style'],'Watercolor');
+  assert.equal(compiled.scenes[0].narration,'A photograph falls.');
+});
+
+test('an answer saved before the directive is still recognised from the same request',()=>{
+  const prompt=scenePlanningPrompt(draft,scene,project,config('Anime'));
+  assert.ok(withoutStyle(prompt).startsWith('Plan only the selected approved narrative scene.'));
+  assert.equal(withoutStyle(withoutStyle(prompt)),withoutStyle(prompt));
+});
 
 // ---- what actually reaches ComfyUI ----
 const conditioning=mock=>[...mock.state.jobs.values()].map(j=>({positive:j.workflow[2].inputs.text,negative:j.workflow[3].inputs.text,checkpoint:j.workflow[1].inputs.ckpt_name}));
