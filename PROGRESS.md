@@ -1,3 +1,7 @@
+## Visual Production Quality V3 — Phase 4 (2026-12-11)
+
+- Area-based change measure for generated pictures, subtle-change warning for large movements, seven action corrections. Mock-verified only; no image generated; the motion check cannot separate subject movement from background or light.
+
 ## Visual Production Quality V3 — Phase 3 (2026-12-11)
 
 - Optional face references derived from the approved character, framing-aware selection, viewer zoom and face corrections. Verified with a mock ComfyUI only; artistic effect unverified. No face inpainting.

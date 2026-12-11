@@ -624,7 +624,17 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     ['eyes','Draw both eyes evenly, looking the intended way.'],
     ['distortion','Correct facial proportions and remove distorted features.'],
   ].map(([key,text])=>({id:'face-'+key,movement:'Face',text:text!})):[];
-  const correctionIdeas=[...faceIdeas,...plannedMovements.flatMap(intent=>{
+  // Ordinary instructions for what is most often wrong between states. They leave the generation method unchanged.
+  const actionIdeas=[
+    ['visibility','Make the planned action clearly visible.'],
+    ['posture','Correct the body posture to match this state.'],
+    ['arm','Correct the arm and hand positions to match this state.'],
+    ['placement','Place each character where this state says.'],
+    ['object','Show the object interaction, with the object in its required state.'],
+    ['distinct','Show a physically distinct pose from the preceding state.'],
+    ['still','Keep subjects that should not move exactly where they are.'],
+  ].map(([key,text])=>({id:'action-'+key,movement:'Action',text:text!}));
+  const correctionIdeas=[...actionIdeas,...faceIdeas,...plannedMovements.flatMap(intent=>{
     const type=intent.type.toLowerCase();
     const suggestions=type.includes('walk')||type.includes('run')?[
       'Alternate the leading foot between adjacent states.',
@@ -960,7 +970,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 {!!selectedShot.motionIntents?.length&&<section><h3>Planned movement</h3>{selectedShot.motionIntents.map(intent=><p key={intent.id}>{intent.start}–{intent.end}s · {intent.visible}</p>)}</section>}
                 <section aria-label="Affected keyframes"><h3>Affected keyframes</h3>
                 {existingKeyframes.map(row=>{const state=shotVisuals.find(item=>item.key===row.uses[0]?.sequenceId+':'+(row.uses[0]?.actionId??'')+':'+(row.uses[0]?.actionFrame??row.uses[0]?.frame));if(!state)return null;const checked=keyframePicker.targets.includes(row.fingerprint);return <label key={row.fingerprint}><input type="checkbox" checked={checked} disabled={!!artworkHelp('existing',[row])} onChange={()=>setKeyframePicker({...keyframePicker,targets:checked?keyframePicker.targets.filter(key=>key!==row.fingerprint):[...keyframePicker.targets,row.fingerprint]})}/>{state.title} · {state.at}s</label>;})}</section>
-                <section><h3>Suggested corrections</h3><p className="muted">Suggestions cover the face and the planned movement. Similarity warnings only flag images for human review.</p>
+                <section><h3>Suggested corrections</h3><p className="muted">Suggestions cover the action, the face and the planned movement. Similarity warnings only flag images for human review.</p>
                   {correctionIdeas.map(idea=><label key={idea.id}><input type="checkbox" checked={keyframePicker.suggestions.includes(idea.id)} onChange={()=>setKeyframePicker({...keyframePicker,suggestions:keyframePicker.suggestions.includes(idea.id)?keyframePicker.suggestions.filter(id=>id!==idea.id):[...keyframePicker.suggestions,idea.id]})}/>{idea.movement}: {idea.text}</label>)}
                 </section>
                 <label>Additional instruction (optional)<textarea maxLength={600} value={keyframePicker.custom} onChange={event=>setKeyframePicker({...keyframePicker,custom:event.target.value})}/></label>
