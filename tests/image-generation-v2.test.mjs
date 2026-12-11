@@ -804,6 +804,8 @@ test('failed assessment blocks final shot approval while leaving technical bindi
  const accepted=h.sequences.saveVisualReview(h.id,{...request,acknowledge:true,reviewedAt:failed.reviewedAt,overrideReason:'Intentional stillness for this shot'}).visualReview;
  assert.equal(accepted.status,'needs-correction');assert.ok(accepted.override);
  assert.equal(h.sequences.approvalStatus(h.id).shots.find(s=>s.id===shot.id).approved,false);
+ const preview=h.sequences.preview(h.id,{shotId:shot.id});
+ h.sequences.confirmShotMotion(h.id,{shotId:shot.id,basis:preview.motionReviewVersions[shot.id],confirmed:true});
  assert.equal(h.sequences.approveShots(h.id,{shotId:shot.id,expectedVersions:h.sequences.preview(h.id,{shotId:shot.id}).reviewVersions}).shots.find(s=>s.id===shot.id).approved,true);
  h.sequences.saveVisualReview(h.id,request);
  assert.equal(h.sequences.approvalStatus(h.id).shots.find(s=>s.id===shot.id).approved,false);
