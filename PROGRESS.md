@@ -1,3 +1,10 @@
+## Rendering Style Consistency V2 — Phase 3 regeneration and correction (2026-12-11)
+
+- The project style is applied at one dispatch step. Hand corrections, motion corrections, "Regenerate with these settings" and hand-written asset prompts keep it; another style's wording and exclusions are removed from edited text, with a note.
+- Editable prompts stay as written. Inspection shows the style as a separate line, and results record both the editable and the dispatched prompt.
+- Failed jobs are refused for retry after a style change (reference and shot); unchanged jobs retry with their saved recipe.
+- Stale-wording detection matches the registry's own phrases; a style described in the user's own words is not detected. No image was generated.
+
 ## Rendering Style Consistency V2 — Phase 2 prompt compilation (2026-12-11)
 
 - One `resolveRenderingStyle` over the registry supplies every image compiler. Object references ask for a product photograph only in photographic styles.

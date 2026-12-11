@@ -32,6 +32,7 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
       {plan.items.map(item=><fieldset className="form" key={item.requirementId} disabled={work}>
         <legend>{item.name}</legend>
         <small>{item.checkpoint} · {item.width}×{item.height} · {item.steps} steps · CFG {item.cfg} · {item.sampler} / {item.scheduler}. No conditioning image: text only.</small>
+        {item.protectedStyle&&<small>Project style, always sent with your prompt: {item.protectedStyle}</small>}
         {item.warnings?.map(w=><small className="warn-text" key={w}>{w}</small>)}
         <label>Positive prompt<textarea rows={5} maxLength={4000} value={edits[item.requirementId]?.positive??item.positive} onChange={e=>edit(item.requirementId,'positive',e.target.value)}/></label>
         <label>Negative prompt<textarea rows={3} maxLength={4000} value={edits[item.requirementId]?.negative??item.negative} onChange={e=>edit(item.requirementId,'negative',e.target.value)}/></label>

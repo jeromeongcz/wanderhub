@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {protectStyle} from '../app/shared/protected-style.ts';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {app,mockComfy,job,until,generateReferences,productionAssets} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
@@ -163,7 +164,7 @@ test('a dispatched full-frame shot states the style early for every style',async
   }
 });
 
-test('gap (Phase 3): a hand-corrected prompt cannot drop the style',{todo:'a correction replaces the whole positive prompt'},async t=>{
+test('a hand-corrected prompt cannot drop the style',async t=>{
   const {mock,f,setup,reference}=await dispatch(t,'Watercolor');
   const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive:'a narrow road between trees'}},confirm:true});
   assert.equal(again.status,202,JSON.stringify(again.body));await settled(f,again.body.id);
@@ -192,14 +193,77 @@ test('gap (Phase 4): an approved reference in another style reads as outdated, n
   assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStatus,'outdated');
 });
 
-test('gap (Phase 3): reusing a candidate’s settings after a style change does not send the old style',{todo:'the old positive prompt is resent and labelled with the new style'},async t=>{
+test('reusing a candidate’s settings after a style change does not send the old style',async t=>{
   const {mock,f,setup,reference,result}=await dispatch(t,'Anime');
   await changeStyle(f,setup,'Watercolor');
   const {positive,negative,seed}=result.meta;
   const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive,negative,seed:seed+1}},confirm:true});
-  if(again.status!==202)return; // refusing the stale recipe also closes the gap
-  await settled(f,again.body.id);
-  assert.ok(!conditioning(mock).at(-1).positive.includes(firstPhrase('Anime')),conditioning(mock).at(-1).positive);
+  assert.equal(again.status,202,JSON.stringify(again.body));await settled(f,again.body.id);
+  const sent=conditioning(mock).at(-1);
+  assert.ok(!sent.positive.includes(firstPhrase('Anime')),sent.positive);
+  assert.ok(has(sent.positive,firstPhrase('Watercolor')),sent.positive);
+  assert.ok(!sent.negative.includes('photographic rendering'),sent.negative);
+});
+
+// ---- protected style (Phase 3) ----
+test('protection is idempotent, leaves compiled prompts alone and only rewrites edited ones',()=>{
+  for(const style of styles){
+    const c=compileFor(style);
+    for(const built of [c.keyframe,...Object.values(c.reference),{positive:c.fullFrame.dispatched,negative:c.fullFrame.negative}]){
+      const once=protectStyle(built.positive,built.negative,style);
+      assert.equal(once.positive,built.positive,style+' compiled prompt was rewritten');
+    }
+    const edited=protectStyle('a quiet road at dusk, wet asphalt','blurry',style,{edited:true});
+    assert.ok(edited.positive.startsWith('a quiet road at dusk, Rendering style: '+style+';'),edited.positive);
+    assert.ok(edited.negative.includes(technique(style).negative.split(',')[0]),edited.negative);
+    const twice=protectStyle(edited.positive,edited.negative,style,{edited:true});
+    assert.deepEqual([twice.positive,twice.negative,twice.notes],[edited.positive,edited.negative,[]]);
+  }
+});
+
+test('switching from any style to any other leaves none of the old style behind',()=>{
+  for(const from of styles)for(const to of styles){
+    if(from===to)continue;
+    const old=compileFor(from).fullFrame,corrected=old.dispatched+'\nMotion correction: lift the left hand';
+    const out=protectStyle(corrected,old.negative,to,{edited:true});
+    assert.ok(!out.positive.includes('Rendering style: '+from+';'),from+' to '+to+': '+out.positive);
+    assert.ok(has(out.positive,firstPhrase(to)),from+' to '+to);
+    assert.ok(out.positive.includes('Motion correction: lift the left hand'),from+' to '+to);
+    assert.ok(out.positive.includes('Current visual state: Traveler stands on the wet road'),from+' to '+to);
+  }
+});
+
+test('a motion correction on a full-frame shot keeps the style even when the compiled prompt is cut',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Claymation'});
+  // A correction remakes a picture that exists, so make the first one.
+  const made=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+  assert.equal(made.status,202,JSON.stringify(made.body));await settled(f,made.body.id);
+  const row=(await f.get(setup.scope)).body.assets[0];
+  // The screen cuts the compiled prompt before adding the correction; here the cut removes the style entirely.
+  const cut=row.prompt.slice(0,row.prompt.indexOf('Rendering style:'));
+  const sent=await f.post(setup.scope,{replace:true,confirm:true,
+    corrections:{[row.fingerprint]:{positive:cut+'\nMotion correction: lift the left hand',negative:row.negative}}});
+  assert.equal(sent.status,202,JSON.stringify(sent.body));
+  await settled(f,sent.body.id);
+  const {positive}=conditioning(mock).at(-1);
+  assert.ok(has(positive,firstPhrase('Claymation')),positive);
+  assert.ok(positive.includes('Motion correction: lift the left hand'),positive);
+});
+
+test('a failed shot job cannot be retried with the old recipe after the style changes',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());for(let n=1;n<=4;n++)mock.state.failNumbers.add(n);
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
+  const first=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
+  assert.equal((await job(f,first.body.id)).state,'failed');
+  await changeStyle(f,setup,'Watercolor');
+  const sent=mock.state.submissions;
+  for(const path of ['/image-retry','/sequence-retry']){
+    const retry=await f.post('/jobs/'+first.body.id+path,{});
+    assert.ok(retry.status>=400,path+': '+JSON.stringify(retry.body));
+  }
+  assert.equal(mock.state.submissions,sent,'nothing was dispatched');
 });
 
 // ---- behaviour that already works, locked so a later phase cannot lose it ----
