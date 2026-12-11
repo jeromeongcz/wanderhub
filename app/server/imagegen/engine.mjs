@@ -8,7 +8,7 @@ import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
 import {compileReferencePrompt} from '../../shared/reference-prompt.ts';
-import {compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
+import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {routeCheckpoint} from './registry.mjs';
 import {inspectArtwork} from './inspection.mjs';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
@@ -259,7 +259,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const prefs=visual.generation,renderingStyle=visual.renderingStyle;
     let referenceSelection=null;
         const candidates=context.identities.flatMap(identity=>{
-          const current=requirements?.referenceFor(projectId,identity.kind,identity.name);
+          // Close framings follow the approved face, when there is one; wider ones follow the body and clothing.
+          const face=identity.kind==='character'&&wantsFace(context)?requirements?.faceFor(projectId,identity.name):null;
+          const current=face??requirements?.referenceFor(projectId,identity.kind,identity.name);
           const ids=[...new Set([...(identity.referenceIds??[]),...(current?.library_id?[current.library_id]:[])])];
           const enabled=identity.kind==='character'?prefs.characterConsistency:identity.kind==='background'?prefs.environmentConsistency:true;
           return (ids.length?ids:[null]).map(id=>{
@@ -471,8 +473,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const draft=plan?.draft?JSON.parse(plan.draft):null;
     const visual=projectPolicy(project.id).visual;
     const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
-    const profile=entries?.find(x=>x.name.toLowerCase()===r.name.toLowerCase()),fields=(profile?.identity??profile)?.fields??{};
-    const built=compileReferencePrompt({kind:r.kind,name:r.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,tags:model==='animagine'});
+    const subject=r.face_of?requirements.one(r.face_of):r;
+    const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase()),fields=(profile?.identity??profile)?.fields??{};
+    const built=compileReferencePrompt({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,tags:model==='animagine'});
     // A hand-written prompt is used as written, apart from a specified ethnicity it does not mention.
     const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0].trim();
     const manual=r.prompt&&ethnicity&&!r.prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+r.prompt).slice(0,4000):r.prompt;
@@ -484,11 +487,18 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const sceneId=r.scenes.find(id=>scenes.includes(id))??scenes[0];
     if(!sceneId)throw err(409,'Add a scene first. Generated images are saved to a scene.','no_scene');
     const policy=projectPolicy(project.id);if(policy.config)quality=policy.preset.quality;
-    const [width,height]=dimensions(quality,project.format,r.kind);
+    const [width,height]=dimensions(quality,project.format,r.face_of?'object':r.kind);
+    // A face is derived from the approved character picture, never invented on its own.
+    let reference;
+    if(r.face_of){
+      const body=requirements.one(r.face_of);
+      if(body.referenceStatus!=='approved')throw err(409,'Approve '+body.name+'’s reference first. The face reference is made from it.','reference_missing');
+      reference={...localAsset(project.id,body.chosen_asset_id,'reference'),weight:policy.preset.referenceWeight,purpose:'character-identity',libraryId:body.library_id};
+    }
     // A manual seed is used exactly, every time. Automatic seeds move past those already spent.
     const manual=policy.visual.generation.seedMode==='manual';
     const seed=manual?policy.visual.generation.seed:unusedSeed(stableSeed(r.key),spent.get('r:'+r.id),count);
-    return {sceneId,requirementId:r.id,name:r.name,recipeSampling:true,model,modelOverride:r.model,kind:r.kind,quality,count,transparent:false,seed,seedFixed:manual,width,height,
+    return {sceneId,requirementId:r.id,...(reference?{reference}:{}),name:r.name,recipeSampling:true,model,modelOverride:r.model,kind:r.kind,quality,count,transparent:false,seed,seedFixed:manual,width,height,
       ...requirementPrompt(r,model,project),...checkSampling({...s.models[model]??s.models.sdxl,...(policy.config?{steps:policy.preset.steps,cfg:policy.preset.cfg}:{})},models[model]?.label??model)};
   }
   const seedsUsed=(spent,item)=>Array.from({length:item.count},(_,c)=>spent.get('r:'+item.requirementId)?.has(seedFor(item,c))===true);

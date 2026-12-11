@@ -113,7 +113,7 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
             [...visibleSubjects.flatMap(x=>(x.identity??x).referenceIds??[]),...(!explicitVisibility?spec?.referenceIds??[]:[])]:
             [...(spec?.referenceIds??[])])],styleRefs=[...new Set(draft.artDirection?.referenceIds??[])].filter(x=>!identityRefs.includes(x));
           const refs=[...identityRefs,...styleRefs];
-          const visualContext=s.fullFrame?{explicitVisibility,stateChange:i===0?'new-composition':stateDirection?.change??'unknown',preserve:stateDirection?.preserve??'',framing:stateDirection?.framing||compact(shot.shot,shot.composition,shot.fields?.Framing,s.perspective),focus:stateDirection?.focus||shot.fields?.['Visual focus']||'',
+          const visualContext=s.fullFrame?{explicitVisibility,stateChange:i===0?'new-composition':stateDirection?.change??'unknown',preserve:stateDirection?.preserve??'',faceImportance:stateDirection?.faceImportance,framing:stateDirection?.framing||compact(shot.shot,shot.composition,shot.fields?.Framing,s.perspective),focus:stateDirection?.focus||shot.fields?.['Visual focus']||'',
             state:timedPose(pose,i,count,s.start,s.end).pose,previousState:i>0?timedPose(states[Math.floor((i-1)*states.length/count)]??'',i-1,count,s.start,s.end).pose:null,stateIndex:i,stateCount:count,
             identities:visibleSubjects.map(x=>({id:(x.identity??x).id,name:x.name,kind:shot.characterIds?.includes((x.identity??x).id)?'character':shot.objectIds?.includes((x.identity??x).id)?'object':'background',referenceIds:(x.identity??x).referenceIds??[]}))}:null;
 

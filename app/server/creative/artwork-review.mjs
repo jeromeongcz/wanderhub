@@ -53,7 +53,7 @@ export function createArtworkReview({store,media,creative,sequences,requirements
     const draft=JSON.parse(get('SELECT draft FROM creative_plans WHERE project_id=?',projectId)?.draft??'null');
     const appearance=r=>{
       const rows=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
-      const entry=rows?.find(x=>x.name.toLowerCase()===r.name.toLowerCase());
+      const name=r.face_of?r.name.replace(/ · face$/,''):r.name,entry=rows?.find(x=>x.name.toLowerCase()===name.toLowerCase());
       return (entry?.identity??entry)?.fields??{};
     };
     const found=[];
@@ -106,7 +106,7 @@ export function createArtworkReview({store,media,creative,sequences,requirements
     const draft=JSON.parse(get('SELECT draft FROM creative_plans WHERE project_id=?',projectId)?.draft??'null');
     const appearance=r=>{
       const rows=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
-      const entry=rows?.find(x=>x.name.toLowerCase()===r.name.toLowerCase());
+      const name=r.face_of?r.name.replace(/ · face$/,''):r.name,entry=rows?.find(x=>x.name.toLowerCase()===name.toLowerCase());
       return (entry?.identity??entry)?.fields??{};
     };
     const referenceBases=new Map(references.map(r=>['reference:'+r.id,hash([r.name,r.description,r.identityRevision,appearance(r)])]));

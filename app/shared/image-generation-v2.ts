@@ -95,6 +95,12 @@ export function selectShotReference(candidates:{id:string;name:string;kind:strin
     references:scored.map(c=>({id:c.id,name:c.name,kind:c.kind,selected:c.id===selected?.id,
       reason:!c.enabled?'Identity consistency disabled':!c.available?'No compatible approved image available':c.id===selected?.id?'Best available match for the shot framing and visible subjects':'Lower shot relevance; one identity image supported'}))};
 }
+/** Whether a picture is framed closely enough for a face reference to be the better guide. */
+export function wantsFace({framing='',faceImportance}:{framing?:string;faceImportance?:string}){
+  if(faceImportance==='none'||/\bfull[- ]body\b/i.test(framing))return false;
+  if(/\b(?:close[- ]?up|portrait|headshot|medium[- ]close)\b/i.test(framing))return !/\b(?:hands?|feet|foot|object|insert|macro)\b/i.test(framing);
+  return faceImportance==='required'&&!/\b(?:wide|establishing|long shot|distant|aerial|overhead)\b/i.test(framing);
+}
 /** Select a primary identity before checking image availability. Guided
  * production then waits for that intended identity instead of silently
  * substituting an unrelated but already-approved reference. */

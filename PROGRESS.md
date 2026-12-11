@@ -1,3 +1,7 @@
+## Visual Production Quality V3 — Phase 3 (2026-12-11)
+
+- Optional face references derived from the approved character, framing-aware selection, viewer zoom and face corrections. Verified with a mock ComfyUI only; artistic effect unverified. No face inpainting.
+
 ## Visual Production Quality V3 — Phase 2 (2026-12-11)
 
 - Visual states can record face detail, subject importance and action; non-blocking plan checks appear while planning and inspecting. AI planner schema and instructions updated, not exercised against a provider. No image generated.
