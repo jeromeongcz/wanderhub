@@ -29,7 +29,7 @@ import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
 import type {SequenceShot} from '../shared/sequence-frame.ts';
-import type {Asset,Job,Project,Scene,ImageGenRequirement,ImageGenResult,ImageGenStatus} from '../shared/model.ts';
+import type {Asset,BatchPlan,Job,Project,Scene,ImageGenRequirement,ImageGenResult,ImageGenStatus} from '../shared/model.ts';
 import type {Sequence} from '../shared/sequences.ts';
 import {keyframeSeconds} from '../shared/keyframe-time.ts';
 import {drawTitleCard,titleAlpha} from '../shared/export-look.ts';
@@ -426,12 +426,26 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const referenceScopeName={required:'Required',background:'Environments',object:'Objects',character:'Characters'} as const;
   const outsideBatch=scopeKind==='project'||referenceStage&&(showAllReferences||!scene)?[]:referencesOutsideScope(sheet?.references??[],sceneReferenceRows,refKind);
   const refLabel={'review':'Needs approval','missing':'Needs an image','outdated':'Needs an updated image',failed:'Failed: retry or replace',approved:'Approved'};
-  // Choosing a batch only records its exact keys. Nothing runs until the user starts it.
+  // Missing references start from the current selection with one click.
   function askBatch(mode:ReferenceBatchMode,scope:ReferenceScope=refKind){
     if(queueBusy)return;
     const batch=referenceBatch(batchRows,scope,mode);
     if(!batch.count){setError('');setStatus('No missing references in this selection. Existing drafts and approved references were kept.');return;}
+    if(mode==='missing'){void generateReferenceBatch(batch.keys);return;}
     setRefBatch(batch);
+  }
+  async function generateReferenceBatch(requirementIds:string[]){
+    if(operation.current||queueBusy)return;
+    await runLifecycle({
+      begin:()=>{operation.current=true;setWork('Generating references');setError('');setStatus('');},
+      fail:setError,
+      end:()=>{operation.current=false;setWork('');refresh();},
+    },async()=>{
+      const plan=await request<BatchPlan>('/projects/'+project.id+'/imagegen/plan',{scope:'selected',requirementIds});
+      await request('/projects/'+project.id+'/imagegen/batch',{inspectionId:plan.inspectionId,confirm:true});
+      setStatus('Reference generation started. Track progress in Jobs.');
+      await reload();
+    },'Could not start reference generation.');
   }
   // Confirmed batch: the same prompt inspection and generation path the reference cards use, so any project reference can run.
   function startBatch(batch:NonNullable<typeof refBatch>){
@@ -651,7 +665,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           <div className="reference-scope" role="group" aria-label="Reference scope">
             {(['required','background','object','character'] as const).map(kind=>{const c=batchCounts(batchRows,kind);return <button key={kind} type="button" className="reference-scope-option" aria-pressed={refKind===kind} disabled={queueBusy} onClick={()=>{setRefKind(kind);setRefBatch(null);}}><strong>{referenceScopeName[kind]}</strong><small>{c.missing} missing · {c.drafts} to review · {c.all} total</small></button>;})}
           </div>
-          <button type="button" className="primary" disabled={queueBusy||!scopedCounts.missing} onClick={()=>askBatch('missing')}>{scopedCounts.missing?`Generate ${scopedCounts.missing} missing ${referenceKindLabel[refKind]} ${scopedCounts.missing===1?'reference':'references'}`:`Nothing missing in ${referenceScopeName[refKind]}`}</button>
+          <div className="reference-generation-actions">
+          <button type="button" className="primary" disabled={queueBusy||!scopedCounts.missing} onClick={()=>askBatch('missing')}>{scopedCounts.missing?`Generate ${scopedCounts.missing} missing ${referenceKindLabel[refKind]} ${scopedCounts.missing===1?'reference':'references'}`:`Generate missing ${referenceKindLabel[refKind]} references (none missing)`}</button>
+            <button type="button" className="primary" disabled={queueBusy||!scopedCounts.all} onClick={()=>askBatch('regenerate')}>Regenerate all {referenceKindLabel[refKind]} references ({scopedCounts.all})</button>
+          </div>
           {!!outsideBatch.length&&<details><summary>{outsideBatch.length} reference{outsideBatch.length===1?'':'s'} outside this batch</summary><p className="muted">{outsideBatch.map(r=>r.name).join(', ')}.</p></details>}
           {refBatch&&<section className="form reference-batch-confirm" role="region" aria-label="Confirm reference batch">
             <h4>{refBatch.mode==='regenerate'?'Regenerate':refBatch.mode==='outdated'?'Update outdated':'Generate missing'} {referenceKindLabel[refBatch.scope]} references?</h4>
@@ -664,7 +681,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           </section>}
           <details className="reference-more-actions">
             <summary>More actions</summary>
-            <button type="button" disabled={queueBusy||!scopedCounts.all} onClick={()=>askBatch('regenerate')}>Regenerate all {referenceKindLabel[refKind]} references ({scopedCounts.all})</button>
             <button type="button" disabled={queueBusy||!scopedCounts.outdated} onClick={()=>askBatch('outdated')}>Update outdated references ({scopedCounts.outdated})</button>
           </details>
         </div>

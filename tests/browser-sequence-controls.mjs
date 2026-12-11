@@ -219,17 +219,7 @@ test('required references send the user directly to review without losing shot s
     // Nothing approved yet: no version history is offered, only candidates.
     assert.equal(await workspace.getByRole('button',{name:/^Version history/}).count(),0);
     await bulk.click();
-    // The batch is confirmed before anything runs: names, count, local time and no tokens.
-    const batchConfirm=panel.getByRole('region',{name:'Confirm reference batch'});
-    await batchConfirm.getByText('1 image.',{exact:false}).waitFor();
-    await batchConfirm.getByText('No LLM tokens',{exact:false}).waitFor();
-    assert.equal(mock.state.submissions,0,'confirming the batch must not start image generation');
-    await batchConfirm.getByRole('button',{name:'Start 1 reference image',exact:true}).click();
-    const dialog=await generationDialog(page);
-    await dialog.getByText(/1 reference image\./).waitFor();
-    await dialog.getByRole('textbox',{name:/^Positive prompt/}).waitFor();
-    assert.equal(mock.state.submissions,0);
-    await dialog.getByRole('button',{name:'Confirm generation'}).click();
+    assert.equal(await panel.getByRole('region',{name:'Confirm reference batch'}).count(),0);
     // New candidates are drafts, reviewed from Review draft (N) rather than version history.
     const history=workspace.getByRole('button',{name:/^Review draft/}).first();
     await history.waitFor();
