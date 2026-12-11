@@ -48,7 +48,7 @@ test('3. a negative prompt cannot silently exclude the project style',()=>{
   assert.ok(!/anime artwork|clean linework/.test(guarded.negative)||guarded.notes.some(note=>/exclu|contradict/i.test(note)),guarded.negative);
 });
 
-test('4. incompatible previous settings offer a choice instead of only refusing',gap(3,'reusing a checkpoint that cannot do the new style is refused with no compatible alternative'),async t=>{
+test('4. incompatible previous settings offer a choice instead of only refusing',async t=>{
   const {f,setup,references}=await project(t,{reference:true,renderingStyle:'Anime'});
   const reference=(await references())[0];
   const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],confirm:true});await settled(f,first.body.id);

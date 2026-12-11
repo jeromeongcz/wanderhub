@@ -1097,6 +1097,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
               <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
               <StyleLine meta={c.meta} selected={sheet?.renderingStyle}/>
+              {c.meta?.seed!==undefined&&<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>{const use=versions.use,seed=c.meta!.seed;setVersions(null);generate({...use,seed} as Parameters<typeof generate>[0],1,true);}}>Reuse this seed</button>}
               {inUse?<small>Currently used in the shot.</small>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
                 <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Use this version</button>:
                 <button type="button" disabled={queueBusy} onClick={()=>{keepVersion(row,c);void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id});}}>Prepare for approval</button>}

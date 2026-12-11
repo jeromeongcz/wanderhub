@@ -1,3 +1,4 @@
+import {reuseChoices} from '../../shared/reuse-settings.ts';
 import {namesOtherTechnique} from '../../shared/style-conflicts.ts';
 import {buildRecipe,showsPeople} from '../../shared/generation-recipe.ts';
 import {styleEvidence} from '../../shared/style-compatibility.ts';
@@ -500,7 +501,18 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const items=chosen.map(r=>itemFor(r,{quality,count,project,s,spent})).sort((a,b)=>modelIds.indexOf(a.model)-modelIds.indexOf(b.model));
     applyOverrides(items,body.overrides);
     const signature=signatureOf(projectId);
-    await resolveItems(items);items.sort((a,b)=>a.checkpoint.localeCompare(b.checkpoint));
+    try{await resolveItems(items);}
+    catch(e){
+      // Saved settings that cannot make the current style are never swapped silently: offer the two explicit ways on.
+      const reused=e.code==='no_model'?items.filter(item=>body.overrides?.[item.requirementId]?.model!==undefined):[];
+      if(!reused.length)throw e;
+      const fresh=chosen.filter(r=>reused.some(item=>item.requirementId===r.id)).map(r=>itemFor(r,{quality,count,project,s,spent}));
+      await resolveItems(fresh);
+      const byRequirement=fresh.map(item=>[item.requirementId,reuseChoices(body.overrides[item.requirementId],item)]);
+      const choices=byRequirement[0][1].map((choice,i)=>({...choice,overrides:Object.fromEntries(byRequirement.map(([id,list])=>[id,list[i].overrides])),changes:byRequirement.flatMap(([,list])=>list[i].changes)}));
+      throw Object.assign(err(409,e.message,'incompatible_settings'),{choices});
+    }
+    items.sort((a,b)=>a.checkpoint.localeCompare(b.checkpoint));
     if(signature!==signatureOf(projectId))throw err(409,'Production inputs changed during inspection. Inspect again.','recipe_changed');
     for(const item of items)item.seedUsed=seedsUsed(spent,item);
     const byModel={};for(const i of items)byModel[i.model]=(byModel[i.model]??0)+i.count;

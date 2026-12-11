@@ -125,3 +125,46 @@ test('closing a regeneration confirmation keeps the review draft open',async t=>
     assert.equal(await draft.isVisible(),true);
   }
 });
+
+for(const width of [1280,390])test('Regenerate with these settings sends the saved settings, and offers choices when they no longer fit at '+width+'px',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  const row=(await f.get(setup.scope)).body.references[0];
+  const base='/projects/'+setup.id;
+  const first=await f.post(base+'/imagegen/plan',{scope:'selected',requirementIds:[row.id]});
+  const started=await f.post(base+'/imagegen/batch',{inspectionId:first.body.inspectionId,confirm:true});
+  await until(async()=>(await f.state()).jobs.find(j=>j.id===started.body.id)?.state==='completed','reference was not generated',20000);
+  const meta=(await f.state()).imagegen.results.find(r=>r.requirement_id===row.id).meta;
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  const plans=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/imagegen/plan'))plans.push(r.postDataJSON());});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  const confirm=page.getByRole('dialog',{name:'Check reference prompts'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Review draft (1)',exact:true}).click();
+  await page.getByRole('dialog',{name:/review draft/}).getByRole('button',{name:'Regenerate with these settings'}).click();
+  await confirm.getByRole('button',{name:'Confirm generation'}).click({trial:true});
+  const used=plans.at(-1).overrides[row.id];
+  for(const key of ['seed','model','width','height','steps','cfg','sampler','scheduler','positive'])assert.equal(used[key],meta[key],key+' is the saved one');
+  await confirm.getByRole('button',{name:'Close'}).click();
+
+  const plan=async()=>(await f.state()).creative[setup.id];
+  assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
+  const current=await plan();
+  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:'Watercolor'}})).status,200);
+  assert.equal((await f.post(base+'/creative/approve',{version:(await plan()).version,continue:true})).status,200);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:/^Version history/}).first().click();
+  await page.getByRole('dialog',{name:/version history/}).getByRole('button',{name:'Regenerate with these settings'}).click();
+  const keep=confirm.getByRole('region',{name:'Reuse compatible settings'});
+  await keep.getByText(/Image model: animagine → sdxl/).waitFor();
+  await confirm.getByRole('region',{name:'Use current project style'}).waitFor();
+  assert.equal(await confirm.getByRole('button',{name:'Confirm generation'}).isEnabled(),false,'nothing can be generated before choosing');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width);
+  await keep.getByRole('button',{name:'Reuse compatible settings'}).click();
+  await confirm.getByRole('button',{name:'Confirm generation'}).click({trial:true});
+  assert.deepEqual([plans.at(-1).overrides[row.id].model,plans.at(-1).overrides[row.id].seed],['sdxl',meta.seed]);
+});

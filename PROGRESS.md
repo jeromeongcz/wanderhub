@@ -1,3 +1,10 @@
+## Regeneration Reliability V2.1 — Phase 3 regeneration settings (2026-12-11)
+
+- When an earlier candidate's checkpoint cannot make the current style, the plan is refused with two explicit choices ("Use current project style", "Reuse compatible settings"), each listing what changes. Nothing is swapped or sent until one is picked.
+- Shot frame version history can reuse a saved seed with the current recipe.
+- Tests cover: batch stages, a new seed for another reference, saved settings reaching the workflow, opening and keyframe actions touching only their states, the approved opening staying active, and the settings button in a browser.
+- Batch buttons are tested at the selection level, not end to end. No image was generated.
+
 ## Regeneration Reliability V2.1 — Phase 2 structured corrections (2026-12-11)
 
 - Motion corrections send only the instruction and the selected frames. The server assembles the prompt from current requirements: style, visual state, correction, identity and continuity, then scene and optional detail. The 3300-character cut is gone; the dialog can show the final prompts before generating.
