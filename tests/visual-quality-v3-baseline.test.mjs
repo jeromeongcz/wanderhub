@@ -1,4 +1,4 @@
-// V3 baseline and Phases 1-5. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
+// V3 baseline and Phases 1-6. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
 // must deliver and currently fail. Mock ComfyUI and pure functions only: nothing here says how a picture looks.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -121,7 +121,7 @@ test('who is in the picture is stated once',async()=>{
   assert.equal(prompt.match(/Visible subjects:/g).length,1);
 });
 
-test('review can record why a face, a body, a count or an action is wrong',{todo:'Phase 6'},()=>{
+test('review can record why a face, a body, a count or an action is wrong',()=>{
   const ids=visualReviewCriteria.map(c=>c.id);
   for(const id of ['face','anatomy','count','action'])assert.ok(ids.includes(id),'no criterion: '+id);
 });
