@@ -1,3 +1,9 @@
+## Rendering style grid alignment — December 11, 2026
+
+- Removed the 350px grid and 112px tile caps; equal-width cards now fill the available Creative Studio column, wrap responsively and retain a compact 76px preview-height cap.
+- A non-suggested current style appears as the last selected tile in the same grid with an explanatory note rather than an isolated row. All 18 styles remain available.
+- Updated browser assertions for full-width alignment, compact preview height, 390px and 1440px viewports, and selection preservation. Connector session cannot execute tests; CI and live visual review pending. Prior PR #87 passed typecheck and build but failed an unrelated-scope sequence-production unit test (endpoint repair returned 409 instead of 200); browser suite did not run. This change does not modify that endpoint.
+
 ## Suggested rendering art styles — December 11, 2026
 
 - Creative Studio now proposes Anime, Graphic Novel, Semi-realistic, Stylized 3D, Painterly and 2D Cartoon for the user's M1 / 16 GB local workflow; these are advisory, not measured performance claims or automatic hardware detection.
