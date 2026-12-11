@@ -787,14 +787,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <label>Visual atmosphere<input value={migrateVisualConfig(config).visualTheme} maxLength={300} onChange={e=>patch('visualTheme',e.target.value)}/></label>
           <div className="concept-block rendering-style-selector">
             <strong>Rendering Style</strong><p>Choose how your video’s artwork should look.</p>
-            {!allRenderingStyles?<><div className="rendering-style-suggestions">
+            {!allRenderingStyles?<div className="rendering-style-suggestions">
               <h4>Suggested rendering art styles</h4>
               <small className="muted">Suggested for local M1 / 16 GB production. These are workflow recommendations, not measured speed or memory guarantees.</small>
-              <SampleGrid label="Rendering Style" items={suggestedStyles} art={name=>renderingStyleByName(name)!.thumbnail}
+              <SampleGrid label="Rendering Style" items={otherSelectedStyle?[...suggestedStyles,otherSelectedStyle]:suggestedStyles} art={name=>renderingStyleByName(name)!.thumbnail}
                 selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
-              </div>{otherSelectedStyle&&<div className="rendering-style-suggestions"><h4>Current selection</h4>
-                <SampleGrid label="Current rendering style" items={[otherSelectedStyle]} art={name=>renderingStyleByName(name)!.thumbnail}
-                  selected={[otherSelectedStyle]} onPick={name=>patch('renderingStyle',name)}/></div>}</>:
+              {otherSelectedStyle&&<small className="muted">Current selection: {otherSelectedStyle} (outside suggested styles).</small>}
+              </div>:
               ['Realistic and Cinematic','Illustration and Animation','Artistic and Specialized'].map(category=><div key={category}><h4>{category}</h4>
                 <SampleGrid label={category+' rendering styles'} items={renderingStyleRegistry.filter(s=>s.category===category).map(s=>s.name)}
                   art={name=>renderingStyleByName(name)!.thumbnail} selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/></div>)}
