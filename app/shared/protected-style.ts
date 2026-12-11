@@ -24,8 +24,8 @@ function staleStyles(pieces:Piece[],selected:string){
   });
 }
 
-export function protectStyle(positive:string,negative:string,styleName:string,{edited=false,limit=4000}={}){
-  const style=resolveRenderingStyle(styleName);
+export function protectStyle(positive:string,negative:string,styleName:string,{edited=false,limit=4000,people=true}={}){
+  const style=resolveRenderingStyle(styleName,{people});
   if(!style)return {positive,negative,notes:[] as string[]};
   const notes:string[]=[];
   let pieces=split(positive),unwanted=split(negative);
@@ -39,10 +39,12 @@ export function protectStyle(positive:string,negative:string,styleName:string,{e
     notes.push('Wording from the '+stale.map(s=>s.name).join(', ')+' style was removed. This project uses '+style.name+'.');
   }
   const text=join(pieces).toLowerCase();
-  if(!text.includes(phrases(style.positive)[0]!)){
-    pieces.splice(Math.min(1,pieces.length),0,{text:'Rendering style: '+style.name+'; '+style.positive,joint:', '});
+  // Every phrase of the style must be there; one of them is not protection.
+  const absent=style.positivePhrases.filter(x=>!text.includes(x.toLowerCase()));
+  if(absent.length){
+    pieces.splice(Math.min(1,pieces.length),0,{text:'Rendering style: '+style.name+'; '+absent.join(', '),joint:', '});
     if(pieces[0]&&pieces.length>1&&!pieces[0].joint)pieces[0]={...pieces[0],joint:', '};
-    notes.push('The project style, '+style.name+', was added to this prompt.');
+    notes.push(absent.length===style.positivePhrases.length?'The project style, '+style.name+', was added to this prompt.':'Missing guidance for the project style, '+style.name+', was added to this prompt.');
   }
   const excluded=unwanted.map(p=>p.text).join(', ').toLowerCase();
   const missing=phrases(style.negative).filter(x=>!excluded.includes(x));

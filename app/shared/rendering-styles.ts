@@ -23,8 +23,16 @@ export const renderingStyleRegistry=[
 export type RenderingStyle=typeof renderingStyleRegistry[number]["name"];
 export const renderingStyles=renderingStyleRegistry.map(style=>style.name);
 export const renderingStyleByName=(name:string)=>renderingStyleRegistry.find(style=>style.name===name);
-/** The one place image compilers learn a style's wording. Unknown names resolve to nothing rather than another style. */
-export function resolveRenderingStyle(name:string){
+// Wording about anatomy or subjects invites a person into places and objects, so it does not apply to them.
+const aboutPeople=/anatomy|face|skin|portrait|subject|character|figure|pose/i;
+const phrases=(value:string)=>value.split(',').map(x=>x.trim()).filter(Boolean);
+
+/** The one place image compilers and style protection learn a style's wording. Unknown names resolve to nothing rather
+ * than another style. `people:false` is a picture without people: its complete guidance leaves out anatomy wording. */
+export function resolveRenderingStyle(name:string,{people=true}:{people?:boolean}={}){
   const style=renderingStyleByName(name);
-  return style&&{name:style.name,positive:style.positive,negative:style.negative,promptFormat:style.promptFormat,photographic:style.name==='Photorealistic'||style.name==='Documentary'};
+  if(!style)return style;
+  const positivePhrases=phrases(style.positive).filter(x=>people||!aboutPeople.test(x));
+  return {name:style.name,positive:positivePhrases.join(', '),negative:style.negative,positivePhrases,negativePhrases:phrases(style.negative),
+    registryVersion:renderingStyleRegistryVersion,promptFormat:style.promptFormat,photographic:style.name==='Photorealistic'||style.name==='Documentary'};
 }

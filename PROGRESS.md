@@ -1,3 +1,10 @@
+## Regeneration Reliability V2.1 — Phase 1 generation recipe (2026-12-11)
+
+- One resolver defines each style's complete positive and negative guidance, per picture with or without people (anatomy wording is left out of places and objects). Style protection now completes a partly stated style instead of accepting one phrase.
+- Every image item carries a recipe built at dispatch: protected requirements (style and registry version, identity, visual state, visible subjects, continuity), editable settings, and the exact dispatched text. It is saved with the result.
+- Stored shot prompts and artwork fingerprints are unchanged; no AI request was added. Identity, state and continuity are recorded as protected but not yet enforced against edits (Phase 2). The inspector UI is Phase 6.
+- CI on Linux still fails the preview/export comparison (5.4–6.2 against 4; 2.7–3.0 on macOS). Unresolved.
+
 ## Regeneration Reliability V2.1 — Phase 0 baseline (2026-12-11)
 
 - Fixed the four failing tests: three were outdated against the mandatory motion review and the redesigned shot player; one had caught a real layout defect (the shot player clipped at 1280px), now fixed in `studio.css`. No validation was weakened.

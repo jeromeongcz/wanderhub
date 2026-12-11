@@ -37,7 +37,7 @@ test('1. a motion correction keeps the current visual state and identity',gap(2,
   assert.match(sent(mock).at(-1).positive,/Current visual state/);
 });
 
-test('2. one phrase of a style is not complete protection',gap(1,'protection only looks for the first phrase of the style'),()=>{
+test('2. one phrase of a style is not complete protection',()=>{
   const style=renderingStyleByName('Anime'),phrases=style.positive.split(', ');
   const guarded=protectStyle('a road at dusk, '+phrases[0],'blurry','Anime',{edited:true});
   for(const phrase of phrases)assert.ok(guarded.positive.includes(phrase),'missing "'+phrase+'": '+guarded.positive);

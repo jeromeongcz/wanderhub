@@ -210,12 +210,14 @@ test('reusing a candidate’s settings after a style change does not send the ol
 test('protection is idempotent, leaves compiled prompts alone and only rewrites edited ones',()=>{
   for(const style of styles){
     const c=compileFor(style);
-    for(const built of [c.keyframe,...Object.values(c.reference),{positive:c.fullFrame.dispatched,negative:c.fullFrame.negative}]){
-      const once=protectStyle(built.positive,built.negative,style);
+    const compiled=[[c.keyframe,true],...Object.entries(c.reference).map(([kind,built])=>[built,kind==='character']),[{positive:c.fullFrame.dispatched,negative:c.fullFrame.negative},true]];
+    for(const [built,people] of compiled){
+      const once=protectStyle(built.positive,built.negative,style,{people});
       assert.equal(once.positive,built.positive,style+' compiled prompt was rewritten');
     }
     const edited=protectStyle('a quiet road at dusk, wet asphalt','blurry',style,{edited:true});
     assert.ok(edited.positive.startsWith('a quiet road at dusk, Rendering style: '+style+';'),edited.positive);
+    for(const phrase of technique(style).positive.split(', '))assert.ok(has(edited.positive,phrase),style+' lost '+phrase);
     assert.ok(edited.negative.includes(technique(style).negative.split(',')[0]),edited.negative);
     const twice=protectStyle(edited.positive,edited.negative,style,{edited:true});
     assert.deepEqual([twice.positive,twice.negative,twice.notes],[edited.positive,edited.negative,[]]);
