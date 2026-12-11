@@ -1,3 +1,7 @@
+## Adaptive Motion V3 — Phase 8 (offline verification)
+
+- Mandatory checks pass on main: typecheck, build, 875 unit (0 fail), smoke, 62 browser. Expansion browser test added to the suite (2 pass). Production-capability browser test left out: stale before this phase. Artistic acceptance not run.
+
 ## Adaptive Motion V3 — Phase 7 (offline part)
 
 - Export timing checks for planned states at 24/30 fps across benchmark scenarios; cost per accepted image that reports unknown without measurements. Full unit suite 875 pass, 0 fail. Live export, measured cost, M1 resources and opening-gate interaction not verified.
