@@ -26,6 +26,8 @@ import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, s
 
 const projectContext=(p,continuity)=>[p.premise,p.kind,p.format,p.title,p.title_custom,continuity];
 const error=(status,message,code)=>new CreativeError(status,message,code);
+// Largest prompt a repair batch may send. A repair batch carries the full scope of each shot it names.
+const repairPromptLimit=60_000;
 const parse=(v, fallback=null)=>v?JSON.parse(v):fallback;
 const stringify=JSON.stringify;
 const hash=obj=>createHash('sha256').update(stringify(obj)).digest('hex');
@@ -589,7 +591,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const size=ids=>{const repair=scopedRepair(c.draft,ids,[],c.config);if(!repair?.prompt)throw error(400,'Those shots have no repair to request.');return Buffer.byteLength(repair.prompt);};
       const perShot=Object.fromEntries(body.shotIds.map(id=>[id,size([id])]));
       const bytes=size(body.shotIds);
-      return {limit:28_000,bytes,fits:bytes<=28_000,perShot};
+      return {limit:repairPromptLimit,bytes,fits:bytes<=repairPromptLimit,perShot};
     }
     if(body.operation!=='start'||body.confirm!==true)throw error(400,'Confirm the selected repair scope before using the AI provider.');
     if(!Array.isArray(body.shotIds))throw error(400,'Select affected shots to repair.');
@@ -885,7 +887,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const continuity=seriesContext(p);
     const prompt=stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
-    if(Buffer.byteLength(prompt)>28_000)throw error(400,'Shorten the creative brief and source evidence before generation.');
+    // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
+    if(Buffer.byteLength(prompt)>(repair?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
     const key=hash([stage?'creative-staged-v4:'+stage:continued?'creative-production-v3-batches':'creative-production-v2',id,route,prompt]);
     // Answers saved before the style directive existed are still reusable, with no new AI request.
