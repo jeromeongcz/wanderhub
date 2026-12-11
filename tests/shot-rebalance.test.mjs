@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {app} from './helpers/imagegen-fixtures.mjs';
+import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {planShotRebalance,manualShotRetime,transferSeconds} from '../app/server/creative/speech-rebalance.mjs';
 
@@ -63,7 +64,7 @@ test('lengthening gives every shot room, updates the video length and keeps the 
   const d={title:'Longer',logline:'L',storyArc:'A',characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],
     scenes:[{title:'Scene',seconds:8,beat:'B',narration:words(20),dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[],
       production:{id:'s1',shots:[{...shot('a',2,words(20)),characterIds:['char_mara']},{...shot('b',6),characterIds:['char_mara']}]}}]};
-  assert.equal((await f.post(base+'/creative/draft',{version:1,draft:d})).status,200);
+  seedDraft(f,id,d);
   const before=(await f.state()).creative[id];
   const preview=await f.post(base+'/creative/speech-rebalance',{version:before.version,scope:'lengthen'});
   assert.equal(preview.status,200,JSON.stringify(preview.body));
