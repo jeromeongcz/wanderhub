@@ -1188,6 +1188,7 @@ div.shot-strip>button small .image-count{margin:0 4px 0 0;font-style:normal;padd
 .seq-stat svg{color:var(--accent)}.seq-stat strong{font-size:22px;line-height:1.1}.seq-stat small{color:var(--muted)}
 .seq-stat.good{border-color:var(--good)}.seq-stat.good strong,.seq-stat.good svg{color:var(--good)}
 .seq-stat.warn{border-color:var(--warn)}.seq-stat.warn strong,.seq-stat.warn svg{color:var(--warn)}
+.seq-stats.is-references{grid-template-columns:repeat(5,minmax(0,1fr))}
 .seq-meter{grid-column:1/-1;height:8px;border-radius:999px;background:var(--control);overflow:hidden}
 .seq-meter span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--good));transition:width .4s}
 .seq-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -1233,7 +1234,7 @@ div.shot-strip>button small .image-count{margin:0 4px 0 0;font-style:normal;padd
 .seq-shots{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .seq-shots li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-top)}
 .seq-shots .vi-pill{text-transform:none;white-space:normal;flex:0 1 auto}
-@media(max-width:760px){.seq-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.seq-views{grid-template-columns:repeat(2,minmax(0,1fr))}.seq-filters{grid-template-columns:1fr}}
+@media(max-width:760px){.seq-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.seq-stats.is-references{grid-template-columns:repeat(2,minmax(0,1fr))}.seq-views{grid-template-columns:repeat(2,minmax(0,1fr))}.seq-filters{grid-template-columns:1fr}}
 .seq{grid-column:1/-1;width:100%;min-width:0}
 .seq-action>details summary{padding-block:4px}
 section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
@@ -1245,7 +1246,7 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
 .production.seq-layout .production-side .panel{padding:12px;min-width:0;margin:0}
 .production.seq-layout .production-side h2{font-size:14px}
 .production.seq-layout .queue{overflow:hidden}.production.seq-layout .queue .line{flex-wrap:wrap;gap:4px}
-.seq-stats.compact{grid-template-columns:1fr 1fr;gap:6px}
+.seq-stats.compact,.seq-stats.compact.is-references{grid-template-columns:1fr 1fr;gap:6px}
 .seq-stats.compact .seq-stat{padding:7px 4px;border-radius:10px;gap:0}
 .seq-stats.compact .seq-stat svg{width:14px;height:14px}.seq-stats.compact .seq-stat strong{font-size:15px}.seq-stats.compact .seq-stat small{font-size:10.5px;line-height:1.2}
 .seq-stats.compact .seq-meter{height:6px}
