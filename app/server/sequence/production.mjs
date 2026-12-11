@@ -1,3 +1,4 @@
+import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {assembleCorrection} from '../../shared/prompt-assembly.ts';
 import {anonymousImportance} from '../../shared/sequences.ts';
@@ -445,7 +446,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
     const timing=estimateGeneration(samples,missing);
     const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
-    return {assets:scoped.map(row=>({fingerprint:row.fingerprint})),
+    const pending=imageOperations(id),budgetCheck=generationBudget(loaded,scoped.filter(row=>lifecycle(loaded,row).needsGeneration&&pending.get(row.fingerprint)!=='generating').length),finding=motionBudgetFinding(budgetCheck);
+    return {budgetCheck,motionFindings:finding?[finding]:[],assets:scoped.map(row=>({fingerprint:row.fingerprint})),
       referenceReadiness:requiredReferences(id,loaded,scoped,references,imagegen.referenceResults(id),false,true),
       budget:Number.isFinite(loaded.budget)?loaded.budget:null,
       summary:{missing,reusable:scoped.filter(row=>!!row.assetId).length,estimatedSeconds:timing.seconds,measured:timing.measured}};
@@ -613,10 +615,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const blockers=requiredReferences(id,loaded,frames,refs,imagegen.referenceResults(id),false,true).filter(r=>r.stage!=='approved');
     if(blockers.length)throw err(409,'Approve all required references in Reference Artwork before generating artwork: '+blockers.map(r=>r.name).join(', ')+'. No generation was started.');
   }
-  function checkGenerationBudget(loaded,count){
+  function generationBudget(loaded,count){
     const {project,plan,budget}=loaded,pending=imageOperations(project.id);
-    if(count+plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration||pending.get(x.fingerprint)==='generating').length>budget)
-      throw err(409,'This generation would exceed the saved image budget. Use a smaller scope or increase the budget in Creative Studio.');
+    const occupied=plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration||pending.get(x.fingerprint)==='generating').length;
+    return {requested:count,remaining:Number.isFinite(budget)?Math.max(0,budget-occupied):null,exceeds:count+occupied>budget,occupied,limit:Number.isFinite(budget)?budget:null};
+  }
+  function checkGenerationBudget(loaded,count){
+    if(generationBudget(loaded,count).exceeds)throw err(409,'This generation would exceed the saved image budget. Use a smaller scope or increase the budget in Creative Studio.');
   }
   function assertOpeningReady(id,fingerprint){
     const loaded=load(id);
