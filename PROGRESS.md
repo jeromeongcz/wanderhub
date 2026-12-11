@@ -1,3 +1,11 @@
+## Regeneration Reliability V2.1 — Phase 2 structured corrections (2026-12-11)
+
+- Motion corrections send only the instruction and the selected frames. The server assembles the prompt from current requirements: style, visual state, correction, identity and continuity, then scene and optional detail. The 3300-character cut is gone; the dialog can show the final prompts before generating.
+- Optional parts are left out whole. If the required parts do not fit, nothing is generated and nothing is cut. Counts are characters and words, not tokens.
+- A correction naming another technique, or a negative prompt excluding the project style, is refused with the reason. Only known technique names are detected; other contradictions are not.
+- A whole-prompt replacement that omits a full-frame shot's current visual state has it added at dispatch.
+- No image was generated.
+
 ## Regeneration Reliability V2.1 — Phase 1 generation recipe (2026-12-11)
 
 - One resolver defines each style's complete positive and negative guidance, per picture with or without people (anatomy wording is left out of places and objects). Style protection now completes a partly stated style instead of accepting one phrase.

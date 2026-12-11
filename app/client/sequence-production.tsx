@@ -609,7 +609,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   function generateShotArtwork(kind:'opening'|'existing'|'missing',targets:Frame[],correction?:string){
     if(!selectedShot||artworkHelp(kind,targets))return;
     generate({shotId:selectedShot.id,sceneId:selectedShot.sceneId,shotArtwork:kind,targets:targets.map(row=>row.fingerprint),
-      intent:kind==='missing'?'missing':'regenerate',...(correction?.trim()?{corrections:Object.fromEntries(targets.map(row=>[row.fingerprint,{positive:row.prompt.slice(0,3300)+'\nMotion correction: '+correction.trim(),negative:row.negative}]))}:{})},targets.length,kind!=='missing');
+      intent:kind==='missing'?'missing':'regenerate',...(correction?.trim()?{motionCorrection:correction.trim()}:{})},targets.length,kind!=='missing');
   }
   const plannedMovements=selectedShot?.motionIntents?.length?selectedShot.motionIntents:
     selectedShot?.sequences.filter(sequence=>sequence.fullFrame&&sequence.poses.length>1).map(sequence=>({
@@ -631,6 +631,17 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     ...picker.suggestions.map(id=>correctionIdeas.find(item=>item.id===id)?.text).filter((text):text is string=>!!text),
     picker.custom.trim(),
   ].filter(Boolean).join(' ');
+  // The server's assembled prompts for exactly this selection and instruction; anything changed since is not shown.
+  const [correctionPreview,setCorrectionPreview]=useState<{key:string;error?:string;items?:{sequenceKey:string;name:string;positive:string}[]}>();
+  const correctionKey=(picker:NonNullable<typeof keyframePicker>)=>JSON.stringify([picker.shotId,picker.targets,correctionText(picker)]);
+  async function inspectCorrection(picker:NonNullable<typeof keyframePicker>){
+    if(!selectedShot)return;
+    const key=correctionKey(picker);setCorrectionPreview({key});
+    try{
+      const plan=await request<{items:{sequenceKey:string;name:string;recipe?:{dispatched:{positive:string}}}[]}>(base+'/inspect-generation',{shotId:selectedShot.id,sceneId:selectedShot.sceneId,shotArtwork:'existing',targets:picker.targets,intent:'regenerate',replace:true,fps,motionCorrection:correctionText(picker)});
+      setCorrectionPreview({key,items:plan.items.map(item=>({sequenceKey:item.sequenceKey,name:item.name,positive:item.recipe?.dispatched.positive??''}))});
+    }catch(e){setCorrectionPreview({key,error:(e as Error).message});}
+  }
   const shotAction=(()=>{
     if(!selectedShot||!opening||!openingRow)return;
     const exact={fingerprint:openingRow.fingerprint,candidateId:openingCurrent?.id};
@@ -944,6 +955,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 </section>
                 <label>Additional instruction (optional)<textarea maxLength={600} value={keyframePicker.custom} onChange={event=>setKeyframePicker({...keyframePicker,custom:event.target.value})}/></label>
                 <section><h3>Instructions by state</h3>{existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)).map(row=>{const state=shotVisuals.find(item=>item.key===row.uses[0]?.sequenceId+':'+(row.uses[0]?.actionId??'')+':'+(row.uses[0]?.actionFrame??row.uses[0]?.frame));return <p key={row.fingerprint}><strong>{state?.title} · {state?.at}s</strong><br/>{correctionText(keyframePicker)||'Choose a suggestion or add an instruction.'}</p>;})}</section>
+                <button type="button" disabled={!keyframePicker.targets.length||!correctionText(keyframePicker)} onClick={()=>void inspectCorrection(keyframePicker)}>Inspect final prompts</button>
+                {correctionPreview?.key===correctionKey(keyframePicker)&&<section aria-label="Final prompts">{correctionPreview.error?<p role="alert" className="error">{correctionPreview.error}</p>:correctionPreview.items?correctionPreview.items.map(item=><p key={item.sequenceKey} className="style-line"><strong>{item.name}</strong><br/>{item.positive}</p>):<p role="status">Preparing the exact prompts…</p>}</section>}
                 <button type="button" className="primary" disabled={!keyframePicker.targets.length||!correctionText(keyframePicker)||!!artworkHelp('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)))} onClick={()=>{generateShotArtwork('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)),correctionText(keyframePicker));setKeyframePicker(undefined);}}>Confirm &amp; Regenerate</button>
               </div>
             </Popup>}

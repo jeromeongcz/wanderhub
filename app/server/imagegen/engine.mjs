@@ -1,3 +1,4 @@
+import {namesOtherTechnique} from '../../shared/style-conflicts.ts';
 import {buildRecipe,showsPeople} from '../../shared/generation-recipe.ts';
 import {styleEvidence} from '../../shared/style-compatibility.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
@@ -311,10 +312,24 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       }
       // The project style is protected: corrections, reused settings and hand-written prompts cannot drop or replace it.
       // The editable prompt stays as written; the guided text is what ComfyUI receives.
-      delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;
+      delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;delete item.conflicts;
       if(config){
-        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true||item.manualPrompt===true,people:showsPeople(item)});
+        // An assembled correction is not hand-edited text: nothing in it came from another style.
+        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true&&!item.structured||item.manualPrompt===true,people:showsPeople(item)});
         item.dispatchPositive=guarded.positive;item.dispatchNegative=guarded.negative;
+        // A whole-prompt replacement still has to describe the state this frame is for.
+        const parts=item.compiler?.resolvedSpecification?.fragments??[],state=parts.find(f=>f.label==='Current visual state')?.value;
+        if(item.positiveExplicit&&!item.structured&&state&&!item.dispatchPositive.toLowerCase().includes(state.toLowerCase())){
+          const names=(item.compiler.resolvedSpecification.visibleIdentities??[]).filter(x=>x.kind!=='background');
+          const lost=names.filter(x=>!item.dispatchPositive.toLowerCase().includes(String(x.name).toLowerCase()));
+          const kept=parts.filter(f=>/identity if visible$/i.test(f.label)&&lost.some(x=>f.value.startsWith(x.name))).map(f=>f.label+': '+f.value);
+          item.dispatchPositive=[item.dispatchPositive,'Current visual state: '+state,...kept].join(', ');
+          item.warnings??=[];item.warnings.push('The current visual state of this frame was added to your prompt.');
+        }
+        item.conflicts=[...guarded.conflicts];
+        if(item.positiveExplicit&&!item.structured&&namesOtherTechnique(item.dispatchPositive,item.renderingStyle)){item.warnings??=[];item.warnings.push('Your prompt may name another technique. Only known technique names are checked; review it before generating.');}
+        if(item.dispatchPositive.length>4000)item.conflicts.push('The prompt and the required guidance together are longer than 4000 characters. Shorten the prompt.');
+        if(item.structured&&item.model==='animagine'){const tags='masterpiece, best quality';if((item.dispatchPositive+', '+tags).length<=3800)item.dispatchPositive+=', '+tags;}
         item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
         for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
       }
@@ -908,6 +923,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const retryLease=()=>dispatchRevision(projectId,items);
     const beforeResolve=scopedRetry?retryLease():signatureOf(projectId);
     if(!retry&&!prepared)await resolveItems(items,{found,comfy});
+    // Contradictions can be inspected and revised, but are never dispatched.
+    const blocked=retry?[]:[...new Set(items.flatMap(item=>item.conflicts??[]))];
+    if(blocked.length)throw err(409,blocked.join(' '),'style_conflict');
     if(beforeResolve!==(scopedRetry?retryLease():signatureOf(projectId)))throw err(409,'Production inputs changed during generation preparation. Inspect and try again.','recipe_changed');
     if(expectedRevision!==null&&expectedRevision!==generationRevision(projectId))throw err(409,'Production inputs changed during recipe resolution. Inspect and try again.','recipe_changed');
     if(inspectionReceipt){if(items.length!==1||inspectionReceipt!==recipeReceipt(projectId,items[0],beforeResolve))throw err(409,'The inspected generation recipe changed. Re-inspect this frame before generating.','recipe_changed');}
@@ -1119,6 +1137,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       const [width,height]=dimensions(quality,project.format,kind);
       const own=options.corrections?.[row.fingerprint];
       const positive=own?.positive??options.positive??row.prompt,negative=own?.negative??options.negative??row.negative;
+      const structured=!!own&&!!options.structuredCorrection;
       if(row.compiler?.omissions?.length)warnings.push('Prompt compiler omitted: '+row.compiler.omissions.map(o=>o.field).join(', ')+'. Review the effective text.');
       if(row.compiler?.mixedLegacyInstructionsOmitted)warnings.push('Whole-action and mixed legacy artwork directions are excluded from animated states. Review the current state and explicit composition fields.');
       if(row.compiler?.textLimitation)warnings.push(row.compiler.textLimitation);
@@ -1138,7 +1157,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       const seedFixed=options.seed!==undefined||prefs.seedMode==='manual';
       const seed=options.seed!==undefined?number(options.seed,0,2**32-1,'Seed',true):prefs.seedMode==='manual'?prefs.seed:unusedSeed(stableSeed(prefs.seedMode==='sequence'?project.id+row.sequenceId:row.fingerprint),spent.get('s:'+row.fingerprint));
       return {sceneId:row.sceneId,requirementId:null,sequenceKey:row.fingerprint,frameBaseKey:row.baseFingerprint,visualStateId:row.visualStateId??null,openingFingerprint:row.openingFingerprint??null,name:row.name,model,modelOverride:override??null,fullFrame,
-        quality,kind,positive,negative,positiveExplicit:own!==undefined||options.positive!==undefined,width,height,seed,seedFixed,warnings,recipeSampling:true,transparent:false,count:1,reference,source,sourceExplicit:!!options.sourceId,dependency:!source&&prefs.frameContinuity&&!options.pureTextToImage&&!options.independentComposition?row.dependency:null,change:row.change,
+        quality,kind,positive,negative,positiveExplicit:own!==undefined||options.positive!==undefined,structured,correction:structured?options.structuredCorrection:null,width,height,seed,seedFixed,warnings,recipeSampling:true,transparent:false,count:1,reference,source,sourceExplicit:!!options.sourceId,dependency:!source&&prefs.frameContinuity&&!options.pureTextToImage&&!options.independentComposition?row.dependency:null,change:row.change,
         pose:prefs.poseGuidance==='off'||options.pureTextToImage===true?null:row.pose??null,compiler:row.compiler,stateChange:fullFrame?(options.pureTextToImage||options.independentComposition?'new-composition':options.stateChange)??(options.sourceId||options.maskId?'unknown':row.visualContext?.stateChange??'unknown'):undefined,denoiseExplicit:options.denoise!==undefined,denoise:options.denoise===undefined?undefined:number(options.denoise,.01,1,'Denoise'),
         actionId:row.actionId??null,actionFrame:row.actionFrame??null,actionRequirementId:row.requirementId??null,identityRevision:row.identityRevision??null,styleRevision:row.styleRevision??null,referenceDependencies:row.referenceDependencies??null,
         compositionReference:source?{asset:source.asset,mime:source.mime,kind:options.sourceId?'selected source':row.actionId?'accepted action frame':'accepted sequence frame'}:null,

@@ -5,7 +5,7 @@ import {resolveRenderingStyle} from './rendering-styles.ts';
 export const generationRecipeVersion=1;
 type Fragment={label:string;value:string};
 type Identity={id?:string|null;name:string;kind:string;revision?:string|null;appearance?:Record<string,string>;description?:string};
-export type RecipeItem={renderingStyle:string;kind:string;fullFrame?:boolean;name?:string|null;requirementId?:string|null;identityRevision?:string|null;
+export type RecipeItem={correction?:string|null;renderingStyle:string;kind:string;fullFrame?:boolean;name?:string|null;requirementId?:string|null;identityRevision?:string|null;
   positive:string;negative:string;dispatchPositive?:string;dispatchNegative?:string;seed:number;steps:number;cfg:number;sampler:string;scheduler:string;width:number;height:number;
   checkpoint?:string;denoise?:number;reference?:{asset?:string;weight?:number;startAt?:number;endAt?:number}|null;source?:{asset?:string}|null;
   compiler?:{identity?:{description?:string;appearance?:Record<string,string>};resolvedSpecification?:{fragments?:Fragment[];visibleIdentities?:Identity[];subjectStates?:unknown[]}}|null};
@@ -32,7 +32,7 @@ export function buildRecipe(item:RecipeItem){
       visibleSubjects:identity.map(x=>x.name),
       continuity:values(l=>/continuity/i.test(l)),
     },
-    editable:{positive:item.positive,negative:item.negative,seed:item.seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,
+    editable:{correction:item.correction??null,positive:item.positive,negative:item.negative,seed:item.seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,
       width:item.width,height:item.height,checkpoint:item.checkpoint??null,denoise:item.denoise??null,
       conditioning:item.reference?{weight:item.reference.weight??null,startAt:item.reference.startAt??null,endAt:item.reference.endAt??null}:null},
     dispatched:{positive:item.dispatchPositive??item.positive,negative:item.dispatchNegative??item.negative},

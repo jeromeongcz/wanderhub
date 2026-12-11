@@ -33,9 +33,9 @@ These seven were derived from the V2.1 plan; the V2 code review itself was not a
 
 | # | Gap | Phase | State |
 | --- | --- | --- | --- |
-| 1 | A motion correction can drop the current visual state and identity | 2 | reproduced |
+| 1 | A motion correction can drop the current visual state and identity | 2 | fixed |
 | 2 | One style phrase counts as complete protection | 1 | fixed |
-| 3 | A negative prompt can exclude the project style | 2 | reproduced |
+| 3 | A negative prompt can exclude the project style | 2 | fixed |
 | 4 | Incompatible previous settings are only refused, with no choice | 3 | reproduced |
 | 5 | A style change does not stop the rest of a running reference batch | 4 | **not reproduced**: already stopped, with and without edited prompts |
 | 6 | A failed-inspection candidate is missing on screen but not to the server | 5 | reproduced |

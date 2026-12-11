@@ -27,7 +27,7 @@ async function changeStyle(f,setup,style){
   assert.equal(saved.status,200,JSON.stringify(saved.body));
 }
 
-test('1. a motion correction keeps the current visual state and identity',gap(2,'the screen sends a whole prompt it cut at 3300 characters, and the server dispatches it as given'),async t=>{
+test('1. a motion correction keeps the current visual state and identity',async t=>{
   const {mock,f,setup}=await project(t,{fullFrame:true});
   const first=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});await settled(f,first.body.id);
   const row=(await f.get(setup.scope)).body.assets[0];
@@ -43,7 +43,7 @@ test('2. one phrase of a style is not complete protection',()=>{
   for(const phrase of phrases)assert.ok(guarded.positive.includes(phrase),'missing "'+phrase+'": '+guarded.positive);
 });
 
-test('3. a negative prompt cannot silently exclude the project style',gap(2,'exclusions that contradict the style are dispatched unchanged'),()=>{
+test('3. a negative prompt cannot silently exclude the project style',()=>{
   const guarded=protectStyle('a road at dusk','anime artwork, clean linework','Anime',{edited:true});
   assert.ok(!/anime artwork|clean linework/.test(guarded.negative)||guarded.notes.some(note=>/exclu|contradict/i.test(note)),guarded.negative);
 });

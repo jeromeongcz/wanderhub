@@ -291,6 +291,11 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   await correction.getByRole('heading',{name:'Instructions by state'}).waitFor();
   await correction.locator('.shot-correction-dialog section').last().getByText(/State 2 · 2.4s/).waitFor();
   assert.equal(await correction.getByRole('button',{name:'Confirm & Regenerate',exact:true}).isDisabled(),false);
+  // The exact prompts can be read before anything is sent, and the phone dialog does not scroll sideways.
+  await correction.getByRole('button',{name:'Inspect final prompts',exact:true}).click();
+  const prompts=correction.getByRole('region',{name:'Final prompts'});
+  await prompts.getByText(/Rendering style: .*Correction: /).first().waitFor({timeout:15000});
+  assert.ok(await correction.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await correction.getByRole('button',{name:'Close',exact:true}).click();
   const approveShot=panel.getByRole('button',{name:'Approve Shot',exact:true});
   assert.equal(await approveShot.isDisabled(),true);

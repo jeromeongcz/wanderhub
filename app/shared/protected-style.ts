@@ -1,3 +1,4 @@
+import {excludedByNegative,negativeConflict} from './style-conflicts.ts';
 /** The project's rendering style is not part of the editable instructions: whatever a prompt was edited, corrected or
  * copied from, it is dispatched with the selected style and without another style's wording. Local text only. */
 import {renderingStyleRegistry,resolveRenderingStyle} from './rendering-styles.ts';
@@ -26,7 +27,7 @@ function staleStyles(pieces:Piece[],selected:string){
 
 export function protectStyle(positive:string,negative:string,styleName:string,{edited=false,limit=4000,people=true}={}){
   const style=resolveRenderingStyle(styleName,{people});
-  if(!style)return {positive,negative,notes:[] as string[]};
+  if(!style)return {positive,negative,notes:[] as string[],conflicts:[] as string[]};
   const notes:string[]=[];
   let pieces=split(positive),unwanted=split(negative);
   // Only edited or copied wording can carry an old style; compiled prompts come from the selected one.
@@ -49,8 +50,10 @@ export function protectStyle(positive:string,negative:string,styleName:string,{e
   const excluded=unwanted.map(p=>p.text).join(', ').toLowerCase();
   const missing=phrases(style.negative).filter(x=>!excluded.includes(x));
   if(missing.length)unwanted=[...unwanted.map((p,i)=>i===unwanted.length-1?{...p,joint:', '}:p),...missing.map(x=>({text:x,joint:', '}))];
-  // The style is never what gets cut when an edited prompt is already at the limit.
-  while(join(pieces).length>limit&&pieces.length>2)pieces.pop();
-  while(join(unwanted).length>limit&&unwanted.length>1)unwanted.splice(0,1);
-  return {positive:notes.length?join(pieces):positive,negative:stale.length||missing.length?join(unwanted):negative,notes};
+  // Nothing is deleted to make room or to resolve a contradiction: it is reported, and the person revises it.
+  const conflicts:string[]=[];
+  const excluded2=excludedByNegative(join(unwanted),style.name);
+  if(excluded2.length)conflicts.push(negativeConflict(excluded2,style.name));
+  if(join(pieces).length>limit||join(unwanted).length>limit)conflicts.push('The prompt and the project style together are longer than '+limit+' characters. Shorten the prompt.');
+  return {positive:notes.length?join(pieces):positive,negative:stale.length||missing.length?join(unwanted):negative,notes:[...notes,...conflicts],conflicts};
 }
