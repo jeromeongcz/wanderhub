@@ -134,11 +134,11 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await card.getByText('SCENE SELECTION',{exact:true}).waitFor();
       await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
       await card.getByRole('heading',{name:setup.shot.title,exact:true}).waitFor();
-      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
+      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
       await panel.getByLabel('Sequence',{exact:true}).selectOption(setup.camera);
       assert.equal(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).isEnabled(),false);
       await card.getByText(/No images are required/).waitFor();
-      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
+      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
       await panel.getByLabel('Sequence',{exact:true}).selectOption('');
       const endpoint='/api'+setup.scope+'/production-assets';
       const shotResponse=page.waitForResponse(r=>r.url().endsWith(endpoint)&&r.request().method()==='POST');
@@ -274,12 +274,12 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await openScene(panel);
     await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
     await panel.getByLabel('Sequence',{exact:true}).selectOption(sequenceId);
     const gallery=panel.getByRole('region',{name:'Scene Assets gallery'});
     await gallery.getByRole('button',{name:'Prepare generated frames',exact:true}).waitFor();
     await gallery.getByRole('button',{name:'Needs preparation',exact:true}).waitFor();
-    await gallery.getByRole('button',{name:/^Generate All (Keyframes|Artwork) \(\d+\)$/}).waitFor();
+    assert.equal(await gallery.getByRole('button',{name:/^Generate All (Keyframes|Artwork) \(\d+\)$/}).count(),0);
     const model=panel.getByLabel('Image model',{exact:true});
     await model.selectOption('sdxl');
     await gallery.getByText('No images match these filters.').waitFor();
@@ -290,7 +290,7 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await openScene(panel);
     assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
     // Filters belong to a workspace and are cleared on a change; the scene and shot stay selected.
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).inputValue(),'');
     assert.equal(await model.inputValue(),'sdxl','the model filter is remembered');
@@ -386,7 +386,7 @@ test('the first history click adds earlier images while full-frame production hi
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
     const glyph=row.uses.find(u=>u.shotId===setup.shot.id).sequenceId;
     await openMoreTools(panel);
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.production-options>summary').click();
+    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
     await panel.getByLabel('Sequence',{exact:true}).selectOption(glyph);
     await openScene(panel);
     const assets=panel.getByRole('region',{name:'Scene Assets gallery'});

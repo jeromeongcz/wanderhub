@@ -24,7 +24,8 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     assert.equal(await sticky.isVisible(),true);
     await stage('Artwork & Keyframes').click();
     await panel.locator('.v2-missing-frame').first().waitFor();
-    assert.match(await sticky.innerText(),/Generate Missing/);
+    await panel.getByRole('button',{name:'Generate Opening Frame',exact:true}).waitFor();
+    assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
     await stage('Motion & Animation').click();
     await panel.getByRole('button',{name:'Generate motion preview',exact:true}).waitFor();
     await panel.getByLabel('Planned keyframes',{exact:true}).waitFor();

@@ -19,8 +19,6 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     assert.equal(await panel.getByLabel('Scene',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Shot',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).isVisible(),false);
-    await panel.locator('.production-options>summary').click();
-    await panel.getByLabel('Sequence',{exact:true}).waitFor();
     if(viewport.width<=870){
       assert.equal(await navigator.isVisible(),true);
       const bounds=await navigator.boundingBox(),workspace=await panel.boundingBox();
@@ -44,6 +42,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     }
     assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
+    await panel.locator('.seq-frames>summary').click();
+    await panel.getByLabel('Sequence',{exact:true}).waitFor();
     const scroll=await navigator.locator('.scene-navigator-list').evaluate(list=>{
       const original=list.querySelector('.scene-nav-scene');
       const added=Array.from({length:20},()=>original.cloneNode(true));

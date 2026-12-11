@@ -612,8 +612,8 @@ test('composition-first state prompts preserve complete state and visible text w
  assert.doesNotMatch(oversized.prompt,/Long visual state/);
 });
 
-test('optional opening-frame gate permits only openings until exact artwork approval',async t=>{
- const h=await harness(t,{generation:{approveOpeningFrameFirst:true},modify:d=>{
+test('opening-frame gate permits only openings until exact artwork approval in Fast mode',async t=>{
+ const h=await harness(t,{generation:{productionMode:'fast',approveOpeningFrameFirst:false},modify:d=>{
    const shot=d.scenes[0].production.shots[0],seq=shot.sequences.find(s=>s.kind==='background');
    shot.sequences=[seq];Object.assign(seq,{fullFrame:true,alpha:false,method:'frames',frameHint:3,poses:['0s - The aperture is closed','1s - The aperture begins to open','2s - The aperture is open']});
  }});
@@ -652,22 +652,34 @@ test('full-frame generation policy does not depend on action vocabulary',()=>{
 test('saved generation metadata contains confirmed finalized workflow and resolved source',async t=>{
  const h=await harness(t,{modify:d=>{const s=d.scenes[0].production.shots[0].sequences.find(s=>s.kind==='background');s.fullFrame=true;s.method='frames';s.poses=['0s - A sealed aperture','1s - The aperture uncovers a prism'];s.frameHint=2;s.alpha=false;s.stateDirections=[{state:'The aperture uncovers a prism',change:'subtle',preserve:'Keep the sealed frame and the aperture position'}];}});
  const seq=h.draft.scenes[0].production.shots[0].sequences.find(s=>s.fullFrame);
+ const opening=await h.sequences.generate(h.id,{sequenceId:seq.id,frame:0,confirm:true});
+ await wait(()=>h.job(opening.id).state==='completed');
+ const row=h.sequences.inspect(h.id).assets.find(a=>a.sequenceId===seq.id&&a.frame===0);
+ const exact={fingerprint:row.fingerprint,candidateId:row.candidates[0].id};
+ const prep=h.sequences.prepare(h.id,exact);await wait(()=>h.job(prep.id).state==='completed');
+ h.sequences.approveFrames(h.id,exact);
  const job=await h.sequences.generate(h.id,{sequenceId:seq.id,confirm:true});
  await wait(()=>h.job(job.id).state!=='running');assert.equal(h.job(job.id).state,'completed',h.job(job.id).detail);
  const results=h.imagegen.results().filter(r=>r.job_id===job.id);
- assert.equal(results.length,2);
+ assert.equal(results.length,1);
  for(const result of results){assert.equal(result.meta.dispatchEvidence,'confirmed');assert.deepEqual(result.meta.dispatchedWorkflow,h.submissions.find(s=>s.prompt_id===result.meta.promptId).prompt);}
- const dependent=results.find(r=>r.meta.source?.provisional);assert.ok(dependent);assert.equal(dependent.meta.dispatchedWorkflow[5].inputs.denoise,.4,'only a classified subtle change inherits the preceding frame');
+ const [dependent]=results;assert.equal(dependent.meta.source?.asset,exact.candidateId);assert.equal(dependent.meta.dispatchedWorkflow[5].inputs.denoise,.4,'only a classified subtle change inherits the preceding frame');
  assert.equal(dependent.meta.compositionReference.asset,dependent.meta.source.asset);
 });
 
 test('an unspecified visual change never inherits the preceding frame at dispatch',async t=>{
  const h=await harness(t,{modify:d=>{const s=d.scenes[0].production.shots[0].sequences.find(s=>s.kind==='background');s.fullFrame=true;s.method='frames';s.poses=['0s - A sealed aperture','1s - The aperture uncovers a prism'];s.frameHint=2;s.alpha=false;}});
  const seq=h.draft.scenes[0].production.shots[0].sequences.find(s=>s.fullFrame);
+ const opening=await h.sequences.generate(h.id,{sequenceId:seq.id,frame:0,confirm:true});
+ await wait(()=>h.job(opening.id).state==='completed');
+ const row=h.sequences.inspect(h.id).assets.find(a=>a.sequenceId===seq.id&&a.frame===0);
+ const exact={fingerprint:row.fingerprint,candidateId:row.candidates[0].id};
+ const prep=h.sequences.prepare(h.id,exact);await wait(()=>h.job(prep.id).state==='completed');
+ h.sequences.approveFrames(h.id,exact);
  const job=await h.sequences.generate(h.id,{sequenceId:seq.id,confirm:true});
  await wait(()=>h.job(job.id).state!=='running');assert.equal(h.job(job.id).state,'completed',h.job(job.id).detail);
  const results=h.imagegen.results().filter(r=>r.job_id===job.id);
- assert.equal(results.length,2);
+ assert.equal(results.length,1);
  const denoiseOf=wf=>Object.values(wf).find(n=>n?.inputs?.denoise!==undefined)?.inputs.denoise;
  assert.equal(results.some(r=>r.meta.source?.provisional),false,'no frame is chained to the previous picture');
  for(const r of results){assert.equal(denoiseOf(r.meta.dispatchedWorkflow),1,'independent composition');assert.equal(r.meta.compositionReference,null);}
@@ -817,17 +829,24 @@ test('V5 guided review rejects skipping applicable optional criteria',async()=>{
 });
 
 test('V5 queued sequence stops on changed inputs and keeps completed artwork',async t=>{
- const h=await harness(t,{modify:d=>{const q=d.scenes[0].production.shots[0],s=q.sequences.find(s=>s.kind==='background');Object.assign(s,{fullFrame:true,method:'frames',alpha:false,poses:['0s - A sealed aperture','1s - The aperture opens'],frameHint:2});q.sequences=[s];}});
- const seq=h.draft.scenes[0].production.shots[0].sequences[0];h.hold(true);
+ const h=await harness(t,{modify:d=>{const q=d.scenes[0].production.shots[0],s=q.sequences.find(s=>s.kind==='background');Object.assign(s,{fullFrame:true,method:'frames',alpha:false,poses:['0s - A sealed aperture','1s - The aperture opens','2s - A prism emerges'],frameHint:3});q.sequences=[s];}});
+ const seq=h.draft.scenes[0].production.shots[0].sequences[0];
+ const opening=await h.sequences.generate(h.id,{sequenceId:seq.id,frame:0,confirm:true});
+ await wait(()=>h.job(opening.id).state==='completed');
+ const row=h.sequences.inspect(h.id).assets.find(a=>a.sequenceId===seq.id&&a.frame===0);
+ const exact={fingerprint:row.fingerprint,candidateId:row.candidates[0].id};
+ const prep=h.sequences.prepare(h.id,exact);await wait(()=>h.job(prep.id).state==='completed');
+ h.sequences.approveFrames(h.id,exact);
+ h.hold(true);
  const job=await h.sequences.generate(h.id,{sequenceId:seq.id,confirm:true});
- await wait(()=>h.submissions.length===1);
+ await wait(()=>h.submissions.length===2);
  const config=JSON.parse(h.store.get('SELECT config FROM creative_plans WHERE project_id=?',h.id).config);
  config.generation={...config.generation,frameContinuity:!config.generation.frameContinuity};
  h.store.run('UPDATE creative_plans SET config=? WHERE project_id=?',JSON.stringify(config),h.id);
  h.hold(false);
  await wait(()=>h.job(job.id).state!=='running');
  assert.equal(h.job(job.id).state,'failed');assert.match(h.job(job.id).detail,/Production inputs changed during generation/);
- assert.equal(h.submissions.length,1);assert.equal(h.imagegen.results().filter(r=>r.job_id===job.id).length,1);
+ assert.equal(h.submissions.length,2);assert.equal(h.imagegen.results().filter(r=>r.job_id===job.id).length,1);
 });
 
 

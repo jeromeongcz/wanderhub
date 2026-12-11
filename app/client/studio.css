@@ -2224,3 +2224,18 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 .reference-generation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .reference-generation-actions>button{min-width:0;white-space:normal;min-height:44px}
+
+.shot-artwork-body{display:grid;grid-template-columns:minmax(110px,165px) minmax(0,1fr);gap:20px;align-items:start}
+.shot-opening,.shot-keyframes{display:grid;gap:8px;min-width:0}
+.shot-opening .shot-opening-image{width:100%;aspect-ratio:9/16;border:1px solid var(--border);border-radius:10px;overflow:hidden;padding:0}
+.shot-opening .shot-opening-image img{width:100%;height:100%;object-fit:contain}
+.shot-opening-placeholder{display:grid;place-content:center;justify-items:center;gap:8px;color:var(--muted);text-align:center}
+.shot-artwork-progress{display:grid;gap:6px}
+.shot-artwork-progress progress{width:100%}
+.shot-keyframes ol{padding:0;margin:0;list-style:none}
+.shot-keyframes li{display:grid;grid-template-columns:3rem minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--border);padding:8px 0}
+@media(max-width:600px){
+  .shot-artwork-body{grid-template-columns:minmax(0,1fr)}
+  .shot-opening .shot-opening-image{max-width:165px}
+  .shot-keyframes li{grid-template-columns:2.5rem minmax(0,1fr) auto}
+}
