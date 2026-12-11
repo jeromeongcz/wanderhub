@@ -1,3 +1,8 @@
+## Removed duplicate missing-reference action (2026-12-11)
+
+- Removed the wide “Generate all missing references” button, which duplicated the required-reference button below it. The scoped Generate missing and Regenerate actions remain side by side.
+- Updated browser coverage to assert the duplicate stays absent and keep the existing desktop/mobile layout and disabled-when-none-missing checks.
+
 ## Production sidebar movement and visual-state summaries (2026-12-11)
 
 - Scene Production now includes the saved shot's movement intentions in its response. The sidebar uses the same summary calculation as Scene & Shot Planning, showing movement and visual-state counts and identifying full-frame shots as Animated shot or Still shot.

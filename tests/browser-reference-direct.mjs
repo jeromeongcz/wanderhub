@@ -17,6 +17,7 @@ for(const width of [1280,390]){
     const group=page.locator('.reference-generation-actions');
     const generate=group.getByRole('button',{name:/^Generate \d+ missing required reference/});
     const regenerate=group.getByRole('button',{name:/^Regenerate all required references/});
+    assert.equal(await page.getByRole('button',{name:/^Generate all (\d+ )?missing references/}).count(),0,'the duplicate project-wide reference action is removed');
     await generate.waitFor();
     const left=await generate.boundingBox(),right=await regenerate.boundingBox();
     assert.equal(left.y,right.y);
