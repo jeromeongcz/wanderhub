@@ -194,7 +194,13 @@ export function planLengthen(draft){
   const next=structuredClone(draft),changes=[];
   next.scenes.forEach((scene,sceneIndex)=>{
     const shots=scene.production?.shots??[];
-    if(!shots.length){scene.seconds=Math.max(scene.seconds,sceneSpeechSeconds(scene));return;}
+    if(!shots.length){
+      // A scene without shots still grows; it must be listed, or the preview cannot show what Lengthen changes.
+      const speech=sceneSpeechSeconds(scene),to=Math.max(scene.seconds,speech);
+      if(to>scene.seconds)changes.push({sceneIndex,title:scene.title,from:scene.seconds,to,speech});
+      scene.seconds=to;
+      return;
+    }
     scene.production.shots=shots.map(q=>{
       const speech=shotSpeechSeconds(q);
       if(speech<=q.seconds)return q;

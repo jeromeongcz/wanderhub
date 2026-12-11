@@ -49,6 +49,8 @@ function TimingDialog({preview,busy,error,onCancel,onApply,onLengthen}:{preview:
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   // Offered only when rebalancing alone cannot make everything fit.
   const canLengthen=!preview.lengthen&&preview.lengthenTo>preview.duration&&(!preview.changed||preview.unresolved.length>0);
+  // Lengthening that would add time is never described as "everything fits", even if no row was listed.
+  const lengtheningAddsTime=preview.lengthen&&preview.lengthenTo>preview.duration;
   const over=preview.unresolved.length>0&&<>
     <p>{preview.changed?'Still short after this change:':'These still have more speech than time:'}</p>
     <ul className="ai-confirm-list">{preview.unresolved.map((u,i)=><li key={i}>{u.scene}: {u.missing}s short</li>)}</ul>
@@ -56,7 +58,7 @@ function TimingDialog({preview,busy,error,onCancel,onApply,onLengthen}:{preview:
   return <dialog ref={ref} className="ai-confirm speech-rebalance-dialog" aria-labelledby="speech-rebalance-title" onCancel={e=>{e.preventDefault();if(!busy)onCancel();}}>
     <div className="dialog-title"><h2 id="speech-rebalance-title">{preview.lengthen?'Lengthen the video':'Rebalance timing'}</h2><button className="icon" aria-label="Close" disabled={!!busy} onClick={onCancel}><X/></button></div>
     {!preview.changed?<>
-      <p>{preview.unresolved.length||canLengthen?`No more seconds can be moved inside ${preview.duration}s.`:'Everything here already fits.'}</p>
+      <p>{lengtheningAddsTime?`The video becomes ${preview.lengthenTo}s (now ${preview.duration}s). No words change and no AI is used.`:preview.unresolved.length||canLengthen?`No more seconds can be moved inside ${preview.duration}s.`:'Everything here already fits.'}</p>
       {over}
       {(preview.unresolved.length>0||canLengthen)&&<p className="muted">Approval and Next stay blocked until every scene fits.{canLengthen?` Keep ${preview.duration}s, or lengthen the video to ${preview.lengthenTo}s so every shot fits.`:''}</p>}
     </>:<>
