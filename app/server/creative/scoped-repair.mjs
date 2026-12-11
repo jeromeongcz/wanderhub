@@ -1,5 +1,5 @@
 import {subjectStateSchema} from './sequences.mjs';
-import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
+import {motionSceneGuidance,shotMotionPlanning} from '../../shared/motion-scene-planning.ts';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {visualStateTimingProblem,creativeExportRates,visualStateFrame} from '../../shared/visual-state-timing.ts';
 import {validateShot} from './production.mjs';
@@ -32,7 +32,19 @@ function fullFrameRepairIntents(shot,sequence){
  return (shot.motionIntents??[]).filter(i=>i.importance==='required'&&i.sequenceIds?.length===1&&i.sequenceIds[0]===sequence.id&&!i.actionIds.length&&evaluateMotionAtExportRates(i,shot.sequences??[]).coverage==='unresolved');
 }
 const missingFor=(shot,seq)=>missingMotionSequence(shot)?.id===seq.id;
-const eligibleFor=(shot,seq)=>canRepair(seq)||fullFrameRepairIntents(shot,seq).length>0||missingFor(shot,seq);
+// Full-frame frame sequences whose planned coverage asks for more states (adaptive motion planning on). Only these become
+// repairable without a failing technical check; the request then expands them without requiring new coverage.
+function plannedGapIds(shot,config){
+  if(!config?.motionPlanning)return new Set();
+  const ids=new Set(),report=shotMotionPlanning(shot,config);
+  for(const m of report?.movements??[]){
+    if(m.coverage.planned.status!=='needs-additional-states')continue;
+    const intent=(shot.motionIntents??[]).find(i=>i.id===m.intentId);
+    for(const id of intent?.sequenceIds??[])if((shot.sequences??[]).some(s=>s.id===id&&s.fullFrame&&s.method==='frames'))ids.add(id);
+  }
+  return ids;
+}
+const eligibleFor=(shot,seq,config={})=>canRepair(seq)||fullFrameRepairIntents(shot,seq).length>0||missingFor(shot,seq)||plannedGapIds(shot,config).has(seq.id);
 const completeState=obj({at:num,description:text,visibleSubjectIds:arr(text),preserve:text});
 const newMovement=obj({subjectId:text,type:text,visible:text,start:num,end:num,evidence:text});
 function repairStateConstraints(sequence,shot,visibleIds){
@@ -119,9 +131,9 @@ function applyFullFrameRepair(old,shot,visibleIds,row,missing=false,environment=
  validateShot({...shot,sequences,motionIntents:[...intents,...(newIntent?[newIntent]:[])]},shot.characterIds??[],shot.objectIds??[],{environment,editing:true});
  return {sequence:proposed,newIntent,notes};
 }
-export function repairCandidates(draft){
+export function repairCandidates(draft,config={}){
   return (draft?.scenes??[]).flatMap(s=>(s.production?.shots??[]).flatMap(q=>{
-    const eligible=(q.sequences??[]).filter(x=>eligibleFor(q,x));
+    const eligible=(q.sequences??[]).filter(x=>eligibleFor(q,x,config));
     return eligible.length?[{id:q.id,scene:s.title,title:q.title,sequences:eligible.map(x=>({id:x.id,name:x.name,method:x.method}))}]:[];
   }));
 }
@@ -150,15 +162,16 @@ export function scopedRepair(draft,ids,priorRejections=[],config={},sequenceIds=
   // A movement-scoped request asks only about the named sequences; every other sequence in the shot stays as it is.
   const only=sequenceIds===null?null:new Set(sequenceIds);
   if(only&&(!only.size||only.size>9||[...only].some(x=>typeof x!=='string')))fail(400,'Select 1–9 movements to repair.');
-  const candidates=repairCandidates(draft),selected=new Set(ids);
+  const candidates=repairCandidates(draft,config),selected=new Set(ids);
   if(only?ids.some(id=>!(draft?.scenes??[]).some(sc=>(sc.production?.shots??[]).some(q=>q.id===id))):ids.some(id=>!candidates.some(x=>x.id===id)))fail(409,only?'A selected shot is no longer in the plan. Reopen the preview.':'A selected shot has no supported repair scope. Reopen the preview.');
   const targets=[], scopes=[],fullFrameScopes=new Map();
   for(const scene of draft.scenes)for(const shot of scene.production.shots){
     if(!selected.has(shot.id))continue;
     // A named movement is expanded even when its coverage is adequate: the person asked for more states. Only full-frame frame sequences can be named.
-    const sequences=(shot.sequences??[]).filter(x=>only?only.has(x.id)&&x.fullFrame&&x.method==='frames':eligibleFor(shot,x));
+    const sequences=(shot.sequences??[]).filter(x=>only?only.has(x.id)&&x.fullFrame&&x.method==='frames':eligibleFor(shot,x,config));
+    const planned=plannedGapIds(shot,config);
     const env=draft.environments?.find(e=>e.name===scene.environment)?.identity?.id;
-    for(const sequence of sequences)if(only||fullFrameRepairIntents(shot,sequence).length||missingFor(shot,sequence))fullFrameScopes.set(sequence.id,{shot,expansion:!!only,environment:env??'',missing:missingFor(shot,sequence),visibleIds:[...(shot.characterIds??[]),...(shot.objectIds??[]),...(env?[env]:[])]});
+    for(const sequence of sequences)if(only||planned.has(sequence.id)||fullFrameRepairIntents(shot,sequence).length||missingFor(shot,sequence))fullFrameScopes.set(sequence.id,{shot,expansion:!!only||(planned.has(sequence.id)&&fullFrameRepairIntents(shot,sequence).length===0),environment:env??'',missing:missingFor(shot,sequence),visibleIds:[...(shot.characterIds??[]),...(shot.objectIds??[]),...(env?[env]:[])]});
     const miniature=sequences.map(s=>({id:s.id,name:s.name,kind:s.kind,subjectId:s.subjectId,start:s.start,end:s.end,method:s.method,
       action:s.action,poses:s.poses,...(fullFrameScopes.has(s.id)?{fullFrame:true,description:s.description,stateDirections:s.stateDirections,missingMovement:missingFor(shot,s),requiredMovements:fullFrameRepairIntents(shot,s),repairConstraints:repairStateConstraints(s,shot,fullFrameScopes.get(s.id).visibleIds),previousRejection:priorRejections.find(r=>r.sequenceId===s.id)?.reason?.slice(0,1400)}:{}),actions:(s.actions??[]).map(a=>({id:a.id,name:a.name,category:a.category,subjectId:a.subjectId,
         type:a.motionType,timing:a.timing,description:a.description,initialState:a.initialState,finalState:a.finalState,visualStates:a.visualStates?.map(x=>({at:x.at,description:x.description}))}))}));
