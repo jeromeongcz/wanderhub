@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import type {Sequence} from '../shared/sequences.ts';
 import { ChevronLeft, ChevronRight, Check, ChevronDown } from 'lucide-react';
 export { sceneStatus } from '../shared/scene-status.ts';
 
 /** One shot in the approved plan, as the Scene Production sheet lists it. */
-export type NavigatorShot = { id: string; sceneId: string; sceneTitle: string; title: string; seconds: number; approved?: boolean };
+export type NavigatorShot = { id: string; sceneId: string; sceneTitle: string; title: string; seconds: number; approved?: boolean; sequences: Pick<Sequence,'fullFrame'|'kind'>[] };
 /** One scene of the creative plan, planned or not (CR-012). */
 export type NavigatorScene = { id: string; title: string; planned: boolean; approved?: boolean; seconds?: number };
 
@@ -48,7 +49,7 @@ export function SceneNavigator({ shots, scenes, composed = false, scene, shot, d
         {scene === group.id && group.shots.length > 0 && <ol className="scene-nav-shots" aria-label={`Shots in ${group.title}`}>
           {group.shots.map((q, position) => <li key={q.id}>
             <button type="button" aria-pressed={shot === q.id} data-shot-id={q.id} aria-label={`Open shot ${q.title}`} disabled={disabled} onClick={() => onShot(q.id)}>
-              <span className="scene-nav-shot-number">{position+1}</span><span className="scene-nav-shot-copy">{q.title}<small>{q.seconds}s · {q.approved?'Approved':'Draft'}</small></span>{q.approved&&<Check size={13} aria-hidden="true"/>}
+              <span className="scene-nav-shot-number">{position+1}</span><span className="scene-nav-shot-copy">{q.title}<small>{q.seconds}s · {q.approved?'Approved':'Draft'} · {q.sequences.some(sequence=>sequence.fullFrame&&sequence.kind==='background')?'Complete shot':`${q.sequences.length} ${q.sequences.length===1?'sequence':'sequences'}`}</small></span>{q.approved&&<Check size={13} aria-hidden="true"/>}
             </button>
           </li>)}
         </ol>}
