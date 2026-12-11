@@ -621,10 +621,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const body=await jsonBody(req,32_000);
       return match[2]==='plan'?reply(res,200,await imagegen.planBatch(match[1],body)):reply(res,202,await imagegen.batch(match[1],body));
     }
-    match=idRoute('asset-list','/(update|delete|approve|adopt)').exec(p);
+    match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);
-      return reply(res,200,match[2]==='update'?requirements.update(match[1],body):match[2]==='delete'?requirements.remove(match[1]):match[2]==='adopt'?requirements.adopt(match[1],body):await requirements.approve(match[1],body));
+      return reply(res,200,match[2]==='update'?requirements.update(match[1],body):match[2]==='delete'?requirements.remove(match[1]):match[2]==='face'?requirements.addFace(match[1]):match[2]==='adopt'?requirements.adopt(match[1],body):await requirements.approve(match[1],body));
     }
     if(method==='POST'&&idRoute('imagegen/results','/(edit-cutout|remove-background|refine-cutout)').test(p))
       throw new Fault(410,'WanderHub no longer makes cutouts. Saved artwork is unchanged.');

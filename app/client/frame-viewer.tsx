@@ -9,6 +9,10 @@ export function FrameViewer({frames,at,change}:{frames:FrameShot[];at:string;cha
   const i=frames.findIndex(f=>f.key===at),frame=frames[i];
   const [display,setDisplay]=useState<'original'|'prepared'|null>(null);
   useEffect(()=>setDisplay(null),[at]);
+  // Closer looks for checking faces and hands. Zoomed pictures scroll; the view starts at the top centre, where a head usually is.
+  const [zoom,setZoom]=useState(1),view=useRef<HTMLDivElement>(null);
+  useEffect(()=>setZoom(1),[at]);
+  useEffect(()=>{const el=view.current;if(el){el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;el.scrollTop=0;}},[zoom]);
   useEffect(()=>{const el=ref.current;if(el&&!el.open)el.showModal();return()=>el?.close();},[]);
   if(!frame)return null;
   const src=(display==='original'?frame.originalSrc:display==='prepared'?frame.preparedSrc:frame.src)??frame.src;
@@ -16,7 +20,8 @@ export function FrameViewer({frames,at,change}:{frames:FrameShot[];at:string;cha
   return <dialog ref={ref} className="ai-confirm big-image" aria-label="Full size frame" onCancel={e=>{e.preventDefault();change('');}}
     onClick={e=>{if(e.target===ref.current)change('');}} onKeyDown={e=>{if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);}}>
     <div className="dialog-title"><strong>{frame.title}</strong><button type="button" className="icon" aria-label="Close" onClick={()=>change('')}><X aria-hidden="true"/></button></div>
-    <div className={'big-frame'+(frame.alpha?' checker':'')}><img src={src} alt={frame.title}/></div>
+    <div ref={view} className={'big-frame'+(frame.alpha?' checker':'')+(zoom>1?' zoomed':'')} tabIndex={zoom>1?0:undefined} onKeyDown={e=>{if(zoom>1&&e.key.startsWith('Arrow'))e.stopPropagation();}}><img src={src} alt={frame.title} style={zoom>1?{width:zoom*100+'%'}:undefined}/></div>
+    <div className="viewer-version-toggle" role="group" aria-label="Zoom">{[1,2,4].map(x=><button type="button" key={x} aria-pressed={zoom===x} onClick={()=>setZoom(x)}>{x===1?'Fit':x+'×'}</button>)}</div>
     {frame.originalSrc&&frame.preparedSrc&&frame.originalSrc!==frame.preparedSrc&&<div className="viewer-version-toggle" role="group" aria-label="Artwork version display"><button type="button" aria-pressed={src===frame.originalSrc} onClick={()=>setDisplay('original')}>Original artwork</button><button type="button" aria-pressed={src===frame.preparedSrc} onClick={()=>setDisplay('prepared')}>Prepared artwork</button></div>}
     <div className="viewer-nav">
       <button type="button" aria-label="Previous frame" disabled={frames.length<2} onClick={()=>step(-1)}><ChevronLeft size={18} aria-hidden="true"/></button>

@@ -136,3 +136,18 @@ Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the 
   motion coverage.
 - Not done: a check for missing object-state changes (no reliable wording rule), and interaction target, facing, depth
   and crowd fields (Phase 5).
+
+## 11. Phase 3 (done)
+
+- A character with an approved reference can get a **face reference**: its own entry, drafts, approval and history,
+  optional, square, generated with the approved character picture as the identity input (head area). It becomes
+  outdated when that picture or the appearance changes.
+- Close-up, portrait and medium close-up pictures (or a state marked face detail required outside a wide shot) use an
+  approved face reference; other framings keep the character picture. Still one identity adapter per image.
+- Approving a face reference changes the reference of close-framed shots, so their pictures show as needing an update.
+  Existing artwork and approvals are kept.
+- The viewer zooms to 2× and 4× for inspecting faces. The keyframe correction popup offers five face corrections,
+  compiled with the rest of the requirement. AI plans are now asked for Facial characteristics.
+- Existing inpainting needs a user-supplied mask. No face detector or automatic face mask was added, so localized
+  face refinement is **not built**. Face-specific review criteria remain with Phase 6.
+- **Not verified:** no real image was generated. Whether faces get clearer or more consistent is unknown.

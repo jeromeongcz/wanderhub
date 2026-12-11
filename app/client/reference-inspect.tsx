@@ -39,7 +39,7 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
         <li>{localImageEstimate(plan.images,plan.estimateSeconds)}</li><li>{localImageUsage}</li><li>{localImageWork}</li></ul>
       {plan.items.map(item=><fieldset className="form" key={item.requirementId} disabled={work}>
         <legend>{item.name}</legend>
-        <small>{item.checkpoint} · {item.width}×{item.height} · {item.steps} steps · CFG {item.cfg} · {item.sampler} / {item.scheduler}. No conditioning image: text only.</small>
+        <small>{item.checkpoint} · {item.width}×{item.height} · {item.steps} steps · CFG {item.cfg} · {item.sampler} / {item.scheduler}. {item.reference?'Made from the approved character reference (head area).':'No conditioning image: text only.'}</small>
         {item.protectedStyle&&<small>Project style, always sent with your prompt: {item.protectedStyle}</small>}
         <RecipeDetails recipe={item.recipe as GenerationRecipe|undefined}/>
         {item.warnings?.map(w=><small className="warn-text" key={w}>{w}</small>)}

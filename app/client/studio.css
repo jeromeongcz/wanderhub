@@ -2306,3 +2306,6 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .recipe-details strong{display:block;margin-top:8px}
 
 .state-checks{margin:0;padding:8px 12px 8px 28px;border-left:3px solid currentColor;display:grid;gap:4px;font-size:.9em;overflow-wrap:anywhere}
+
+.big-frame.zoomed{display:block;overflow:auto;max-height:min(74vh,calc(100dvh - 160px))}
+.big-frame.zoomed img{max-width:none;max-height:none;height:auto}

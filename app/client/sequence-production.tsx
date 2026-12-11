@@ -40,7 +40,7 @@ import {readTitles} from './title-settings.ts';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
-type Frame={continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
+type Frame={continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;identities?:{kind:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
 type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[]};
 type Decision={motionBasis?:string|null;motionReviewed?:boolean;id:string;sceneId:string;approved:boolean;ready:boolean;reason?:string;fingerprint?:string;scenePlanApproved:boolean};
 type ReferenceNeed={key:string;id:string|null;name:string;kind:string;stage:'review'|'missing'|'outdated'|'failed'|'approved';frames:string[]};
@@ -535,7 +535,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const referenceStage=view==='Visuals'&&tab==='References';
   const displayRefNeeds=referenceStage?(showAllReferences||!scene?(sheet?.referenceReadiness??[]):sceneReferenceReadiness).filter(r=>r.stage!=='approved'):[];
   const displayReferenceReadiness=referenceStage?(showAllReferences||!scene?(sheet?.referenceReadiness??[]):sceneReferenceReadiness):referenceReadiness;
-  const galleryReferences=scene&&referenceStage&&!showAllReferences&&sheet?.referenceReadiness?sheet.references.filter(r=>requiredSceneIds.has(r.id)||referenceFocus.includes(r.id)):(sheet?.references??[]);
+  const galleryReferences=scene&&referenceStage&&!showAllReferences&&sheet?.referenceReadiness?sheet.references.filter(r=>requiredSceneIds.has(r.id)||!!r.face_of&&requiredSceneIds.has(r.face_of)||referenceFocus.includes(r.id)):(sheet?.references??[]);
   const referenceCounts=Object.fromEntries((['missing','outdated','review','failed','approved'] as const).map(stage=>[stage,displayReferenceReadiness.filter(r=>r.stage===stage).length]));
   // Scoped reference batches: Generate all missing covers every kind; the selector narrows the single action and More actions.
   // With nothing selected, the batch covers every project reference, the same list the cards show. Otherwise it covers what the selected shots require.
@@ -616,7 +616,15 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       id:sequence.id,type:sequence.poses.join(' ').toLowerCase().includes('walk')?'walk':'other',
       visible:sequence.poses.join(' → '),
     }))??[];
-  const correctionIdeas=plannedMovements.flatMap(intent=>{
+  // Offered for any shot with a character. They are ordinary instructions, compiled with the rest of the requirement.
+  const faceIdeas=existingKeyframes.some(row=>row.visualContext?.identities?.some(x=>x.kind==='character'))?[
+    ['detail','Draw the face clearly, with defined eyes, nose and mouth.'],
+    ['identity','Match the face, hair and distinguishing features of the approved character.'],
+    ['expression','Show the planned facial expression clearly.'],
+    ['eyes','Draw both eyes evenly, looking the intended way.'],
+    ['distortion','Correct facial proportions and remove distorted features.'],
+  ].map(([key,text])=>({id:'face-'+key,movement:'Face',text:text!})):[];
+  const correctionIdeas=[...faceIdeas,...plannedMovements.flatMap(intent=>{
     const type=intent.type.toLowerCase();
     const suggestions=type.includes('walk')||type.includes('run')?[
       'Alternate the leading foot between adjacent states.',
@@ -626,7 +634,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       type.includes('reach')||type.includes('lift')||type.includes('interact')?['Show a clear starting, reaching and completed pose.','Keep the object in place as the hand approaches.']:
       ['Make adjacent poses visibly distinct.','Preserve identity and setting while showing the planned action.'];
     return suggestions.map(text=>({id:intent.id+':'+text,text,movement:intent.visible}));
-  });
+  })];
   const correctionText=(picker:NonNullable<typeof keyframePicker>)=>[
     ...picker.suggestions.map(id=>correctionIdeas.find(item=>item.id===id)?.text).filter((text):text is string=>!!text),
     picker.custom.trim(),
@@ -952,7 +960,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 {!!selectedShot.motionIntents?.length&&<section><h3>Planned movement</h3>{selectedShot.motionIntents.map(intent=><p key={intent.id}>{intent.start}–{intent.end}s · {intent.visible}</p>)}</section>}
                 <section aria-label="Affected keyframes"><h3>Affected keyframes</h3>
                 {existingKeyframes.map(row=>{const state=shotVisuals.find(item=>item.key===row.uses[0]?.sequenceId+':'+(row.uses[0]?.actionId??'')+':'+(row.uses[0]?.actionFrame??row.uses[0]?.frame));if(!state)return null;const checked=keyframePicker.targets.includes(row.fingerprint);return <label key={row.fingerprint}><input type="checkbox" checked={checked} disabled={!!artworkHelp('existing',[row])} onChange={()=>setKeyframePicker({...keyframePicker,targets:checked?keyframePicker.targets.filter(key=>key!==row.fingerprint):[...keyframePicker.targets,row.fingerprint]})}/>{state.title} · {state.at}s</label>;})}</section>
-                <section><h3>Suggested corrections</h3><p className="muted">Suggestions use the planned movement. Similarity warnings only flag images for human review.</p>
+                <section><h3>Suggested corrections</h3><p className="muted">Suggestions cover the face and the planned movement. Similarity warnings only flag images for human review.</p>
                   {correctionIdeas.map(idea=><label key={idea.id}><input type="checkbox" checked={keyframePicker.suggestions.includes(idea.id)} onChange={()=>setKeyframePicker({...keyframePicker,suggestions:keyframePicker.suggestions.includes(idea.id)?keyframePicker.suggestions.filter(id=>id!==idea.id):[...keyframePicker.suggestions,idea.id]})}/>{idea.movement}: {idea.text}</label>)}
                 </section>
                 <label>Additional instruction (optional)<textarea maxLength={600} value={keyframePicker.custom} onChange={event=>setKeyframePicker({...keyframePicker,custom:event.target.value})}/></label>

@@ -39,12 +39,12 @@ const tidy=(value:string)=>value.replace(/\s+/g,' ').replace(/[\s.;,]+$/,'').tri
 /** Whole sentences and semicolon clauses. A phrase is never cut. */
 const clauses=(value:string)=>String(value??'').split(/(?:[.!?](?=\s|$)(?![”"])|;|\n)+/).map(tidy).filter(Boolean);
 
-export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false}:{kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean}):ReferencePrompt{
+export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false,face=false}:{face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean}):ReferencePrompt{
   const type=Object.hasOwn(framing,kind)?kind:'object';
   const technique=resolveRenderingStyle(style,{people:type==='character'});
   const styleText=[style,...technique?.positivePhrases??[]].map(s=>s.trim()).filter(Boolean);
   const styleWords=[...new Set(styleText.filter(Boolean))],atmosphere=[...new Set([tidy(theme),'even lighting, detailed texture'].filter(Boolean))].filter(x=>!styleWords.includes(x));
-  const shot=type==='object'&&technique?.photographic?framing[type]!.replace('plain studio background','product photograph, plain studio background'):framing[type]!;
+  const shot=face?'one person, head and shoulders portrait, front view, face clearly visible, plain studio background':type==='object'&&technique?.photographic?framing[type]!.replace('plain studio background','product photograph, plain studio background'):framing[type]!;
   const authored=description+' '+Object.values(fields).join(' ');
   const visibleText=requiresVisibleText(authored);
   // A page or frame that carries a photograph needs the face in it.
@@ -52,7 +52,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const tail=[shot,...atmosphere].join(', ')+(visibleText?'':', no text');
   const head=tags?'masterpiece, best quality':'';
 
-  const detail:Part[]=fieldOrder[type]!.map(label=>({label,value:fields[label]??''}));
+  const detail:Part[]=(face?['Ethnicity and race','Age','Facial characteristics','Hair','Physical appearance']:fieldOrder[type]!).map(label=>({label,value:fields[label]??''}));
   // A character description tells the story and can pull scenery into the picture, so authored appearance wins.
   const described=['Physical appearance','Clothing','Hair'].some(label=>fields[label]?.trim());
   const summary:Part={label:'Description',value:description||name};
@@ -84,7 +84,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const positive=[head,...ordered].filter(Boolean).join(', ');
   const negative=[
     technique?.photographic?'anime, manga, cartoon rendering':'',
-    technique?.negative??'',unwanted[type],'collage, comic panels, lowres, watermark',visibleText?'':'text',
+    technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':unwanted[type],'collage, comic panels, lowres, watermark',visibleText?'':'text',
     style==='Watercolor'||style==='Pixel Art'?'':'blurry',
   ].join(',').split(',').map(s=>s.trim()).filter(s=>s&&!(showsPicture&&s==='face')&&!(visibleText&&/\b(?:text|lettering|words)\b/i.test(s)));
   return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:{version:referenceCompilerVersion,wordBudget}};

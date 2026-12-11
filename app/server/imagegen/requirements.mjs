@@ -29,6 +29,8 @@ export function createRequirements({store,publish,artwork}){
   store.exec(`CREATE TABLE IF NOT EXISTS imagegen_reference_versions(
     requirement_id TEXT NOT NULL, asset_id TEXT NOT NULL, library_id TEXT NOT NULL, version INTEGER NOT NULL, metadata TEXT NOT NULL,
     created INTEGER NOT NULL, PRIMARY KEY(requirement_id,version))`);
+  // A face reference is its own entry beside the character's, with separate drafts, approval and history.
+  if(!all('PRAGMA table_info(asset_requirements)').some(c=>c.name==='face_of'))store.exec('ALTER TABLE asset_requirements ADD COLUMN face_of TEXT');
   const draftFor=id=>{const row=get('SELECT draft FROM creative_plans WHERE project_id=?',id);return row?.draft?JSON.parse(row.draft):null;};
   const normalize=value=>String(value??'').trim().replace(/\s+/g,' ');
   // The style images are generated in now, resolved the same way generation resolves it; null while it still needs confirming.
@@ -44,6 +46,11 @@ export function createRequirements({store,publish,artwork}){
     object:['Materials','Colors','Relative scale'],
   };
   function revision(row,draft=draftFor(row.project_id)){
+    if(row.face_of){
+      // A face follows the character it was made from: a new appearance or a newly approved character picture outdates it.
+      const body=get('SELECT * FROM asset_requirements WHERE id=?',row.face_of);
+      return createHash('sha256').update(JSON.stringify(['face',body?revision(body,draft):null,body?.chosen_asset_id??null,normalize(row.prompt),normalize(row.negative)])).digest('hex').slice(0,32);
+    }
     const roster=row.kind==='character'?draft?.characters:row.kind==='background'?draft?.environments:draft?.props;
     const subject=roster?.find(x=>keyOf(row.kind,x.name)===row.key),spec=subject?.identity??subject;
     const fields=physical[row.kind]??[],legacyFields=row.kind==='character'?fields.filter(k=>k!=='Ethnicity and race'):fields;
@@ -178,6 +185,7 @@ export function createRequirements({store,publish,artwork}){
   }
   function update(id,body){
     const row=one(id);const sets=[],vals=[];
+    if(body.identitySource&&(row.face_of||get('SELECT face_of FROM asset_requirements WHERE id=?',body.identitySource)?.face_of))throw err(409,'A face reference cannot share an identity.');
     const set=(col,v)=>{sets.push(`${col}=?`);vals.push(v);};
     if(body.name!==undefined){const n=text(body.name,80,'Name');set('name',n);set('key',keyOf(row.kind,n));}
     if(body.description!==undefined){set('description',text(body.description,600,'Description',{empty:true}));set('edited',1);}
@@ -261,7 +269,7 @@ export function createRequirements({store,publish,artwork}){
       const version=(get('SELECT MAX(version) AS n FROM imagegen_reference_versions WHERE requirement_id=?',id)?.n??0)+1;
       run('INSERT INTO imagegen_reference_versions VALUES (?,?,?,?,?,?)',id,result.id,entry.id,version,JSON.stringify({...meta,scenes:row.scenes,identity:row.key,identityRevision,legacyIdentity:false}),Date.now());
       run('UPDATE asset_requirements SET chosen_asset_id=?,library_id=?,last_error=NULL,updated=? WHERE id=?',result.id,entry.id,Date.now(),id);
-      if(row.kind==='character'||row.kind==='object')for(const sceneId of row.scenes)run('INSERT OR IGNORE INTO artwork_layers VALUES (?,?)',sceneId,entry.id);
+      if(!row.face_of&&(row.kind==='character'||row.kind==='object'))for(const sceneId of row.scenes)run('INSERT OR IGNORE INTO artwork_layers VALUES (?,?)',sceneId,entry.id);
     });
     publish();return {id,libraryId:entry.id,linkedScenes:row.kind==='character'?row.scenes.length:0};
   }
@@ -270,6 +278,25 @@ export function createRequirements({store,publish,artwork}){
     if(!row)return null;
     const {owner,approved,stale}=state(row);
     return approved&&!stale&&owner?.chosen_asset_id?parse(owner):null;
+  }
+  /** The approved face reference of a character, if one exists and is current. */
+  function faceFor(projectId,name){
+    const body=get('SELECT * FROM asset_requirements WHERE project_id=? AND key=?',projectId,keyOf('character',name));
+    const face=body&&get('SELECT * FROM asset_requirements WHERE project_id=? AND face_of=?',projectId,body.identity_source??body.id);
+    if(!face)return null;
+    const {approved,stale}=state(face);
+    return approved&&!stale&&face.chosen_asset_id?parse(face):null;
+  }
+  function addFace(id){
+    const body=one(id);
+    if(body.kind!=='character'||body.face_of)throw err(400,'A face reference belongs to a character.');
+    if(body.identity_source)throw err(409,'Add the face reference on the shared identity owner.');
+    if(body.referenceStatus!=='approved')throw err(409,'Approve the character reference first. The face reference is made from it.','reference_missing');
+    if(get('SELECT id FROM asset_requirements WHERE face_of=?',id))throw err(409,'This character already has a face reference entry.');
+    const face=randomUUID(),now=Date.now();
+    run('INSERT INTO asset_requirements (id,project_id,key,kind,name,description,required,scenes,source,created,updated,face_of) VALUES (?,?,?,?,?,?,0,?,?,?,?,?)',
+      face,body.project_id,'face:'+body.key,'character',body.name+' · face',body.description,JSON.stringify(body.scenes),'face',now,now,id);
+    publish();return one(face);
   }
   function dependencyKeys(projectId,draft){
     const result=new Map();
@@ -288,5 +315,5 @@ export function createRequirements({store,publish,artwork}){
       return !!old&&old!==revision(row);
     });
   }
-  return {styleAffectedNames,styleImpact,referenceFor,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
+  return {styleAffectedNames,styleImpact,referenceFor,faceFor,addFace,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
 }
