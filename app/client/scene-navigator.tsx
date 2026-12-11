@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, ChevronDown } from 'lucide-react';
 export { sceneStatus } from '../shared/scene-status.ts';
 
 /** One shot in the approved plan, as the Scene Production sheet lists it. */
@@ -25,7 +25,7 @@ export function SceneNavigator({ shots, scenes, composed = false, scene, shot, d
   });
   return <nav className={'scene-navigator' + (open ? '' : ' is-collapsed')} aria-label="Scene navigator">
     <div className="scene-navigator-head">
-      {open && <div><strong>Scenes</strong><small className="muted">{groups.filter(g=>g.complete).length} of {groups.length} scenes · shots approved</small></div>}
+      {open && <div><strong>Scenes</strong><small className="muted">{groups.length} scenes · {shots.length} shots</small></div>}
       <button type="button" className="icon" aria-expanded={open} aria-controls="scene-navigator-list"
         aria-label={open ? 'Collapse scene list' : 'Expand scene list'} title={open ? 'Collapse scene list' : 'Expand scene list'}
         onClick={() => setOpen(value => !value)}>{open ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}</button>
@@ -34,15 +34,21 @@ export function SceneNavigator({ shots, scenes, composed = false, scene, shot, d
       <button type="button" className="scene-nav-all" aria-pressed={!scene} disabled={disabled} onClick={() => onScene('')}>
         All scenes <small>{shots.length} {shots.length === 1 ? 'shot' : 'shots'}</small>
       </button>
-      {groups.map((group, index) => <div key={group.id} className="scene-nav-scene">
-        <button type="button" aria-pressed={scene === group.id} aria-label={`Open scene ${group.title}`} disabled={disabled} onClick={() => onScene(group.id)}>
-          <span className="scene-nav-number">{index + 1}</span>
-          <span><strong>{group.title}</strong><small>{group.seconds}s · {group.status}</small>{group.shots.length>0&&<><small>{group.approvedShots}/{group.shots.length} shots approved</small><progress aria-label={group.title+' approved shots'} value={group.approvedShots} max={group.shots.length}/></>}</span>
+      {groups.map((group, index) => <div key={group.id} className={'scene-nav-scene'+(scene===group.id?' is-selected':'')}>
+        <button type="button" aria-pressed={scene === group.id} data-scene-id={group.id} aria-label={`Open scene ${group.title}`} disabled={disabled} onClick={() => onScene(group.id)}>
+          <span className="scene-nav-number">{group.complete?<Check size={13}/>:index + 1}</span>
+          <span className="scene-nav-copy">
+            <strong>{group.title}</strong>
+            <small>{group.seconds}s · {group.shots.length} shots</small>
+            <span className="scene-nav-status">{group.status}</span>
+            {group.shots.length>0&&<span className="scene-nav-progress"><progress aria-label={group.title+' approved shots'} value={group.approvedShots} max={group.shots.length}/><small>{group.approvedShots}/{group.shots.length}</small></span>}
+          </span>
+          <ChevronDown size={14} className="scene-nav-expand" aria-hidden="true"/>
         </button>
         {scene === group.id && group.shots.length > 0 && <ol className="scene-nav-shots" aria-label={`Shots in ${group.title}`}>
           {group.shots.map((q, position) => <li key={q.id}>
-            <button type="button" aria-pressed={shot === q.id} aria-label={`Open shot ${q.title}`} disabled={disabled} onClick={() => onShot(q.id)}>
-              <span>{position + 1}. {q.title}</span><small>{q.seconds}s</small>
+            <button type="button" aria-pressed={shot === q.id} data-shot-id={q.id} aria-label={`Open shot ${q.title}`} disabled={disabled} onClick={() => onShot(q.id)}>
+              <span className="scene-nav-shot-number">{position+1}</span><span className="scene-nav-shot-copy">{q.title}<small>{q.seconds}s · {q.approved?'Approved':'Draft'}</small></span>{q.approved&&<Check size={13} aria-hidden="true"/>}
             </button>
           </li>)}
         </ol>}

@@ -2172,3 +2172,35 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
   .scene-production-v2 .seq-filters>label:first-child{grid-column:1/-1}
   .scene-production-v2 .seq-filters select{width:100%;min-width:0}
 }
+
+
+/* Scene and shot selection lives in the production navigator. */
+.scene-production-v2{grid-template-columns:clamp(230px,20vw,280px) minmax(0,1fr)}
+.scene-production-v2 .scene-navigator{padding:12px;gap:12px}
+.scene-production-v2 .scene-navigator-list{gap:8px}
+.scene-production-v2 .scene-nav-scene{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+.scene-production-v2 .scene-nav-scene.is-selected{border-color:var(--accent)}
+.scene-production-v2 .scene-nav-scene>button{padding:11px 9px;border:0;border-radius:0;gap:8px}
+.scene-production-v2 .scene-nav-copy{display:grid;flex:1;min-width:0;gap:4px}
+.scene-production-v2 .scene-nav-copy strong{font-size:13px;line-height:1.4}
+.scene-production-v2 .scene-nav-copy small{font-size:11px;line-height:1.4}
+.scene-production-v2 .scene-nav-status{font-size:11px;color:var(--muted);line-height:1.4}
+.scene-production-v2 .scene-nav-expand{flex:none;margin-top:5px;transform:rotate(-90deg);color:var(--muted)}
+.scene-production-v2 .is-selected .scene-nav-expand{transform:none;color:var(--accent)}
+.scene-production-v2 .scene-nav-progress{display:flex;align-items:center;gap:8px}
+.scene-production-v2 .scene-nav-progress progress{flex:1;min-width:0}
+.scene-production-v2 .scene-nav-progress small{flex:none;font-variant-numeric:tabular-nums}
+.scene-production-v2 .scene-nav-shots{margin:0;padding:6px;border:0;border-top:1px solid var(--border);gap:4px}
+.scene-production-v2 .scene-nav-shots button{align-items:flex-start;padding:8px;gap:8px}
+.scene-production-v2 .scene-nav-shots .scene-nav-shot-number{flex:none;width:18px;color:var(--muted);font-size:11px}
+.scene-production-v2 .scene-nav-shots .scene-nav-shot-copy{flex:1;display:grid;gap:3px;line-height:1.4}
+.scene-production-v2 .scene-nav-shots button>svg{flex:none;color:var(--good);margin-top:3px}
+.scene-production-v2 .scene-nav-shots button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 24%,var(--surface));border-color:var(--accent)}
+@media(max-width:870px){
+ .scene-production-v2{grid-template-columns:minmax(0,1fr)}
+ .scene-production-v2 .scene-navigator-list{max-height:300px}
+ .scene-production-v2 .scene-nav-scene>button{padding:12px}
+}
+
+.production-options>summary{display:flex;align-items:center;gap:8px;cursor:pointer}
+.production-options>.seq-filters{margin-top:10px}

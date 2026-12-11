@@ -16,6 +16,11 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     const navigator=page.locator('.scene-navigator');
     await navigator.waitFor({state:'attached'});
+    assert.equal(await panel.getByLabel('Scene',{exact:true}).count(),0);
+    assert.equal(await panel.getByLabel('Shot',{exact:true}).count(),0);
+    assert.equal(await panel.getByLabel('Sequence',{exact:true}).isVisible(),false);
+    await panel.locator('.production-options>summary').click();
+    await panel.getByLabel('Sequence',{exact:true}).waitFor();
     if(viewport.width<=870){
       assert.equal(await navigator.isVisible(),true);
       const bounds=await navigator.boundingBox(),workspace=await panel.boundingBox();
@@ -23,8 +28,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
       await navigator.getByRole('button',{name:'Collapse scene list'}).click();
       await navigator.getByRole('button',{name:'Expand scene list'}).click();
-      await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-      await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+      await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+      await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
     }else{
       const bounds=await navigator.boundingBox(),workspace=await panel.boundingBox();
       assert.ok(workspace.x>=bounds.x+bounds.width);
@@ -37,8 +42,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await navigator.getByRole('button',{name:'Expand scene list'}).click();
       assert.equal(await navigator.getByRole('button',{name:/^Open scene /}).first().isVisible(),true);
     }
-    assert.equal(await panel.getByLabel('Scene',{exact:true}).inputValue(),setup.sceneId);
-    assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
+    assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.deepEqual(errors,[]);
   });
 }

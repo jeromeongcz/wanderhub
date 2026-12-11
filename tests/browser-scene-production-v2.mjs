@@ -14,11 +14,11 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   const sticky=page.getByRole('region',{name:'Scene Production actions'}).locator('.v2-primary-action');
   const stage=name=>panel.locator('.seq-views.is-steps').getByRole('button',{name,exact:true});
-  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-  await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   for(const width of [375,390,430,768,1280,1440]){
     await page.setViewportSize({width,height:900});
-    assert.equal(await page.locator('.scene-navigator').isVisible(),width>870);
+    assert.equal(await page.locator('.scene-navigator').isVisible(),true);
     await stage('Reference Artwork').click();
     await panel.getByRole('group',{name:'Reference tools'}).waitFor();
     assert.equal(await sticky.isVisible(),true);
@@ -35,8 +35,8 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await stage('Scene Preview & Approval').click();
     await panel.getByLabel('Scene readiness',{exact:true}).waitFor();
     assert.equal(await panel.getByRole('button',{name:'Approve selected shot',exact:true}).isDisabled(),true);
-    assert.equal(await panel.getByLabel('Scene',{exact:true}).inputValue(),setup.sceneId);
-    assert.equal(await panel.getByLabel('Shot',{exact:true}).inputValue(),setup.shot.id);
+    assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     const viewportFits=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2);
     assert.ok(viewportFits,'page overflows at '+width+'px');
   }
@@ -57,8 +57,8 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-  await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   await panel.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=panel.getByRole('region',{name:'Sequence preview'});
@@ -103,7 +103,7 @@ test('mobile reference headings stay readable and production dock stays compact 
   const page=await browser.newPage({viewport:{width:430,height:760},isMobile:true,hasTouch:true});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
   const card=panel.locator('.reference-review-card').filter({has:page.getByRole('heading',{name:reference.name,exact:true})});
   if(!await card.count())await panel.getByRole('button',{name:'Show all references',exact:true}).click();
@@ -173,8 +173,8 @@ test('required reference approval gates every downstream workspace and reference
     assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
     assert.equal(await panel.locator('.scene-assets-gallery').count(),0);
   };
-  await panel.getByLabel('Scene',{exact:true}).selectOption(setup.sceneId);
-  await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   await gate();
   // Reopening a saved downstream workspace may not bypass the reference gate.
   await page.evaluate(id=>{
