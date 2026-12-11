@@ -159,3 +159,20 @@ Gaps 1, 3 and 8 are addressed in code. Whether faces actually improve needs the 
 - Keyframe corrections offer seven action fixes (visibility, posture, arm, placement, object, distinct pose, keep still), compiled with the rest of the requirement.
 - The existing Difference view and near-duplicate warning in the shot preview now say how much differs. Not built: landmark analysis, background/lighting separation, and regional comparisons. The brightness check can't tell moved subjects from changed light or background.
 - **Not verified:** no real image was generated, so whether keyframes show their change is unknown.
+
+## 13. Phase 5 (done)
+
+- Each subject in a visual state can now record: importance (primary, secondary, supporting, extra, crowd), facing,
+  depth (foreground, midground, background), interaction target, and whether it changes in this state. Only the
+  physical description reaches the prompt: "facing", "depth", "interacting with", and "remains stationary" for a subject
+  that does not change. Existing plans and prompts are unchanged when these are absent.
+- The reference adapter follows the acting or primary subject: between equal characters, importance and action now decide
+  (the earlier choice was by id). Anonymous extras and crowds are never given an individual reference and do not make
+  one required. The reference-selection panel keeps its limitation text: one identity image is conditioned, others are
+  textual guidance.
+- Planning checks, non-blocking: a subject that changes with no action assigned, and two subjects given the same action.
+- **Not built: sequential regional refinement.** Investigated: the app's only regional route is inpainting with a mask
+  the user draws. Nothing finds a subject's region, so an automatic per-character refinement needs new region detection
+  and a mask interface. That is left for a later phase; no claim is made about it.
+- **Not verified:** no image was generated. Whether the adapter now follows the right character, or that the crowd
+  stays consistent, is unknown until generated benchmark evidence exists.

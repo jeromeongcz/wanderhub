@@ -24,9 +24,9 @@ export function scenarioDraft(){
       production:{id:'scene-benchmarks',objective:'Benchmark.',emotion:'',style:{},shots}}]};
 }
 
-export async function scenarioProject(f,{renderingStyle='Illustrated'}={}){
+export async function scenarioProject(f,{renderingStyle='Illustrated',draft:adjust}={}){
   const made=await f.post('/projects',{title:'Visual quality benchmark',kind:'Folklore',format:'16:9',premise:'Benchmark shots.'});
-  const base='/projects/'+made.body.id,draft=scenarioDraft();
+  const base='/projects/'+made.body.id,draft=scenarioDraft();adjust?.(draft);
   const config={...configDefault,renderingStyle,duration:draft.scenes[0].seconds,generation:{frameContinuity:true,characterConsistency:true,environmentConsistency:false,referenceGeneration:'manual'},
     details:{research:'disabled',fields:{'Production plan format':'Sequences'}}};
   const saved=await f.post(base+'/creative/config',{config,version:0});assert.equal(saved.status,200,JSON.stringify(saved.body).slice(0,900));

@@ -3,7 +3,7 @@
 import {stateDirectionAt,visualStateDescription} from './sequences.ts';
 import type {Sequence} from './sequences.ts';
 
-export type StateCheck={code:'repeated-state'|'face-too-small'|'action-outside-frame'|'named-but-hidden'|'same-placement'|'change-too-subtle';index:number;message:string};
+export type StateCheck={code:'shared-action'|'changing-without-action'|'repeated-state'|'face-too-small'|'action-outside-frame'|'named-but-hidden'|'same-placement'|'change-too-subtle';index:number;message:string};
 const plain=(text:string)=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const distant=(framing:string)=>/\b(?:extreme wide|wide|establishing|long shot|distant|aerial|overhead)\b/i.test(framing)&&!/\bmedium\b/i.test(framing);
 const faceDetail=/\b(?:smil\w*|frown\w*|eyebrows?|blink\w*|eyes? (?:widen|narrow)\w*)\b/i;
@@ -31,6 +31,9 @@ export function checkVisualStates(sequence:Sequence,{framing='',subjects=[]}:{fr
     const visible=direction?.visibleSubjectIds;
     if(visible)for(const subject of subjects)
       if(!visible.includes(subject.id)&&new RegExp('\\b'+subject.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(state))add('named-but-hidden',subject.name+' is described but is not listed as visible.');
+    const actions=people.filter(x=>x.action?.trim()).map(x=>plain(x.action!));
+    if(new Set(actions).size!==actions.length)add('shared-action','two subjects are given the same action; each subject needs its own.');
+    for(const x of people)if(x.changes===true&&!x.action?.trim())add('changing-without-action','a subject changes in this state but has no action assigned.');
     const places=people.map(x=>plain(x.placement??'')).filter(Boolean);
     if(new Set(places).size!==places.length)add('same-placement','two subjects are placed in the same spot.');
   });

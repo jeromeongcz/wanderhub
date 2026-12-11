@@ -3,7 +3,7 @@ import {motionTypes} from '../../shared/motion-intent.ts';
 import {nativeSequenceMethods} from '../../shared/production-capabilities.ts';
 import { CreativeError,collectValidation,throwValidation,referenceError } from './providers.mjs';
 import { randomUUID } from 'node:crypto';
-import { sequenceKinds, sequenceMethods,visualStateDescription,visualChangeMagnitudes,staticVisualState,visualStateId,fullFrameDescriptionMax,fullFramePoseLineMax,subjectImportance,faceImportanceLevels} from '../../shared/sequences.ts';
+import { sequenceKinds, sequenceMethods,visualStateDescription,visualChangeMagnitudes,staticVisualState,visualStateId,fullFrameDescriptionMax,fullFramePoseLineMax,subjectImportance,faceImportanceLevels,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
 import { actionCategories, actionChannels, actionEventKinds } from '../../shared/actions.ts';
 import { actionDetailKeys, actionTransparency, validateActionExtension } from './actions.mjs';
 
@@ -25,7 +25,7 @@ const actionCycle=nullable({type:'object',properties:{duration:number,phase:numb
 const properties={id:str,name:str,kind:choice(sequenceKinds),fullFrame:boolean,subjectId:str,track:str,start:number,end:number,speed:number,loop:boolean,hold:boolean,
   method:choice(providerMethods),perspective:str,description:str,action:str,positive:str,negative:str,alpha:boolean,
   poses:{type:'array',items:str,maxItems:24},frameHint:{type:'integer'},continuity:str,reuseKey:str};
-const subjectStateProperties={identityId:str,appearance:nullable(str),clothing:nullable(str),pose:nullable(str),placement:nullable(str),expression:nullable(str),action:nullable(str),importance:nullable(choice(subjectImportance))};
+const subjectStateProperties={identityId:str,appearance:nullable(str),clothing:nullable(str),pose:nullable(str),placement:nullable(str),expression:nullable(str),action:nullable(str),importance:nullable(choice(subjectImportance)),facing:nullable(choice(subjectFacings)),depth:nullable(choice(subjectDepths)),target:nullable(str),changes:nullable({type:'boolean'})};
 const stateDirectionProperties={faceImportance:nullable(choice(faceImportanceLevels)),subjectStates:nullable({type:'array',items:{type:'object',properties:subjectStateProperties,required:Object.keys(subjectStateProperties),additionalProperties:false}}),state:str,stateIndex:nullable({type:'integer',description:'Zero-based visual-state occurrence index; required to disambiguate repeated descriptions. Static uses 0.'}),primaryConditioningId:nullable({type:'string',description:'Registered identity this state is conditioned on. It must also be listed in visibleSubjectIds for the same state; null if none.'}),shotDescription:nullable(str),change:choice(visualChangeMagnitudes),preserve:str,visibleSubjectIds:nullable({type:'array',items:str}),focus:str,placement:str,framing:str,visibleText:nullable(str),expression:str,changes:str,composition:nullable(str),foreground:nullable(str),midground:nullable(str),background:nullable(str),lighting:nullable(str),atmosphere:nullable(str),perspective:nullable(str),cameraDirection:nullable(str),continuity:nullable(str)};
 const stateDirectionSchema={type:'object',properties:stateDirectionProperties,required:Object.keys(stateDirectionProperties),additionalProperties:false};
 const sequenceProperties={...properties,stateDirections:{type:'array',items:stateDirectionSchema,maxItems:24},actions:{type:'array',items:structuredActionSchema},actionSchemaVersion:{type:'integer',enum:[1]},actionCycle};
@@ -107,7 +107,10 @@ export function validateSequences(raw,{seconds,characters=[],objects=[],environm
             if(!subject||typeof subject.identityId!=='string'||!allowed.has(subject.identityId)||ids.has(subject.identityId)||result.visibleSubjectIds&&!result.visibleSubjectIds.includes(subject.identityId))bad('Subject state overrides require distinct visible registered identities.');
             ids.add(subject.identityId);const item={identityId:subject.identityId};
             if(subject.importance!==undefined&&subject.importance!==null){if(!subjectImportance.includes(subject.importance))bad('Invalid subject importance.');item.importance=subject.importance;}
-            for(const key of ['appearance','clothing','pose','placement','expression','action'])if(subject[key]!==undefined&&subject[key]!==null){const problem=creativeTextProblem(subject[key],'Subject state '+key,false);if(problem)bad(problem);item[key]=subject[key].trim();}
+            for(const key of ['appearance','clothing','pose','placement','expression','action','target'])if(subject[key]!==undefined&&subject[key]!==null){const problem=creativeTextProblem(subject[key],'Subject state '+key,false);if(problem)bad(problem);item[key]=subject[key].trim();}
+            if(subject.facing!==undefined&&subject.facing!==null){if(!subjectFacings.includes(subject.facing))bad('Invalid facing direction.');item.facing=subject.facing;}
+            if(subject.depth!==undefined&&subject.depth!==null){if(!subjectDepths.includes(subject.depth))bad('Invalid depth.');item.depth=subject.depth;}
+            if(subject.changes!==undefined&&subject.changes!==null){if(typeof subject.changes!=='boolean')bad('Subject changes must be true or false.');item.changes=subject.changes;}
             return item;
           });
         }

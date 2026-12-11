@@ -1,3 +1,7 @@
+## Visual Production Quality V3 — Phase 5 (2026-12-11)
+
+- Structured subject assignment (facing, depth, target, stillness) in plan and prompt; reference choice follows the primary or acting subject; extras and crowds never conditioned; two planning checks. Regional refinement investigated, not built. Mock-verified; no image generated.
+
 ## Visual Production Quality V3 — Phase 4 (2026-12-11)
 
 - Area-based change measure for generated pictures, subtle-change warning for large movements, seven action corrections. Mock-verified only; no image generated; the motion check cannot separate subject movement from background or light.
