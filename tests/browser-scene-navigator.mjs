@@ -44,6 +44,18 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     }
     assert.equal(await page.locator('[data-scene-id="'+setup.sceneId+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
+    const scroll=await navigator.locator('.scene-navigator-list').evaluate(list=>{
+      const original=list.querySelector('.scene-nav-scene');
+      const added=Array.from({length:20},()=>original.cloneNode(true));
+      list.append(...added);
+      const overflows=list.scrollHeight>list.clientHeight;
+      const header=list.previousElementSibling.getBoundingClientRect().top;
+      list.scrollTop=list.scrollHeight;
+      const result={overflows,scrolled:list.scrollTop>0,headerStayed:list.previousElementSibling.getBoundingClientRect().top===header};
+      added.forEach(node=>node.remove());
+      return result;
+    });
+    assert.deepEqual(scroll,{overflows:true,scrolled:true,headerStayed:true});
     assert.deepEqual(errors,[]);
   });
 }

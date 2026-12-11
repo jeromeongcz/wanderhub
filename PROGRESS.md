@@ -1,3 +1,8 @@
+## Scene sidebar scrolling (2026-12-11)
+
+- The scene list scrolls inside the sidebar, with its header above the scrolling area. Scene cards keep their full height as the list grows. The desktop height leaves room for the production action bar, and the scrollbar uses the current theme.
+- Production build and Chrome checks passed at 1280px and 390px, including an extended list that scrolls while its header stays in place.
+
 ## Scene Production — scene and shot sidebar (2026-12-11)
 
 - Scenes appear as cards with duration, shot count, production status and approval progress. Selecting a scene reveals its nested shot rows and their approval state. The sidebar selects scenes and shots on desktop and mobile, replacing the duplicate workspace dropdowns.
