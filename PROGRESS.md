@@ -1,3 +1,10 @@
+## Regeneration Reliability V2.1 — Phase 5 eligibility (2026-12-11)
+
+- One policy (`reference-eligibility.ts`) decides what may be generated for the server and the screen: missing or failed. Outdated has its own batch scope; usable drafts and approved references are not "missing".
+- The style-change warning also names affected references, counts approved opening frames and keyframes, and lists shot approvals and the final composition that need review.
+- Approved references with no recorded style are labelled unverified and stay usable.
+- Tests cover export refusal after a style change and that replacing one shot's picture leaves the other approved. Reference-replacement dependency is covered only by existing tests. The new warning text and label were not checked on screen; no image was generated.
+
 ## Regeneration Reliability V2.1 — Phase 4 dispatch and retry safety (2026-12-11)
 
 - Immediately before each ComfyUI submission the saved recipe is checked: project style, style definitions, checkpoint availability and support, reference and source pictures, outdated library references and the exact text to be sent. Existing reference, revision and opening-approval checks remain.

@@ -92,7 +92,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
       (c.meta.identityRevision?c.meta.identityRevision===current.identityRevision:!current.referenceStale));
     const earlier=variants.filter(c=>c.id!==current.chosen_asset_id&&!pending.some(p=>p.id===c.id));
     const ready=current.referenceStatus==='approved';
-    const stage=({approved:'Approved and reusable',review:'Needs approval',outdated:'Outdated reference',missing:'Needs an image',failed:'Failed: retry or replace'} as const)[current.referenceStatus??'missing'];
+    const stage=({approved:'Approved and reusable',review:'Needs approval',outdated:'Outdated reference',missing:'Needs an image',failed:'Failed: retry or replace'} as const)[current.referenceStatus??'missing']+(ready&&current.referenceStyle==='unverified'?' · style unverified, check it by eye':'');
     const candidateCard=(c:(typeof results)[number],canApprove:boolean)=><div className="reference-candidate" key={c.id}>
       <div className="reference-candidate-layout">
         <div className="reference-candidate-preview">

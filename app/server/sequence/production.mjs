@@ -1,3 +1,4 @@
+import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {assembleCorrection} from '../../shared/prompt-assembly.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {namesOtherTechnique,instructionConflict} from '../../shared/style-conflicts.ts';
@@ -464,7 +465,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const openings=[...new Set(openingSequences(plan).map(seq=>seq.assets[0]))].map(fingerprint=>({fingerprint,approved:openingApproved(loaded,fingerprint)}));
     const referenceNeeds=requiredReferences(id,loaded,opening.ready,references,referenceCandidates,false,false,true);
     const referenceReadiness=requiredReferences(id,loaded,plan.assets,references,referenceCandidates,false,true);
-    const missingReferences=referenceReadiness.filter(r=>r.stage==='missing');
+    const missingReferences=referenceReadiness.filter(r=>needsGeneration(r.stage));
     const visualReviews=new Map(all('SELECT fingerprint,candidate_id,basis,review FROM sequence_visual_reviews WHERE project_id=?',id).map(r=>[r.fingerprint+':'+r.candidate_id+':'+r.basis,r.review]));
     const prepRows=all('SELECT job_id,fingerprint,candidate_id,state,detail FROM sequence_job_items WHERE project_id=? ORDER BY updated DESC LIMIT 120',id);
     const prepJob=prepRows[0]?.job_id;
@@ -561,7 +562,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const renderingStyle=migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle;
       const approved=referenceIds.some(ref=>imagegen.referenceCompatibility?.(id,ref,kind,renderingStyle).ok);
       if(approved&&!includeApproved)continue;
-      if(missingOnly&&owner&&owner.referenceStatus!=='missing')continue;
+      if(missingOnly&&owner&&!needsGeneration(owner.referenceStatus))continue;
       const ownerKey=owner?.key??key;
       let need=result.get(ownerKey);
       if(!need){
@@ -641,7 +642,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(body.referencesOnly===true){
       // Regenerating covers every required identity, approved ones included. It only adds candidates.
       const again=body.referenceMode==='regenerate';
-      const selectedReferences=requiredReferences(id,loaded,scoped,refs,candidates,false,again).filter(r=>again?true:body.referenceMode==='updated'?r.stage==='outdated':body.referenceMode==='all'?['missing','outdated','failed'].includes(r.stage):r.stage==='missing').filter(r=>(!body.referenceIds||body.referenceIds.includes(r.id))&&(!body.referenceKeys||body.referenceKeys.includes(r.key)));
+      const selectedReferences=requiredReferences(id,loaded,scoped,refs,candidates,false,again).filter(r=>again?true:body.referenceMode==='updated'?r.stage==='outdated':body.referenceMode==='all'?needsGeneration(r.stage)||r.stage==='outdated':needsGeneration(r.stage)).filter(r=>(!body.referenceIds||body.referenceIds.includes(r.id))&&(!body.referenceKeys||body.referenceKeys.includes(r.key)));
       const unresolved=selectedReferences.filter(r=>!r.id);
       if(unresolved.length)throw err(409,'Reference requirements could not be reconciled for '+unresolved.map(r=>r.name).join(', ')+'. Review these identities in the approved creative plan. No generation was started.');
       const referenceIds=selectedReferences.map(r=>r.id);
@@ -1458,7 +1459,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}
   async function close(){const tasks=[...active.values()];for(const x of tasks)x.controller.abort();await Promise.allSettled(tasks.map(x=>x.promise));}
-  return {load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  /** What in this project is currently approved and would need another look if the style changed. Read-only. */
+  function approvedPictureImpact(id){
+    let loaded;try{loaded=load(id);}catch{return null;}
+    const openings=new Set(loaded.plan.sequences.map(s=>s.assets[0]));
+    const approved=all('SELECT fingerprint FROM sequence_frames WHERE project_id=? AND approved IS NOT NULL',id).map(x=>x.fingerprint);
+    const status=approvalStatus(id,outputRate(id)),shots=status.shots.filter(s=>s.approved).length;
+    return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
+      finalComposition:!!status.compose};
+  }
+  return {approvedPictureImpact,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

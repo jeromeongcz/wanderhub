@@ -38,5 +38,5 @@ These seven were derived from the V2.1 plan; the V2 code review itself was not a
 | 3 | A negative prompt can exclude the project style | 2 | fixed |
 | 4 | Incompatible previous settings are only refused, with no choice | 3 | fixed |
 | 5 | A style change does not stop the rest of a running reference batch | 4 | **not reproduced**: already stopped, with and without edited prompts |
-| 6 | A failed-inspection candidate is missing on screen but not to the server | 5 | reproduced |
+| 6 | A failed-inspection candidate is missing on screen but not to the server | 5 | fixed |
 | 7 | Retry never compares the dispatched conditioning | 4 | fixed |

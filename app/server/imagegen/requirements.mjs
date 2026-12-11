@@ -223,6 +223,8 @@ export function createRequirements({store,publish,artwork}){
     const shots=style===selectedStyle(projectId)?0:get('SELECT count(*) AS n FROM sequence_frames WHERE project_id=? AND approved IS NOT NULL',projectId).n;
     return {style,references:chosen.filter(x=>x==='other').length,shotPictures:shots,unrecorded:chosen.filter(x=>x==='unverified').length};
   }
+  const styleAffectedNames=(projectId,style)=>all('SELECT name,chosen_asset_id FROM asset_requirements WHERE project_id=? AND chosen_asset_id IS NOT NULL AND identity_source IS NULL ORDER BY name',projectId)
+    .filter(row=>styleMatch(madeIn(row.chosen_asset_id),style)==='other').map(row=>row.name);
   /** Adds an existing generated image (for example one made in the Scene picture tab) to this asset's candidates. */
   function adopt(id,body){
     const row=one(id);
@@ -286,5 +288,5 @@ export function createRequirements({store,publish,artwork}){
       return !!old&&old!==revision(row);
     });
   }
-  return {styleImpact,referenceFor,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
+  return {styleAffectedNames,styleImpact,referenceFor,dependencyKeys,staleLibrary,list,one,sync,add,update,remove,approve,adopt,setError,roleOf};
 }
