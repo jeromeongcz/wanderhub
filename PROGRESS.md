@@ -1,3 +1,12 @@
+## Adaptive Motion & Visual State Planning V3 — Phase 0 (2026-12-11)
+
+- Baseline: latest fetched `jeromeongcz/wanderhub` main `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`; clean initial branch/worktree, dedicated `feature/adaptive-motion-baseline`.
+- Confirmed all seven proposed baseline findings. One distinct, visible, correctly timed transition currently satisfies full-frame motion coverage, including sparse sustained walking. Different stationary-pose wording can also pass: technical timing is not physical-motion verification.
+- Existing brief preferences, staged planning/repair, state overrides, full-frame count rules, budget enforcement, cycles, shared preview/export, conditional three-pose/landmark mouth techniques and unsupported capabilities are documented in [the Phase 0 report](docs/ADAPTIVE-MOTION-V3-BASELINE.md). No accurate full-frame lip-sync or artistic-motion guarantee is claimed.
+- Proposed one optional versioned config object; preserve absent legacy settings, script/scene receipts, approved speech, state IDs and artwork. Phase 1 scope: additive settings/context wiring and correct misleading quality-cap help text, not an adaptive policy rewrite.
+- Verification: 10 new offline characterization tests; 139 total focused tests passed. Typecheck, production build and diff checks passed. Existing large-bundle advisory and historically documented Linux native-export parity issue remain; browser/native rendering not rerun for this documentation/test-only phase.
+- No application source/data/media changes, live provider/ComfyUI calls, speech generation, artwork or video render. M1 hardware/artistic performance unverified. Phase 0 review pending; no later-phase implementation or merge authorized. See [roadmap](ROADMAP-ADAPTIVE-MOTION-V3.md).
+
 ## Visual Production Quality V3 — Phases 7 and 8 (2026-12-11)
 
 - Phase 7: hardware audit and measurement gap report (docs/VISUAL-QUALITY-V3-PHASE7-8.md). Controlled experiments NOT run (need authorization; no memory threshold agreed).
