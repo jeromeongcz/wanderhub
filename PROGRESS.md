@@ -1,3 +1,9 @@
+## Regeneration Reliability V2.1 — Phase 6 evidence (2026-12-11)
+
+- Inspection receipts and batch recipe comparison include the exact dispatched text. Each new version records why it was made, the version it follows and a recipe hash.
+- The reference and frame inspectors show the recipe (protected settings, your own settings, exact prompts) in a closed section of the existing dialog. "Generation Evidence" now shows the sent text, not the editable one, separates requested style, sent wording and your review, and marks records without a dispatched workflow as unverified. Reference cards and version history use it too.
+- Frame confirmations name the states being remade. No image was generated.
+
 ## Regeneration Reliability V2.1 — Phase 5 eligibility (2026-12-11)
 
 - One policy (`reference-eligibility.ts`) decides what may be generated for the server and the screen: missing or failed. Outdated has its own batch scope; usable drafts and approved references are not "missing".
