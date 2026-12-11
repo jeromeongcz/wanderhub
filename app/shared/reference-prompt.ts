@@ -40,9 +40,8 @@ const clauses=(value:string)=>String(value??'').split(/(?:[.!?](?=\s|$)(?![”"]
 
 export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false}:{kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean}):ReferencePrompt{
   const type=Object.hasOwn(framing,kind)?kind:'object';
-  const technique=resolveRenderingStyle(style);
-  // Wording about anatomy or subjects invites a person into places and objects.
-  const styleText=[style,...String(technique?.positive??'').split(',')].map(s=>s.trim()).filter(s=>s&&(type==='character'||!/anatomy|face|skin|portrait|subject|character|figure|pose/i.test(s)));
+  const technique=resolveRenderingStyle(style,{people:type==='character'});
+  const styleText=[style,...technique?.positivePhrases??[]].map(s=>s.trim()).filter(Boolean);
   const styleWords=[...new Set(styleText.filter(Boolean))],atmosphere=[...new Set([tidy(theme),'even lighting, detailed texture'].filter(Boolean))].filter(x=>!styleWords.includes(x));
   const shot=type==='object'&&technique?.photographic?framing[type]!.replace('plain studio background','product photograph, plain studio background'):framing[type]!;
   const authored=description+' '+Object.values(fields).join(' ');

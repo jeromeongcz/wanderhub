@@ -1,7 +1,7 @@
 // The selected rendering technique, stated at the start of every planning request. Wording only: no AI request is added,
 // and nothing here is part of a saved plan's basis, so approvals are unaffected.
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
-import {renderingStyleByName,renderingStyles} from '../../shared/rendering-styles.ts';
+import {resolveRenderingStyle,renderingStyles} from '../../shared/rendering-styles.ts';
 
 const start='Rendering technique chosen by the user (authoritative): ';
 
@@ -15,7 +15,7 @@ function chosen(config,approvedArtFields){
 }
 
 export function styleDirective(config,approvedArtFields){
-  const visual=chosen(config,approvedArtFields),style=visual&&renderingStyleByName(visual.renderingStyle);
+  const visual=chosen(config,approvedArtFields),style=visual&&resolveRenderingStyle(visual.renderingStyle);
   if(!style)return '';
   const theme=String(visual.visualTheme??'').replace(/\s+/g,' ').trim();
   return start+style.name+'. Use: '+style.positive+'. Avoid: '+style.negative+'. Write every visual direction for this technique and never name or imply another one, even if other art direction does. '+

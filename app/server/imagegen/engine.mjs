@@ -1,3 +1,4 @@
+import {buildRecipe,showsPeople} from '../../shared/generation-recipe.ts';
 import {styleEvidence} from '../../shared/style-compatibility.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
@@ -102,7 +103,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   // Every candidate of one project's references. The newest-300 list above is shared by all projects and would hide older ones.
   const referenceResults=projectId=>all("SELECT * FROM imagegen_results WHERE project_id=? AND requirement_id IS NOT NULL AND state!='discarded' ORDER BY created DESC",projectId).map(decodeResult);
   // The app state is reloaded on every change, so it omits the bulky provenance fields. Sequence details still carry them.
-  const stateResults=()=>results().map(r=>{const {dispatchedWorkflow,compiler,visualContext,referenceSelection,...meta}=r.meta;return {...r,meta};});
+  const stateResults=()=>results().map(r=>{const {dispatchedWorkflow,compiler,visualContext,referenceSelection,generationRecipe,...meta}=r.meta;return {...r,meta};});
 
   // Each candidate has its own seed. A retry changes it only after a rejected picture (see reseeds).
   const seedFor=(item,candidate,reseeds=0)=>(item.seed+candidate+reseeds*item.count)>>>0;
@@ -312,9 +313,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       // The editable prompt stays as written; the guided text is what ComfyUI receives.
       delete item.dispatchPositive;delete item.dispatchNegative;delete item.protectedStyle;
       if(config){
-        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true||item.manualPrompt===true});
+        const guarded=protectStyle(item.positive,item.negative,item.renderingStyle,{edited:item.positiveExplicit===true||item.manualPrompt===true,people:showsPeople(item)});
         item.dispatchPositive=guarded.positive;item.dispatchNegative=guarded.negative;
-        item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle).positive;
+        item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
         for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
       }
       item.warnings??=[];if(item.compiler?.budgetEvidence?.overConservativeBudget)item.warnings.push('Explicit prompt exceeds the conservative automatic budget; exact encoder token counts are unverified.');if(picked.warning&&!item.warnings.includes(picked.warning))item.warnings.push(picked.warning);item.inspectionPolicy=visual.generation.inspection?'standard':'technical-only';
@@ -334,6 +335,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       item.denoise??=decision.denoise;
       if(item.fullFrame){item.continuityDecision={...decision,method:item.method,denoise:item.denoise,change:item.stateChange??'unknown',explicitDenoise:item.denoiseExplicit===true};item.warnings.push(decision.reason);}
       if(!item.source&&!item.dependency&&item.denoise!==1){if(item.denoiseExplicit)throw err(400,'Denoise below 1 needs a source image.');item.denoise=1;}
+      // Built after every setting is resolved, so it describes exactly what this item will send.
+      item.recipe=buildRecipe(item);
       if(!item.reference&&!item.requirementId&&['character','background'].includes(item.kind)&&config&&visual.generation[item.kind==='character'?'characterConsistency':'environmentConsistency'])item.warnings.push('No approved compatible identity reference is available; review continuity or generate references first.');
       if(visual.generation.poseGuidance==='auto'&&!item.pose&&/walk|run|gesture/i.test(item.change??''))item.warnings.push('This action benefits from a pose guide. Choose a local guide in frame details; automatic text guidance does not guarantee body pose.');
       item.maxRetries??=config?Math.min(visual.generation.maxRetries,preset.retries):0;
@@ -412,7 +415,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     // A hand-written prompt is used as written, apart from a specified ethnicity it does not mention.
     const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0].trim();
     const manual=r.prompt&&ethnicity&&!r.prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+r.prompt).slice(0,4000):r.prompt;
-    return {positive:manual??built.positive,negative:r.negative??built.negative,compiler:{...built.compiler,omitted:manual?[]:built.omitted,visibleText:built.visibleText}};
+    return {positive:manual??built.positive,negative:r.negative??built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:manual?[]:built.omitted,visibleText:built.visibleText}};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];
@@ -529,7 +532,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const label=item.label??models[item.model]?.label??item.model;
     const evidence=get('SELECT workflow,accepted FROM imagegen_dispatch_evidence WHERE prompt_id=? AND job_id=?',promptId,job);
     const meta={fullFrame:item.fullFrame===true,visualStateId:item.visualStateId??null,visualRequirementFingerprint:item.sequenceKey??null,recipeFingerprint:evidence?.accepted?createHash('sha256').update(evidence.workflow).digest('hex'):null,actualReferenceDependencies:[item.reference,item.reference?.styleReference].filter(r=>r?.asset).map(r=>({libraryId:r.libraryId??null,asset:r.asset})),continuityDecision:item.continuityDecision??null,dispatchedWorkflow:evidence?.accepted?JSON.parse(evidence.workflow):null,dispatchEvidence:evidence?.accepted?'confirmed':evidence?'submission-unconfirmed':'not-recorded',visualTheme:item.visualTheme??null,requestedCheckpoint:item.requestedCheckpoint??null,actualCheckpoint:item.checkpoint,requestedRenderingStyle:item.renderingStyle,effectiveRenderingStyle:item.renderingStyle,renderingStyleRegistryVersion,stylePrompt:renderingStyleByName(item.renderingStyle)?.positive??null,negativeStylePrompt:renderingStyleByName(item.renderingStyle)?.negative??null,referenceSelection:item.referenceSelection??null,visualContext:item.visualContext??null,identityRevision:item.identityRevision,styleRevision:item.styleRevision,referenceDependencies:item.referenceDependencies??null,effectiveSettings:item.effectiveSettings,checkpoint:item.checkpoint,renderingStyle:item.renderingStyle,method:item.method,routing:item.routing,denoise:item.denoise,reference:item.reference,source:item.source,compositionReference:item.compositionReference??null,pose:item.pose,inspectionPolicy:item.inspectionPolicy,compiler:item.compiler,inspection,version:2,model:item.model,label,kind:item.kind,quality:item.quality,seed,width:info.width,height:info.height,steps:item.steps,cfg:item.cfg,
-      sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,dispatchedPositive:item.dispatchPositive??item.positive,dispatchedNegative:item.dispatchNegative??item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
+      generationRecipe:item.recipe??null,sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,dispatchedPositive:item.dispatchPositive??item.positive,dispatchedNegative:item.dispatchNegative??item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
       name:item.name,...(item.sequenceKey?{sequenceKey:item.sequenceKey,frameBaseKey:item.frameBaseKey,needsAlpha:item.transparent}:{}),
       ...(item.actionId?{actionId:item.actionId,actionFrame:item.actionFrame,actionRequirementId:item.actionRequirementId}:{}),
       flags:[...(item.warnings??[]),...inspection.warnings],
