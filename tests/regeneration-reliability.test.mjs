@@ -75,7 +75,7 @@ for(const manual of [false,true])test('5. a style change stops the rest of a run
   assert.match((await job(f,started.body.id)).detail,/changed after it was queued/);
 });
 
-test('6. the server and the screen agree on which references still need generating',gap(5,'a candidate that failed inspection counts as missing on screen but not to the server'),async t=>{
+test('6. the server and the screen agree on which references still need generating',async t=>{
   const {f,setup,references}=await project(t,{reference:true});
   const reference=(await references())[0];
   const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],confirm:true});await settled(f,first.body.id);

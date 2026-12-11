@@ -608,7 +608,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     match=idRoute('projects','/asset-list/sync').exec(p);
     if(method==='POST'&&match)return reply(res,200,requirements.sync(match[1]));
     match=idRoute('projects','/style-impact').exec(p);
-    if(method==='GET'&&match)return reply(res,200,requirements.styleImpact(match[1],url.searchParams.get('style')));
+    if(method==='GET'&&match){
+      const impact=requirements.styleImpact(match[1],url.searchParams.get('style'));
+      // Names and downstream approvals are added only when something is affected.
+      const details=impact.references||impact.shotPictures?{referenceNames:requirements.styleAffectedNames(match[1],impact.style),...sequences.approvedPictureImpact(match[1])}:null;
+      return reply(res,200,details?{...impact,details}:impact);
+    }
     match=idRoute('projects','/asset-list').exec(p);
     if(method==='POST'&&match)return reply(res,201,requirements.add(match[1],await jsonBody(req)));
     match=idRoute('projects','/imagegen/(plan|batch)').exec(p);

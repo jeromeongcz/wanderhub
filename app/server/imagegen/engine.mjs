@@ -1,3 +1,4 @@
+import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {reuseChoices} from '../../shared/reuse-settings.ts';
 import {namesOtherTechnique} from '../../shared/style-conflicts.ts';
 import {buildRecipe,showsPeople} from '../../shared/generation-recipe.ts';
@@ -449,7 +450,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   }
 
   // ---- the project's asset list: batch planning ----
-  const hasImages=r=>!!requirements.referenceFor(r.project_id,r.kind,r.name)||!!get("SELECT id FROM imagegen_results WHERE requirement_id=? AND state!='discarded' AND (json_extract(meta,'$.identityRevision')=? OR (json_extract(meta,'$.identityRevision') IS NULL AND ?=0))",r.identity_source??r.id,(r.identity_source?requirements.one(r.identity_source):r).identityRevision,+r.referenceStale);
   function requirementPrompt(r,model,project){
     const plan=get('SELECT * FROM creative_plans WHERE project_id=?',r.project_id);
     const draft=plan?.draft?JSON.parse(plan.draft):null;
@@ -520,11 +520,13 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       chosen=body.requirementIds.map(id=>rows.find(r=>r.id===id)??(()=>{throw err(404,'Asset not found.');})());
     }else if(body.scope==='scene'){
       if(typeof body.sceneId!=='string')throw err(400,'Choose a scene.');
-      chosen=rows.filter(r=>r.scenes.includes(body.sceneId)&&!hasImages(r)&&(r.required||body.includeOptional===true));
+      chosen=rows.filter(r=>r.scenes.includes(body.sceneId)&&needsGeneration(r.referenceStatus)&&(r.required||body.includeOptional===true));
     }else if(body.scope==='missing'||body.scope===undefined){
-      chosen=rows.filter(r=>!hasImages(r)&&(r.required||body.includeOptional===true));
-    }else throw err(400,'Choose selected, scene or missing assets.');
-    if(!chosen.length)throw err(409,'Nothing to generate: every asset already has images.','nothing');
+      chosen=rows.filter(r=>needsGeneration(r.referenceStatus)&&(r.required||body.includeOptional===true));
+    }else if(body.scope==='outdated'){
+      chosen=rows.filter(r=>r.referenceStatus==='outdated');
+    }else throw err(400,'Choose selected, scene, missing or outdated assets.');
+    if(!chosen.length)throw err(409,body.scope==='outdated'?'Nothing to update: no reference is outdated.':'Nothing to generate: no reference is missing or failed.','nothing');
     chosen=[...new Map(chosen.map(r=>[r.identity_source??r.id,r.identity_source?requirements.one(r.identity_source):r])).values()];
     const spent=seedHistory(projectId);
     const items=chosen.map(r=>itemFor(r,{quality,count,project,s,spent})).sort((a,b)=>modelIds.indexOf(a.model)-modelIds.indexOf(b.model));
