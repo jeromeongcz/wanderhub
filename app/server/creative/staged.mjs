@@ -9,7 +9,7 @@ import {decodePlan,validatePlan} from './schema.mjs';
 import {guardVisual} from './production.mjs';
 import {repairShotPlan} from './auto-repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
-import {visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
+import {fullFrameStateLimit,visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
 
 const fail=message=>{throw new CreativeError(400,message,'validation');};
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -51,7 +51,7 @@ export function scenePlanningSchema(draft,scene){
    objectIds:bounded(props.length?choice(props):str,props,24),camera:choice(cameraMoves),
    narrationWords:{type:'integer',minimum:0,maximum:speechWords(scene.narration).length},
    dialogueLines:{type:'integer',minimum:0,maximum:scene.dialogue.length},
-   states:{...arr(state,24),minItems:1},movements:bounded(movement,visible,32),
+   states:{...arr(state,fullFrameStateLimit),minItems:1},movements:bounded(movement,visible,32),
  });
  return shape({objective:str,emotion:str,style:fields(artFields),shots:{...arr(shot,24),minItems:1}});
 }

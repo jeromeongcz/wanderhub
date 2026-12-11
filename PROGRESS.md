@@ -1,3 +1,12 @@
+## Adaptive Motion & Visual State Planning V3 — Phase 2 (2026-12-11)
+
+- User authorized Phase 2 only. Dedicated `feature/adaptive-motion-policy`, based on unchanged latest main `05aa796` plus the still-unmerged Phase 0/1 commits. No branch was merged.
+- Added one shared, deterministic advisory motion policy: meaningful ranges and phase suggestions, duration/complexity/story/concurrency adjustments, visibility/framing review, native camera/effect guidance and open-ended/custom actions. Explicit stills remain one image.
+- Desired progression is preserved independently of feasible 24/30-fps/schema capacity and image budget. Unknown reuse stays unknown; budget conflicts request review, never silently delete action phases. The unchanged 24-state ceiling is shared with the staged schema.
+- Cycle reuse requires compatible compiled native-loop evidence, stable identity/composition and no forward/screen travel. Speech does not become per-word images or a lip-sync promise. Artistic verification always remains unverified.
+- Verification: 20 new policy tests; 102 focused tests passed. Typecheck/build/diff checks passed; existing bundle advisory remains. No UI, runtime planning/approval, native renderer, project data or artwork changed; no live generation or new dependencies.
+- [Full policy, heuristics, evidence and limitations](docs/ADAPTIVE-MOTION-V3-POLICY.md). Phase 3 must wire recommendations into scene planning and repair; this phase deliberately does not. Stop for review; no Phase 3, merge or live generation authorized.
+
 ## Adaptive Motion & Visual State Planning V3 — Phase 1 (2026-12-11)
 
 - Explicitly authorized Phase 1 only. Dedicated `feature/adaptive-motion-settings` includes the unmerged Phase 0 audit commit atop latest main `05aa796`; no merge performed.

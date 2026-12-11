@@ -1,5 +1,7 @@
 import {creativeTextSafetyMax} from './creative-text.ts';
 import type {ActionCycle, StructuredAction} from './actions.ts';
+/** Existing provider/local safety ceiling for authored complete-shot states; not an artistic target. */
+export const fullFrameStateLimit=24;
 /** Sequence v1 extends V2 shots without changing stored legacy plans. All times are shot-relative seconds. */
 export const sequenceKinds=['background','midground','foreground','character','expression','face','mouth','object','environment','camera','lighting','narration','dialogue','music','ambience','sound'] as const;
 export const sequenceMethods=['static','frames','procedural','layered','rig','audio','unsupported'] as const;
