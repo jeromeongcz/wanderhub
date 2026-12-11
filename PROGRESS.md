@@ -1,3 +1,8 @@
+## Sidebar shot sequence summaries (2026-12-11)
+
+- Shot rows show their sequence count beside duration and approval status. Shots using a full-frame background composition show Complete shot in that position.
+- Typecheck passed.
+
 ## Reference Artwork — direct missing-reference generation (2026-12-11)
 
 - Generate missing references prepares the current generation plan and starts its batch in one action. The existing action lifecycle provides busy state, progress and errors.
