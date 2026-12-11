@@ -719,6 +719,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const one=replace&&n===1;
     setAsking({title:one?'Generate a new version of this frame?':`${replace?'Regenerate':'Generate'} ${n} ${n===1?'image':'images'}?`,confirm:'Confirm generation',run:()=>{start();after?.();},
       lines:[`${n} ${n===1?'image':'images'} for ${where}. Existing drafts and approved artwork are kept.`,artEstimate(n),
+        ...(Array.isArray(params.targets)?['Regenerating: '+shotVisuals.filter((state,i)=>(params.targets as string[]).includes(shotStates[i]!.row.fingerprint)).map(state=>state.title).join(', ')+'.']:[]),
+        `${n} new ${n===1?'candidate':'candidates'}. Nothing else is remade, and approved artwork stays in use until you approve a replacement.`,
         `Image model: ${typeof params.checkpoint==='string'?params.checkpoint:model?modelLabel(model):'automatic by picture type'}${own?'; frame overrides are applied where set':''}.`,
         localImageUsage,localImageWork]});
   }

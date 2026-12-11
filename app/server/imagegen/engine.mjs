@@ -286,6 +286,14 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     if(!a||!['image/png','image/jpeg','image/webp'].includes(a.mime)||a.bytes>16*1024*1024)throw err(400,'Choose a local '+name+' image from this project (up to 16 MB).');
     return {asset:a.id,mime:a.mime};
   };
+  /** Why this picture is being made, and the saved version it follows: one with the same seed, otherwise the latest. */
+  function provenance(item){
+    const earlier=item.requirementId?all('SELECT id,meta FROM imagegen_results WHERE requirement_id=? ORDER BY created DESC,rowid DESC LIMIT 30',item.requirementId)
+      :item.sequenceKey?all("SELECT id,meta FROM imagegen_results WHERE json_extract(meta,'$.sequenceKey')=? ORDER BY created DESC,rowid DESC LIMIT 30",item.sequenceKey):[];
+    const same=earlier.find(row=>JSON.parse(row.meta).seed===item.seed);
+    const reason=item.structured?'Motion correction':!earlier.length?'First picture':item.positiveExplicit?'Edited prompt':same||item.recipeSampling===false?'Saved settings reused':'Another version';
+    return {reason,parentId:(same??earlier[0])?.id??null};
+  }
   /** What ComfyUI is sent for an item. Dispatch and the checks before every submission and retry both use this. */
   function applyGuidance(item,config){
     // The project style is protected: corrections, reused settings and hand-written prompts cannot drop or replace it.
@@ -383,6 +391,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       if(!item.source&&!item.dependency&&item.denoise!==1){if(item.denoiseExplicit)throw err(400,'Denoise below 1 needs a source image.');item.denoise=1;}
       // Built after every setting is resolved, so it describes exactly what this item will send.
       item.recipe=buildRecipe(item);
+      Object.assign(item,provenance(item));
+      item.recipeHash=createHash('sha256').update(JSON.stringify(item.recipe)).digest('hex').slice(0,32);
       if(!item.reference&&!item.requirementId&&['character','background'].includes(item.kind)&&config&&visual.generation[item.kind==='character'?'characterConsistency':'environmentConsistency'])item.warnings.push('No approved compatible identity reference is available; review continuity or generate references first.');
       if(visual.generation.poseGuidance==='auto'&&!item.pose&&/walk|run|gesture/i.test(item.change??''))item.warnings.push('This action benefits from a pose guide. Choose a local guide in frame details; automatic text guidance does not guarantee body pose.');
       item.maxRetries??=config?Math.min(visual.generation.maxRetries,preset.retries):0;
@@ -590,7 +600,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const label=item.label??models[item.model]?.label??item.model;
     const evidence=get('SELECT workflow,accepted FROM imagegen_dispatch_evidence WHERE prompt_id=? AND job_id=?',promptId,job);
     const meta={fullFrame:item.fullFrame===true,visualStateId:item.visualStateId??null,visualRequirementFingerprint:item.sequenceKey??null,recipeFingerprint:evidence?.accepted?createHash('sha256').update(evidence.workflow).digest('hex'):null,actualReferenceDependencies:[item.reference,item.reference?.styleReference].filter(r=>r?.asset).map(r=>({libraryId:r.libraryId??null,asset:r.asset})),continuityDecision:item.continuityDecision??null,dispatchedWorkflow:evidence?.accepted?JSON.parse(evidence.workflow):null,dispatchEvidence:evidence?.accepted?'confirmed':evidence?'submission-unconfirmed':'not-recorded',visualTheme:item.visualTheme??null,requestedCheckpoint:item.requestedCheckpoint??null,actualCheckpoint:item.checkpoint,requestedRenderingStyle:item.renderingStyle,effectiveRenderingStyle:item.renderingStyle,renderingStyleRegistryVersion,stylePrompt:renderingStyleByName(item.renderingStyle)?.positive??null,negativeStylePrompt:renderingStyleByName(item.renderingStyle)?.negative??null,referenceSelection:item.referenceSelection??null,visualContext:item.visualContext??null,identityRevision:item.identityRevision,styleRevision:item.styleRevision,referenceDependencies:item.referenceDependencies??null,effectiveSettings:item.effectiveSettings,checkpoint:item.checkpoint,renderingStyle:item.renderingStyle,method:item.method,routing:item.routing,denoise:item.denoise,reference:item.reference,source:item.source,compositionReference:item.compositionReference??null,pose:item.pose,inspectionPolicy:item.inspectionPolicy,compiler:item.compiler,inspection,version:2,model:item.model,label,kind:item.kind,quality:item.quality,seed,width:info.width,height:info.height,steps:item.steps,cfg:item.cfg,
-      generationRecipe:item.recipe??null,sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,dispatchedPositive:item.dispatchPositive??item.positive,dispatchedNegative:item.dispatchNegative??item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
+      generationRecipe:item.recipe??null,reason:item.reason??null,parentId:item.parentId??null,recipeHash:item.recipeHash??null,sampler:item.sampler,scheduler:item.scheduler,positive:item.positive,negative:item.negative,dispatchedPositive:item.dispatchPositive??item.positive,dispatchedNegative:item.dispatchNegative??item.negative,seconds,promptId,comfyVersion:version,alpha:info.alpha,
       name:item.name,...(item.sequenceKey?{sequenceKey:item.sequenceKey,frameBaseKey:item.frameBaseKey,needsAlpha:item.transparent}:{}),
       ...(item.actionId?{actionId:item.actionId,actionFrame:item.actionFrame,actionRequirementId:item.actionRequirementId}:{}),
       flags:[...(item.warnings??[]),...inspection.warnings],
@@ -953,7 +963,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   function recipeReceipt(projectId,item,signature=signatureOf(projectId)){
     // Only production inputs, not warnings or presentation labels. The receipt
     // is recomputed from server-resolved data; it conveys no extra authority.
-    const keys=['sceneId','sequenceKey','frameBaseKey','model','checkpoint','renderingStyle','positive','negative','width','height','seed','count','steps','cfg','sampler','scheduler','method','denoise','reference','source','pose','dependency','stateChange','referenceDependencies','identityRevision','styleRevision','transparent','maxRetries'];
+    const keys=['sceneId','sequenceKey','frameBaseKey','model','checkpoint','renderingStyle','positive','negative','dispatchPositive','dispatchNegative','width','height','seed','count','steps','cfg','sampler','scheduler','method','denoise','reference','source','pose','dependency','stateChange','referenceDependencies','identityRevision','styleRevision','transparent','maxRetries'];
     // A seed used after inspection changes the receipt, so one inspection cannot silently repeat a picture.
     const used=seedHistory(projectId).get('s:'+item.sequenceKey)?.has(item.seed)===true;
     return createHash('sha256').update(JSON.stringify(['inspected-sequence-recipe-v2',projectId,signature,used,keys.map(k=>[k,item[k]??null])])).digest('hex');
@@ -1078,7 +1088,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const spent=seedHistory(projectId);
     if(items.some(item=>JSON.stringify(seedsUsed(spent,item))!==JSON.stringify(item.seedUsed)))throw changed('An inspected seed has been used since.');
     const current=await resolveItems(structuredClone(items));
-    const recipe=item=>JSON.stringify(['checkpoint','positive','negative','width','height','steps','cfg','sampler','scheduler','method','denoise','identityRevision','renderingStyle'].map(k=>item[k]??null));
+    const recipe=item=>JSON.stringify(['checkpoint','positive','negative','dispatchPositive','dispatchNegative','width','height','steps','cfg','sampler','scheduler','method','denoise','identityRevision','renderingStyle'].map(k=>item[k]??null));
     if(items.some((item,i)=>recipe(item)!==recipe(current[i])))throw changed('The installed models or prompt rules changed after inspection.');
     const started=await startJob(items,{name:`Local images · ${items.length} asset${items.length===1?'':'s'}`,prepared:true});
     run('DELETE FROM imagegen_inspections WHERE id=?',body.inspectionId);

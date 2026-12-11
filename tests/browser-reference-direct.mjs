@@ -168,3 +168,32 @@ for(const width of [1280,390])test('Regenerate with these settings sends the sav
   await confirm.getByRole('button',{name:'Confirm generation'}).click({trial:true});
   assert.deepEqual([plans.at(-1).overrides[row.id].model,plans.at(-1).overrides[row.id].seed],['sdxl',meta.seed]);
 });
+
+for(const width of [1280,390])test('the recipe and the evidence are readable where the picture is, at '+width+'px',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  const [row]=(await f.get(setup.scope)).body.references,base='/projects/'+setup.id;
+  const first=await f.post(base+'/imagegen/plan',{scope:'selected',requirementIds:[row.id]});
+  const started=await f.post(base+'/imagegen/batch',{inspectionId:first.body.inspectionId,confirm:true});
+  await until(async()=>(await f.state()).jobs.find(j=>j.id===started.body.id)?.state==='completed','reference was not generated',20000);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Review draft (1)',exact:true}).click();
+  const draft=page.getByRole('dialog',{name:/review draft/});
+  await draft.getByRole('button',{name:'Generation Evidence'}).click();
+  const evidence=page.getByRole('dialog',{name:'Generation Evidence'});
+  for(const text of [/Confirmed dispatched ComfyUI workflow/,/1\. Requested style: Anime · matches the project/,/2\. Style wording sent: style guidance sent/,/3\. Look reviewed by you: not reviewed/,/Made as: First picture · Not approved/])await evidence.getByText(text).waitFor();
+  const fits=async dialog=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'the dialog scrolls sideways');
+  await fits(evidence);
+  await evidence.getByRole('button',{name:'Close'}).click();
+  await draft.getByRole('button',{name:'Regenerate with these settings'}).click();
+  const confirm=page.getByRole('dialog',{name:'Check reference prompts'});
+  await confirm.getByText('Full recipe and exact prompt').click();
+  await confirm.getByText('Protected by the project').waitFor();
+  await confirm.getByText('Exact positive prompt sent').waitFor();
+  await fits(confirm);
+});

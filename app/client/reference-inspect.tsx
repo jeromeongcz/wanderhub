@@ -1,3 +1,5 @@
+import {RecipeDetails} from './recipe-details.tsx';
+import type {GenerationRecipe} from '../shared/generation-recipe.ts';
 import {useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
 import {request} from './api.ts';
@@ -39,6 +41,7 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
         <legend>{item.name}</legend>
         <small>{item.checkpoint} · {item.width}×{item.height} · {item.steps} steps · CFG {item.cfg} · {item.sampler} / {item.scheduler}. No conditioning image: text only.</small>
         {item.protectedStyle&&<small>Project style, always sent with your prompt: {item.protectedStyle}</small>}
+        <RecipeDetails recipe={item.recipe as GenerationRecipe|undefined}/>
         {item.warnings?.map(w=><small className="warn-text" key={w}>{w}</small>)}
         <label>Positive prompt<textarea rows={5} maxLength={4000} value={edits[item.requirementId]?.positive??item.positive} onChange={e=>edit(item.requirementId,'positive',e.target.value)}/></label>
         <label>Negative prompt<textarea rows={3} maxLength={4000} value={edits[item.requirementId]?.negative??item.negative} onChange={e=>edit(item.requirementId,'negative',e.target.value)}/></label>
