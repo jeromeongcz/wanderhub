@@ -1,3 +1,10 @@
+## Rendering Style Consistency V2 — Phase 5 style information (2026-12-11)
+
+- One line, from what each record holds, on reference cards and history, artwork cards and history, Shot Selection (short form), jobs and generation confirmation: requested style, match with the project, checkpoint, whether the style wording was in the sent prompt, and "look not verified".
+- Creative Studio states that the style is sent with requests and that the look is checked by the user.
+- New browser check at 1440px and 390px with a mock ComfyUI. Live artistic verification remains unverified: no image was generated.
+- Three browser tests fail on main as well (motion review gate and Shot Selection opening image): `browser-artwork-scope` (2) and `browser-repair-render` (1), plus the one unit test.
+
 ## Rendering Style Consistency V2 — Phase 4 artwork compatibility (2026-12-11)
 
 - A reference or candidate made in another style reads as outdated (not missing or ready to review) and cannot be approved, adopted or restored. Matching the style again makes it usable. Nothing is deleted or regenerated.

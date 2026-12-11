@@ -1,3 +1,4 @@
+import {StyleLine} from './style-line.tsx';
 import {ShotSimilarity,type ShotPreviewState} from './shot-preview.tsx';
 import {cueEnvelopeGain,type CueFade} from '../shared/cue-envelope.ts';
 import {MotionTimeline,CueMixEditor,CameraControls} from './production-timelines.tsx';
@@ -43,7 +44,7 @@ type Frame={continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;
 type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[]};
 type Decision={motionBasis?:string|null;motionReviewed?:boolean;id:string;sceneId:string;approved:boolean;ready:boolean;reason?:string;fingerprint?:string;scenePlanApproved:boolean};
 type ReferenceNeed={key:string;id:string|null;name:string;kind:string;stage:'review'|'missing'|'outdated'|'failed'|'approved';frames:string[]};
-type Sheet={preflight?:{policy:'guided'|'fast';capabilities:'unverified';resourceUsage?:{imageSamples:number;imageSeconds:number;acceptedGeneratedStates?:number;candidatesForAccepted?:number;generatedCandidatesPerAcceptedState?:number|null;aiByProcess:Record<string,{jobs:number;input:number;output:number;reasoning:number;inputSamples:number;outputSamples:number;reasoningSamples:number}>};summary?:{planned:number;currentSlots:number;missing:number;readyMissing:number;deferred:number;referenceBlockers:number;budgetRemaining:number|null;measuredSamples:number};findings:{fingerprint:string;severity:'blocking'|'warning';code:string;detail:string}[]};openingFrameApproval?:{enabled:boolean;openings?:{fingerprint:string;approved:boolean}[];waiting:{fingerprint:string;openingFingerprint:string;shotId:string;sequenceId:string}[];readyMissing:number};selectedFps?:24|30;preparationResults?:{jobId:string;items:{fingerprint:string;candidateId:string;state:string;detail:string|null}[]}|null;failedPreparation?:{jobId:string;items:{fingerprint:string;candidateId:string;detail:string|null}[]}|null;sequences:{sequenceId:string;actionRequirements:{actionId:string;method:string;artworks:number;capabilityStatus:string;reason?:string}[]}[];voiceOptions?:{id:string;label:string}[];recoveredShots?:string[];referenceReadiness?:ReferenceNeed[];referenceNeeds?:ReferenceNeed[];missingReferences?:ReferenceNeed[];references:ImageGenRequirement[];referenceCandidates:ImageGenResult[];shots:Shot[];assets:Frame[];summary:{unsupported:number;missing:number;estimatedSeconds:number;estimate:string;measured?:boolean;exceedsBudget:boolean};budget:number|null;
+type Sheet={renderingStyle?:string;preflight?:{policy:'guided'|'fast';capabilities:'unverified';resourceUsage?:{imageSamples:number;imageSeconds:number;acceptedGeneratedStates?:number;candidatesForAccepted?:number;generatedCandidatesPerAcceptedState?:number|null;aiByProcess:Record<string,{jobs:number;input:number;output:number;reasoning:number;inputSamples:number;outputSamples:number;reasoningSamples:number}>};summary?:{planned:number;currentSlots:number;missing:number;readyMissing:number;deferred:number;referenceBlockers:number;budgetRemaining:number|null;measuredSamples:number};findings:{fingerprint:string;severity:'blocking'|'warning';code:string;detail:string}[]};openingFrameApproval?:{enabled:boolean;openings?:{fingerprint:string;approved:boolean}[];waiting:{fingerprint:string;openingFingerprint:string;shotId:string;sequenceId:string}[];readyMissing:number};selectedFps?:24|30;preparationResults?:{jobId:string;items:{fingerprint:string;candidateId:string;state:string;detail:string|null}[]}|null;failedPreparation?:{jobId:string;items:{fingerprint:string;candidateId:string;detail:string|null}[]}|null;sequences:{sequenceId:string;actionRequirements:{actionId:string;method:string;artworks:number;capabilityStatus:string;reason?:string}[]}[];voiceOptions?:{id:string;label:string}[];recoveredShots?:string[];referenceReadiness?:ReferenceNeed[];referenceNeeds?:ReferenceNeed[];missingReferences?:ReferenceNeed[];references:ImageGenRequirement[];referenceCandidates:ImageGenResult[];shots:Shot[];assets:Frame[];summary:{unsupported:number;missing:number;estimatedSeconds:number;estimate:string;measured?:boolean;exceedsBudget:boolean};budget:number|null;
   adjustments:Record<string,{speed:number;intensity:number;start?:number;end?:number;camera?:{pan:number;tilt:number;zoom:number;shake:number;easing:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out'}}>;audio:{id:string;title:string;shotId:string;hasAudio:boolean;kind:string;voice:string;language:string;engine:string|null;assetId:string|null;duration:number|null;mix:{revision:number;gain:number;trimStart:number;trimEnd:number|null;fadeIn:number;fadeOut:number};versions:{id:string|null;assetId:string;duration:number;created:number;compatible:boolean;source:string}[]}[];approvals:{visuals:boolean;compose:boolean;shots:Decision[]};sceneVersions?:{sceneId:string;fingerprint:string|null;approvedAt:number|null;versions:number;current:boolean}[]};
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
@@ -455,7 +456,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const motionConfirmationKey=selectedShot?.id+':'+shotDecision?.motionBasis;
   const shotVisuals=shotStates.map(({row,use},index):ShotPreviewState=>{
     const candidate=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate)??row.candidates[0];
-    return {key:use.sequenceId+':'+(use.actionId??'')+':'+(use.actionFrame??use.frame),title:use===opening?.use?'Opening Frame':`State ${index+1}`,
+    return {meta:candidate?.meta,key:use.sequenceId+':'+(use.actionId??'')+':'+(use.actionFrame??use.frame),title:use===opening?.use?'Opening Frame':`State ${index+1}`,
       at:frameTime(use,row),seek:stateSeconds(use,row,true)??frameTime(use,row),
       src:candidate?media(candidate.prepared?.asset_id??candidate.id):undefined,approved:row.lifecycle.approved,
       status:pendingImages.get(row.fingerprint)??(row.continuityReview?'Needs continuity review':artworkStatusText(row.lifecycle))};
@@ -893,7 +894,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <ol aria-label="Visual states">{shotVisuals.map(state=><li key={state.key}>
               <button type="button" className="shot-state-link" onClick={()=>setShotSeek(value=>({shotId:selectedShot.id,at:state.seek,serial:(value?.serial??0)+1}))}>
                 {state.src?<img src={state.src} alt=""/>:<ImageIcon size={20} aria-hidden="true"/>}
-                <span><strong>{state.title}</strong><small>{state.at}s</small></span>
+                <span><strong>{state.title}</strong><small>{state.at}s</small>{state.src&&<StyleLine compact meta={state.meta} selected={sheet?.renderingStyle}/>}</span>
                 <span className={'vi-pill '+(state.approved?'approved':'locked')}>{state.status}</span>
               </button>
             </li>)}</ol>
@@ -1058,7 +1059,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           <div className="frame-info"><strong>{name}</strong><small className="muted">{parent?.title}{row.uses.length>1?' · Shared artwork':''}</small>
             <div className="frame-tags">
               <span className={'vi-pill '+(isApproved?'approved':c.outdated?'':'locked')}>{isApproved?'Approved':c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':'Draft'}</span>
-              <small>{modelLabel(c.model)}{!isApproved&&!c.outdated?' · '+versionStatus(row,c):''}</small>{c.visualReviewBasis&&<small>{reviewLabel(c)}</small>}
+              <small>{modelLabel(c.model)}{!isApproved&&!c.outdated?' · '+versionStatus(row,c):''}</small><StyleLine meta={c.meta} selected={sheet.renderingStyle}/>{c.visualReviewBasis&&<small>{reviewLabel(c)}</small>}
             </div>
           </div>
           <div className="scene-asset-actions">
@@ -1082,6 +1083,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             return <div className="version-item" key={c.id}>
               <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
               <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
+              <StyleLine meta={c.meta} selected={sheet?.renderingStyle}/>
               {inUse?<small>Currently used in the shot.</small>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
                 <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Use this version</button>:
                 <button type="button" disabled={queueBusy} onClick={()=>{keepVersion(row,c);void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id});}}>Prepare for approval</button>}
@@ -1369,6 +1371,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     {referenceInspect&&<ReferenceInspectDialog projectId={project.id} requirementIds={referenceInspect} onCancel={()=>setReferenceInspect(null)} onGenerate={inspectionId=>{setReferenceInspect(null);void act('Generating references','/projects/'+project.id+'/imagegen/batch',{inspectionId,confirm:true});}}/>}
     {inspecting&&<ReferenceInspectDialog projectId={project.id} requirementIds={inspecting.requirementIds} onCancel={()=>setInspecting(null)}
       onGenerate={inspectionId=>{const {params}=inspecting;setInspecting(null);void act('Generating references','/production-assets',{...params,inspectionId,confirm:true});}}/>}
-    {asking&&<ComputeConfirmDialog title={asking.title} lines={asking.lines} confirm={asking.confirm} onCancel={()=>setAsking(null)} onConfirm={()=>{const run=asking.run;setAsking(null);run();}}/>}
+    {asking&&<ComputeConfirmDialog title={asking.title} lines={sheet?.renderingStyle?[...asking.lines,...(asking.confirm==='Confirm generation'?['Rendering style: '+sheet.renderingStyle+', sent with every prompt. The look is checked by you, not automatically.']:[])]:asking.lines} confirm={asking.confirm} onCancel={()=>setAsking(null)} onConfirm={()=>{const run=asking.run;setAsking(null);run();}}/>}
   </section></div>;
 }

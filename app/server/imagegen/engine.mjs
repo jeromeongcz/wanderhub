@@ -1,3 +1,4 @@
+import {styleEvidence} from '../../shared/style-compatibility.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
@@ -76,6 +77,12 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   // How long an unknown ComfyUI outcome may hold the heavy-job lock before WanderHub gives it back, with a notice.
   const unresolvedMs=clientOptions.unresolvedMs??120_000;
   const jobIds=()=>new Set(all('SELECT job_id FROM imagegen_jobs').map(x=>x.job_id));
+  /** Style and checkpoint of recent image jobs, as one line each. A batch with different values names them all. */
+  const jobStyles=()=>new Map(all('SELECT r.job_id,r.request FROM imagegen_jobs r JOIN jobs j ON j.id=r.job_id ORDER BY j.created DESC LIMIT 150').map(row=>{
+    let items=[];try{items=JSON.parse(row.request).items??[];}catch{/* an unreadable request has no style to show */}
+    const lines=[...new Set(items.map(i=>styleEvidence({renderingStyle:i.renderingStyle,checkpoint:i.checkpoint,model:i.model,positive:i.positive,dispatchedPositive:i.dispatchPositive})))];
+    return [row.job_id,lines.join(' / ')];
+  }));
   const settings=()=>{
     const stored=get('SELECT data FROM imagegen_settings WHERE id=1');
     const base=defaultSettings();
@@ -1345,7 +1352,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     run("UPDATE imagegen_results SET state='candidate' WHERE id=?",r.id);
     publish();return {id:r.id};
   }
-  return {pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
+  return {jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
     cancel(id){
       const t=active.get(id);
       if(t){t.controller.abort(err(409,'Cancelled.','cancelled'));return true;}

@@ -193,6 +193,7 @@ function JobRow({job,scene,project,open,full,cancel,manage}:{job:Job;scene:Scene
       <strong className="truncate" title={jobTitle}>{jobTitle}</strong>
       <small className="job-meta">{project?.title??scene?.title??'Scene'} · {job.route?.provider??(imageEngine(job)?['ComfyUI',imageEngine(job)!.model].filter(Boolean).join(' · '):'Local')} · <Elapsed job={job}/></small>
       {!full&&job.route&&<small>Requested: {job.route.model} · {job.route.reasoning}</small>}
+      {job.styleLine&&<small className="style-line">{job.styleLine}</small>}
       {job.state==='running'?<JobProgress job={job}/>:<span className={'tag '+job.state}>{job.stage}</span>}
       {full&&<div className="job-extra">
         <details><summary>Details</summary>

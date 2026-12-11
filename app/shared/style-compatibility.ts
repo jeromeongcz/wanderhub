@@ -1,4 +1,5 @@
 /** Whether saved artwork was made in the project's rendering style. Artwork with no recorded style is never called a match. */
+import {resolveRenderingStyle} from './rendering-styles.ts';
 export type StyleMatch='match'|'other'|'unverified';
 export const styleMatch=(made:string|null|undefined,selected:string|null|undefined):StyleMatch=>
   !made||!selected?'unverified':made===selected?'match':'other';
@@ -12,4 +13,18 @@ export function styleImpactMessage({style,references,shotPictures,unrecorded}:St
     unrecorded?count(unrecorded,'approved reference has','approved references have')+' no recorded style and cannot be checked.':'',
     'Everything stays in history; nothing is generated or deleted.',
   ].filter(Boolean).join(' ');
+}
+
+type Recorded={renderingStyle?:string|null;checkpoint?:string|null;model?:string|null;positive?:string|null;dispatchedPositive?:string|null};
+/** What a saved picture or job records about its style. Requested style and sent wording are facts from the record;
+ * nothing here inspects the picture, so the look is never reported as verified. */
+export function styleEvidence(recorded:Recorded|null|undefined,selected?:string|null){
+  if(!recorded||recorded.model==='local-import')return 'Imported picture · no recorded style · look not verified';
+  const requested=recorded.renderingStyle;
+  if(!requested)return 'No recorded style · look not verified';
+  const sent=(recorded.dispatchedPositive??recorded.positive??'').toLowerCase();
+  const phrase=resolveRenderingStyle(requested)?.positive.split(',')[0]!.toLowerCase();
+  const guidance=!sent?'sent prompt not recorded':phrase&&sent.includes(phrase)?'style guidance sent':'style guidance not in the sent prompt';
+  const match=selected===undefined?'':styleMatch(requested,selected);
+  return [requested,match==='match'?'matches project':match==='other'?'project uses '+selected:'',recorded.checkpoint??'',guidance,'look not verified'].filter(Boolean).join(' · ');
 }

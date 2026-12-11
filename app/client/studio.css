@@ -2293,3 +2293,6 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-scrubber input{margin-inline:0}
 .shot-scrubber-ticks{display:block;position:relative;height:5px;margin-inline:7px}
 .shot-scrubber-ticks span{position:absolute;height:5px;width:1px;background:currentColor;opacity:.55}
+
+/* Rendering style evidence under a picture, job or version. */
+.style-line{display:block;min-width:0;color:var(--muted);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
