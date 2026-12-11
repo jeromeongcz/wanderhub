@@ -495,12 +495,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
     if(method==='POST'&&seqRoute)return reply(res,202,await sequences.generate(seqRoute[1],await jsonBody(req,1_100_000)));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-mix|voice|preview|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|inspect-generation|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-mix|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|inspect-generation|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
       if(seqAction[2]==='inspect-generation')return reply(res,200,await sequences.inspectGeneration(seqAction[1],body));
       if(seqAction[2]==='production-assets')return reply(res,202,await sequences.productionAssets(seqAction[1],body));
+      if(seqAction[2]==='confirm-shot-motion')return reply(res,200,sequences.confirmShotMotion(seqAction[1],body));
       if(seqAction[2]==='approve-shots')return reply(res,200,sequences.approveShots(seqAction[1],body));
       if(seqAction[2]==='output-rate')return reply(res,200,sequences.setOutputRate(seqAction[1],body));
       if(seqAction[2]==='adjust-motion')return reply(res,200,sequences.adjustMotion(seqAction[1],body));

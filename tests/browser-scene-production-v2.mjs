@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until,job,mockComfy,generateReferences} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job,mockComfy,generateReferences,png} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('V2 execution workspace layout, real missing frames and sticky primary action at six widths',async t=>{
@@ -26,6 +26,13 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await panel.locator('.v2-missing-frame').first().waitFor();
     await panel.getByRole('button',{name:'Generate Opening Frame',exact:true}).waitFor();
     assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
+    const player=panel.getByRole('region',{name:'Shot preview',exact:true});
+    await player.waitFor();
+    assert.equal(await panel.getByRole('button',{name:/^Generate Missing Keyframes/}).isDisabled(),true);
+    assert.equal(await panel.getByRole('button',{name:/^Regenerate Keyframes/}).isDisabled(),true);
+    assert.equal(await panel.getByRole('button',{name:'Regenerate Opening Frame',exact:true}).isDisabled(),true);
+    const columns=await player.locator('../..').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
+    assert.equal(columns,width<=760?1:2);
     await stage('Motion & Animation').click();
     await panel.getByRole('button',{name:'Generate motion preview',exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
@@ -214,4 +221,71 @@ test('required reference approval gates every downstream workspace and reference
   await stage('Reference Artwork').click();
   await panel.getByRole('group',{name:'Reference tools'}).waitFor();
   assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
+});
+
+
+test('Across the Road preview uses planned state timestamps and keeps artwork controls beneath review',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{
+    prepare:false,fullFrame:true,animated:true,shotLengths:[7,2,2,1],duration:12,
+  });
+  const sheet=await f.get(setup.scope);
+  const rows=sheet.body.assets.filter(row=>row.uses.some(use=>use.shotId===setup.shot.id));
+  for(const [index,row] of rows.entries()){
+    const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+row.fingerprint,{
+      method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'fixture.png'},body:png(32,32,{salt:index+1}),
+    });
+    assert.equal(uploaded.status,201,await uploaded.clone().text());
+    if(index===0){
+      const prepare=await f.post(setup.scope+'/prepare',{fingerprint:row.fingerprint});
+      assert.equal(prepare.status,202);
+      await until(async()=>(await job(f,prepare.body.id))?.state==='completed');
+      assert.equal((await f.post(setup.scope+'/approve-frames',{fingerprint:row.fingerprint})).status,200);
+    }
+  }
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
+  await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  const actions=panel.getByRole('group',{name:'Artwork actions',exact:true});
+  const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
+  await primary.waitFor();
+  const labels=await actions.getByRole('button').allTextContents();
+  assert.deepEqual(labels,['Review Keyframes (2)','Generate Missing Keyframes (0)','Regenerate Keyframes (2)','Regenerate Opening Frame']);
+  assert.equal(await actions.getByRole('button',{name:'Generate Missing Keyframes (0)',exact:true}).isDisabled(),true);
+  await actions.getByRole('button',{name:'Regenerate Keyframes (2)',exact:true}).click();
+  const picker=page.getByRole('dialog',{name:'Select keyframes to regenerate'});
+  assert.equal(await picker.getByRole('checkbox').count(),2);
+  assert.equal(await picker.getByRole('checkbox',{name:/Opening Frame/}).count(),0);
+  await picker.getByRole('button',{name:'Close',exact:true}).click();
+  const preview=panel.getByRole('region',{name:'Shot preview',exact:true});
+  await panel.getByRole('list',{name:'Visual states'}).getByRole('button',{name:/State 2/}).click();
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[aria-label="Preview position"]').value)-2.4)<.02);
+  assert.equal(await preview.getByRole('img',{name:'State 2',exact:true}).isVisible(),true);
+  await preview.getByRole('button',{name:'Next state',exact:true}).click();
+  await preview.getByRole('img',{name:'State 3',exact:true}).waitFor();
+  await preview.getByRole('button',{name:'Compare',exact:true}).click();
+  assert.equal(await preview.getByRole('img').count(),2);
+  await preview.getByRole('button',{name:'Difference overlay',exact:true}).click();
+  assert.equal(await preview.getByRole('img').count(),2);
+  const approveShot=panel.getByRole('button',{name:'Approve Shot',exact:true});
+  assert.equal(await approveShot.isDisabled(),true);
+  await panel.getByText(/look nearly identical in a local pixel comparison/).waitFor();
+  const preparation=await f.post(setup.scope+'/prepare',{shotId:setup.shot.id});
+  assert.equal(preparation.status,202);
+  await until(async()=>(await job(f,preparation.body.id))?.state==='completed');
+  assert.equal((await f.post(setup.scope+'/approve-frames',{shotId:setup.shot.id})).status,200);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await panel.getByRole('button',{name:'Review Shot Motion',exact:true}).click();
+  await panel.getByText(/Native keyframe playback/).waitFor();
+  const confirm=panel.getByRole('button',{name:'Confirm Motion & Continuity',exact:true});
+  assert.equal(await confirm.isDisabled(),true);
+  await panel.getByRole('checkbox',{name:/I reviewed the intended movement/}).check();
+  await confirm.click();
+  await panel.getByText('Motion and continuity confirmed.',{exact:true}).waitFor();
+  await approveShot.click();
+  await until(async()=>(await f.get(setup.scope)).body.approvals.shots.find(row=>row.id===setup.shot.id)?.approved);
 });

@@ -1,3 +1,10 @@
+## Shot Selection V2 — December 11, 2026
+
+- Shot Selection keeps the shot header and places playback beside keyframe review on desktop. On phones, playback appears above the artwork and motion controls. Guided preflight and the Artwork & Keyframes gallery follow the selection.
+- Preview shows saved artwork at planned timestamps, including gaps and drafts. Native playback uses the production frame evaluator. Compare and difference modes, local near-duplicate warnings, and targeted corrections support human review of the intended movement and continuity.
+- Missing, selected-keyframe regeneration, and opening regeneration use distinct server-validated targets. Opening approval unlocks subsequent states. Approving a replacement opening sends dependent artwork back to continuity review and keeps its version history. Motion confirmation is tied to the shot's approved artwork and playback timing and is required for new full-frame shot approvals.
+- Typecheck and production build passed. The targeted test run passed 68 checks, including a native 12-second H.264 export and frame parity at 24 and 30 fps. The final focused rerun passed two checks covering the 7-second example, the browser approval flow, history, dependency review and scoped invalidation. Artwork came from local fixtures and a mock image generator.
+
 ## Reference AI review result display — December 11, 2026
 
 - The saved review endpoint returned shot-frame reviews only, while reference candidate cards read from that same endpoint. A completed reference review could therefore appear in job history as usable while its draft card still said “Not reviewed.” Saved results now include reference versions and mark them outdated when the saved identity basis has changed.
