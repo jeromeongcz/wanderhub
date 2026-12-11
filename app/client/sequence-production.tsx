@@ -23,7 +23,7 @@ import {ComputeConfirmDialog,localImageEstimate,localImageUsage,localImageWork} 
 import {referenceBatch,referenceCounts as batchCounts,referencesOutsideScope} from '../shared/reference-batch.ts';
 import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.ts';
 import type {FrameShot} from './frame-viewer.tsx';
-import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music} from 'lucide-react';
+import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadSequenceFrame} from './api.ts';
@@ -201,32 +201,30 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
   const pair=states?.slice(pairStart,pairStart+2)??[];
   const picture=(state:ShotPreviewState|undefined)=>state?.src?<img src={state.src} alt={state.title}/>:<span>{state?.title??'State'} · Artwork missing</span>;
   return <section ref={region} className={states?'form shot-player':'form'} aria-label={states?'Shot preview':'Sequence preview'}>
-    {states&&<><h4>Shot Preview</h4><div className="inline" role="group" aria-label="Preview mode">
-      {(['Playback','Compare','Difference overlay'] as const).map(option=><button key={option} type="button" disabled={option!=='Playback'&&states.length<2} aria-pressed={mode===option} onClick={()=>{pause();setMode(option);}}>{option}</button>)}
-    </div></>}
-    <canvas ref={canvas} width={w} height={h} hidden={isDraft||mode!=='Playback'} className="sequence-preview" aria-label="Animated sequence"/>
-    {isDraft&&mode==='Playback'&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
-    {mode==='Compare'&&<div className="shot-preview-compare">{pair.map(state=><figure key={state.key}>{picture(state)}<figcaption>{state.title} · {state.at}s · {state.status}</figcaption></figure>)}</div>}
-    {mode==='Difference overlay'&&<><div className="shot-preview-picture shot-preview-difference" style={{aspectRatio:w/h}}>{pair.every(state=>state.src)?pair.map(state=><img key={state.key} src={state.src} alt={state.title}/>):<span>Both states need artwork for a difference overlay.</span>}</div><small>{pair.map(state=>state.at+'s').join(' and ')}</small></>}
-    {buffering&&!isDraft&&<Progress label="Buffering preview frames"/>}
-    {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry preview</button></div>}
-    {(!states||caption)&&<p className="muted sequence-caption">{caption||' '}</p>}
-    {states&&<div className="shot-preview-marks" role="group" aria-label="Planned timestamps">{states.map(state=><button key={state.key} type="button" aria-current={current===state?'true':undefined} onClick={()=>{pause();go(state.seek);}}>{state.at}s</button>)}</div>}
-    <div className="inline shot-preview-controls"><button type="button" disabled={mode!=='Playback'||!!failure||buffering&&!isPlaying} onClick={()=>{
-      if(!playing.current&&time.current>=data.seconds)go(0);
-      playing.current=!playing.current;setPlaying(playing.current);
-    }}>{isPlaying?'Pause preview':'Play preview'}</button>
-      <label className={states?'shot-scrubber':undefined}>Position <input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>
-        {states&&<span className="shot-scrubber-ticks" aria-hidden="true">{states.map(state=><span key={state.key} style={{left:`${100*state.seek/data.seconds}%`}}/>)}</span>}
-      </label>
-      <small>{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small></div>
-    {states&&<div className="inline shot-preview-controls">
-      <button type="button" onClick={()=>step(-1)}>Previous state</button><button type="button" onClick={()=>step(1)}>Next state</button>
-      <label><input type="checkbox" onChange={e=>{settings.current.loop=e.target.checked;}}/> Loop</label>
-      <label>Speed <select defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.25,.5,1,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select></label>
-      <button type="button" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}>Fullscreen</button>
-      {fullscreenError&&<small role="status">{fullscreenError}</small>}
-    </div>}
+    {states&&<h4>Shot Preview</h4>}
+    <div className="shot-viewer">
+      <canvas ref={canvas} width={w} height={h} hidden={isDraft||mode!=='Playback'} className="sequence-preview" aria-label="Animated sequence"/>
+      {isDraft&&mode==='Playback'&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
+      {mode==='Compare'&&<div className="shot-preview-compare">{pair.map(state=><figure key={state.key}>{picture(state)}<figcaption>{state.title} · {state.at}s · {state.status}</figcaption></figure>)}</div>}
+      {mode==='Difference overlay'&&<div className="shot-preview-picture shot-preview-difference" style={{aspectRatio:w/h}}>{pair.every(state=>state.src)?pair.map(state=><img key={state.key} src={state.src} alt={state.title}/>):<span>Both states need artwork for a difference overlay.</span>}</div>}
+      {buffering&&!isDraft&&<Progress label="Buffering preview frames"/>}
+      {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry</button></div>}
+      <div className="shot-viewer-controls">
+        {states&&<div className="shot-mode-switch" role="group" aria-label="Preview mode">{(['Playback','Compare','Difference overlay'] as const).map((option,index)=><button key={option} type="button" disabled={option!=='Playback'&&states.length<2} aria-pressed={mode===option} aria-label={option} title={option} onClick={()=>{pause();setMode(option);}}>{['Play','Compare','Difference'][index]}</button>)}</div>}
+        {states?<div className="shot-timeline"><input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>{states.map(state=><button key={state.key} type="button" style={{left:`${100*state.seek/data.seconds}%`}} title={state.at+' seconds'} aria-label={state.title+' at '+state.at+' seconds'} onClick={()=>{pause();go(state.seek);}}>{state.at}s</button>)}</div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
+        <div className="shot-player-buttons">
+          {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={mode!=='Playback'||!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
+          {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
+          {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
+          {states&&<button type="button" aria-label="Fullscreen" title="Fullscreen" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}><Maximize size={16}/></button>}
+          <small>{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
+        </div>
+      </div>
+    </div>
+    {fullscreenError&&<small role="status">{fullscreenError}</small>}
+    {caption&&<p className="muted sequence-caption">{caption}</p>}
   </section>;
 }
 
@@ -234,7 +232,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const base='/projects/'+project.id+'/sequences';
   const [shotSeek,setShotSeek]=useState<{shotId:string;at:number;serial:number}>();
   const [motionConfirmation,setMotionConfirmation]=useState('');
-  const [keyframePicker,setKeyframePicker]=useState<{shotId:string;targets:string[];correction?:string}>();
+  const [keyframePicker,setKeyframePicker]=useState<{shotId:string;targets:string[];suggestions:string[];custom:string}>();
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false);
   const [referenceFocus,setReferenceFocus]=useState<string[]>([]);
@@ -612,6 +610,26 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     generate({shotId:selectedShot.id,sceneId:selectedShot.sceneId,shotArtwork:kind,targets:targets.map(row=>row.fingerprint),
       intent:kind==='missing'?'missing':'regenerate',...(correction?.trim()?{corrections:Object.fromEntries(targets.map(row=>[row.fingerprint,{positive:row.prompt.slice(0,3300)+'\nMotion correction: '+correction.trim(),negative:row.negative}]))}:{})},targets.length,kind!=='missing');
   }
+  const plannedMovements=selectedShot?.motionIntents?.length?selectedShot.motionIntents:
+    selectedShot?.sequences.filter(sequence=>sequence.fullFrame&&sequence.poses.length>1).map(sequence=>({
+      id:sequence.id,type:sequence.poses.join(' ').toLowerCase().includes('walk')?'walk':'other',
+      visible:sequence.poses.join(' → '),
+    }))??[];
+  const correctionIdeas=plannedMovements.flatMap(intent=>{
+    const type=intent.type.toLowerCase();
+    const suggestions=type.includes('walk')||type.includes('run')?[
+      'Alternate the leading foot between adjacent states.',
+      'Increase the stride and make weight transfer visible.',
+      'Progress along the intended path at each timestamp.',
+    ]:type.includes('turn')?['Rotate progressively toward the intended facing.','Keep the subject anchored as the facing changes.']:
+      type.includes('reach')||type.includes('lift')||type.includes('interact')?['Show a clear starting, reaching and completed pose.','Keep the object in place as the hand approaches.']:
+      ['Make adjacent poses visibly distinct.','Preserve identity and setting while showing the planned action.'];
+    return suggestions.map(text=>({id:intent.id+':'+text,text,movement:intent.visible}));
+  });
+  const correctionText=(picker:NonNullable<typeof keyframePicker>)=>[
+    ...picker.suggestions.map(id=>correctionIdeas.find(item=>item.id===id)?.text).filter((text):text is string=>!!text),
+    picker.custom.trim(),
+  ].filter(Boolean).join(' ');
   const shotAction=(()=>{
     if(!selectedShot||!opening||!openingRow)return;
     const exact={fingerprint:openingRow.fingerprint,candidateId:openingCurrent?.id};
@@ -880,12 +898,13 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               </button>
             </li>)}</ol>
             <div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
+              <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
               <div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
-                  {kind:'existing',id:'shot-regenerate-keyframes',label:`Regenerate Keyframes (${existingKeyframes.length})`,targets:existingKeyframes.slice(0,1),run:()=>setKeyframePicker({shotId:selectedShot.id,targets:[]})},
+                  {kind:'existing',id:'shot-regenerate-keyframes',label:`Regenerate Keyframes (${existingKeyframes.length})`,targets:existingKeyframes.slice(0,1),run:()=>setKeyframePicker({shotId:selectedShot.id,targets:[],suggestions:[],custom:''})},
                   {kind:'opening',id:'shot-regenerate-opening',label:'Regenerate Opening Frame',targets:openingRow.lifecycle.hasArtwork?[openingRow]:[],run:()=>generateShotArtwork('opening',[openingRow])},
                 ] as const).map(action=>{
                   const help=artworkHelp(action.kind,action.targets);
@@ -894,36 +913,37 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 })}
               </div>
             </div>
-            <section className="form shot-motion-review" aria-label="Motion review">
+            <section className="shot-motion-review" aria-label="Motion review">
               <h4>Motion Review</h4>
-              {!!selectedShot.motionIntents?.length&&<ul>{selectedShot.motionIntents.map(intent=><li key={intent.id}>{intent.start}–{intent.end}s · {intent.visible}</li>)}</ul>}
-              <p>{shotDecision?.motionReviewed?'Motion and continuity confirmed.':shotDecision?.approved?'Previously approved shot. Review new revisions here.':'Motion and continuity need confirmation.'}</p>
-              <ShotSimilarity states={shotVisuals} exempt={!(selectedShot.motionIntents?.length)&&!selectedShot.sequences.some(seq=>seq.method==='frames'&&(seq.poses.length>1||seq.actions?.length))}/>
-              {!nativeShot&&<small>{shotDecision?.reason??'Load native playback to confirm the current artwork and timing.'}</small>}
+              {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
+              <div className="shot-validation-rows">
+                <div><span>Artwork</span><strong>{approvedStates}/{shotStates.length} approved</strong></div>
+                <div><span>Playback</span><strong>{nativeShot?nativeMotionLabel:'Not reviewed'}</strong></div>
+                <div><span>Motion &amp; continuity</span><strong>{shotDecision?.motionReviewed?'Confirmed':'Needs confirmation'}</strong></div>
+              </div>
+              <div className="shot-motion-warnings"><ShotSimilarity states={shotVisuals} exempt={!(selectedShot.motionIntents?.length)&&!selectedShot.sequences.some(seq=>seq.method==='frames'&&(seq.poses.length>1||seq.actions?.length))}/>
+              {!nativeShot&&<small>{shotDecision?.reason??'Load native playback to review this shot.'}</small>}
+              {shotDecision?.ready&&!shotDecision.scenePlanApproved&&<small>Approve the scene’s shot plan before approving this shot.</small>}
+              {shotDecision?.ready&&!shotDecision.motionReviewed&&<small>Confirm motion and continuity before approving this shot.</small>}
+              {shotDecision?.approved&&<small>Changes to artwork or timing require a new motion review.</small>}</div>
               {nativeShot&&shotDecision?.motionBasis===nativeShot.motionReviewVersions?.[selectedShot.id]&&shotDecision?.motionBasis&&!shotDecision.motionReviewed&&<>
-                <label><input type="checkbox" checked={motionConfirmation===motionConfirmationKey} onChange={event=>setMotionConfirmation(event.target.checked?motionConfirmationKey:'')}/> I reviewed the intended movement, character and environment continuity, including any intentional still or camera-only treatment.</label>
+                <label><input type="checkbox" checked={motionConfirmation===motionConfirmationKey} onChange={event=>setMotionConfirmation(event.target.checked?motionConfirmationKey:'')}/> I reviewed the intended movement and continuity.</label>
                 <button type="button" disabled={busy||motionConfirmation!==motionConfirmationKey} onClick={()=>{setMotionConfirmation('');void act('Saving motion review','/confirm-shot-motion',{shotId:selectedShot.id,fps,basis:shotDecision.motionBasis,confirmed:true});}}>Confirm Motion &amp; Continuity</button>
               </>}
-              <div className="inline">
-                <button type="button" disabled={!!artworkHelp('existing',existingKeyframes.slice(0,1))} onClick={()=>setKeyframePicker({shotId:selectedShot.id,targets:[],correction:''})}>Request Motion Correction</button>
-                <button type="button" disabled={busy||!shotDecision?.ready||!shotDecision.scenePlanApproved||!shotDecision.motionReviewed||shotDecision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:selectedShot.id,fps,expectedVersions:{[selectedShot.id]:shotDecision?.fingerprint}})}>Approve Shot</button>
-              </div>
-              {shotDecision?.ready&&!shotDecision.scenePlanApproved&&<small>Approve the scene’s shot plan before approving this shot.</small>}
+              <button type="button" className="shot-full-action" disabled={!!artworkHelp('existing',existingKeyframes.slice(0,1))} onClick={()=>setKeyframePicker({shotId:selectedShot.id,targets:[],suggestions:[],custom:''})}>Request Motion Correction</button>
+              <button type="button" className="shot-full-action primary" title={!shotDecision?.scenePlanApproved?'Approve the scene shot plan first':!shotDecision?.ready?'Resolve shot readiness first':!shotDecision?.motionReviewed?'Confirm motion and continuity first':undefined} disabled={busy||!shotDecision?.ready||!shotDecision.scenePlanApproved||!shotDecision.motionReviewed||shotDecision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:selectedShot.id,fps,expectedVersions:{[selectedShot.id]:shotDecision?.fingerprint}})}>Approve Shot</button>
             </section>
-            {keyframePicker?.shotId===selectedShot.id&&<Popup title={keyframePicker.correction===undefined?"Select keyframes to regenerate":"Request motion correction"} onClose={()=>setKeyframePicker(undefined)}>
-              <div className="form">
-                {existingKeyframes.map(row=>{
-                  const index=shotStates.findIndex(state=>state.row===row),state=shotVisuals[index];
-                  if(!state)return null;
-                  const checked=keyframePicker.targets.includes(row.fingerprint);
-                  return <label key={row.fingerprint}><input type="checkbox" checked={checked} disabled={!!artworkHelp('existing',[row])}
-                    onChange={()=>setKeyframePicker({...keyframePicker,targets:checked?keyframePicker.targets.filter(key=>key!==row.fingerprint):[...keyframePicker.targets,row.fingerprint]})}/> {state.title} · {state.at}s</label>;
-                })}
-                {keyframePicker.correction!==undefined&&<label>What should change in these states?
-                  <textarea maxLength={600} value={keyframePicker.correction} onChange={event=>setKeyframePicker({...keyframePicker,correction:event.target.value})}/>
-                </label>}
-                <button type="button" className="primary" disabled={keyframePicker.correction!==undefined&&!keyframePicker.correction.trim()||!!artworkHelp('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)))}
-                  onClick={()=>{generateShotArtwork('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)),keyframePicker.correction);setKeyframePicker(undefined);}}>Review generation request</button>
+            {keyframePicker?.shotId===selectedShot.id&&<Popup title="Request Motion Correction" onClose={()=>setKeyframePicker(undefined)}>
+              <div className="form shot-correction-dialog">
+                {!!selectedShot.motionIntents?.length&&<section><h3>Planned movement</h3>{selectedShot.motionIntents.map(intent=><p key={intent.id}>{intent.start}–{intent.end}s · {intent.visible}</p>)}</section>}
+                <section aria-label="Affected keyframes"><h3>Affected keyframes</h3>
+                {existingKeyframes.map(row=>{const state=shotVisuals.find(item=>item.key===row.uses[0]?.sequenceId+':'+(row.uses[0]?.actionId??'')+':'+(row.uses[0]?.actionFrame??row.uses[0]?.frame));if(!state)return null;const checked=keyframePicker.targets.includes(row.fingerprint);return <label key={row.fingerprint}><input type="checkbox" checked={checked} disabled={!!artworkHelp('existing',[row])} onChange={()=>setKeyframePicker({...keyframePicker,targets:checked?keyframePicker.targets.filter(key=>key!==row.fingerprint):[...keyframePicker.targets,row.fingerprint]})}/>{state.title} · {state.at}s</label>;})}</section>
+                <section><h3>Suggested corrections</h3><p className="muted">Suggestions use the planned movement. Similarity warnings only flag images for human review.</p>
+                  {correctionIdeas.map(idea=><label key={idea.id}><input type="checkbox" checked={keyframePicker.suggestions.includes(idea.id)} onChange={()=>setKeyframePicker({...keyframePicker,suggestions:keyframePicker.suggestions.includes(idea.id)?keyframePicker.suggestions.filter(id=>id!==idea.id):[...keyframePicker.suggestions,idea.id]})}/>{idea.movement}: {idea.text}</label>)}
+                </section>
+                <label>Additional instruction (optional)<textarea maxLength={600} value={keyframePicker.custom} onChange={event=>setKeyframePicker({...keyframePicker,custom:event.target.value})}/></label>
+                <section><h3>Instructions by state</h3>{existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)).map(row=>{const state=shotVisuals.find(item=>item.key===row.uses[0]?.sequenceId+':'+(row.uses[0]?.actionId??'')+':'+(row.uses[0]?.actionFrame??row.uses[0]?.frame));return <p key={row.fingerprint}><strong>{state?.title} · {state?.at}s</strong><br/>{correctionText(keyframePicker)||'Choose a suggestion or add an instruction.'}</p>;})}</section>
+                <button type="button" className="primary" disabled={!keyframePicker.targets.length||!correctionText(keyframePicker)||!!artworkHelp('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)))} onClick={()=>{generateShotArtwork('existing',existingKeyframes.filter(row=>keyframePicker.targets.includes(row.fingerprint)),correctionText(keyframePicker));setKeyframePicker(undefined);}}>Confirm &amp; Regenerate</button>
               </div>
             </Popup>}
           </div>
