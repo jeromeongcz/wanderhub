@@ -101,7 +101,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
           <div className="inline">
             {canApprove&&!owner&&<button className="primary" type="button" disabled={busy||!!work} onClick={()=>void act('Approving reference','/asset-list/'+r.id+'/approve',{resultId:c.id})}>Approve this reference</button>}
           </div>
-          <AiAssessment saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
+          <AiAssessment ownDialog saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
             item={{key:'reference:'+current.id,kind:'reference',name:r.name,resultId:c.id,requirementId:r.id,asked:{direction:r.description??'',prompt:c.meta.positive??'',negative:c.meta.negative??''}}}
             inspector={(suggestion,done)=><ReferenceInspectDialog projectId={projectId} requirementIds={[r.id]} corrections={{[r.id]:suggestion}} onCancel={done}
               onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>
@@ -120,7 +120,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
         <ArtworkThumbnail className={mainImage.alpha?'checker':''} frame={{key:mainImage.id,src:media(mainImage.id),title:current.name+' · '+mainImage.label,note:mainImage.label,alpha:mainImage.alpha}}/>
         <figcaption><span className={'pill '+mainImage.tone}>{mainImage.label}</span></figcaption>
       </figure>:<p className="muted reference-no-image">No image yet.</p>}
-      {current.chosen_asset_id&&<AiAssessment saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
+      {current.chosen_asset_id&&<AiAssessment ownDialog saved={saved} busy={reviewBusy||!!work} generateBusy={generateBusy||!!work||queuedPictures.has(r.id)}
         item={{key:'reference:'+current.id,kind:'reference',name:r.name,resultId:current.chosen_asset_id,requirementId:r.id,asked:{direction:current.description??'',prompt:approvedMeta?.positive??'',negative:approvedMeta?.negative??''}}}
         inspector={(suggestion,done)=><ReferenceInspectDialog projectId={projectId} requirementIds={[current.id]} corrections={{[current.id]:suggestion}} onCancel={done}
           onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>}
