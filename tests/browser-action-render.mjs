@@ -58,7 +58,7 @@ test('action-only stair poses survive real UI scrubbing and native HyperFrames e
   const created=await f.post('/projects',{title:'Stair contact fixture',kind:'Folklore',format:'9:16',premise:'A fictional traveler descends three steps.'}),id=created.body.id;
   const base='/projects/'+id;
   const post=async(path,body,status=200)=>{const r=await f.post(base+path,body);assert.equal(r.status,status,JSON.stringify(r.body));return r.body;};
-  const cfg=await post('/creative/config',{version:0,config:{...configDefault,duration:3,quality:'Draft',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
+  const cfg=await post('/creative/config',{version:0,config:{...configDefault,generation:{...configDefault.generation,characterConsistency:false,environmentConsistency:false},duration:3,quality:'Draft',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
   const saved=await post('/creative/draft',{version:cfg.version,draft:p});
   await post('/creative/approve',{version:saved.version,continue:true});
   const scope=(await f.get(base+'/sequences')).body;

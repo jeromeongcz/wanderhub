@@ -20,10 +20,10 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     await card.getByRole('button',{name:'Generate missing artwork',exact:true}).waitFor();
     // Scene Production opens on the first unfinished shot (CR-011): the label names keyframes until All shots is chosen.
     assert.match(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).innerText(),/Generate Missing Keyframes \(\d+\)/);
-    await panel.getByLabel('Shot',{exact:true}).selectOption('');
+    await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     assert.match(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).innerText(),/Generate All Missing Artwork \(\d+\)/);
     assert.match(await panel.getByRole('button',{name:/^Generate All Artwork \(\d+\)$/}).innerText(),/Generate All Artwork \(\d+\)/);
-    await panel.getByLabel('Shot',{exact:true}).selectOption(setup.shot.id);
+    await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
     assert.match(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).innerText(),/Generate Missing Keyframes \(\d+\)/);
     await panel.getByRole('button',{name:/^Generate All Keyframes \(\d+\)$/}).click();
     const dialog=page.getByRole('dialog');

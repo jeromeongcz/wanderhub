@@ -22,9 +22,10 @@ test('exact wording is placed, saved as a new version and edited again',async t=
   shot.seconds=3;shot.camera='Static';shot.motions=[];shot.dialogue=[];shot.motionIntents=[];
   shot.sequences=[{...newSequence(3),id:'phone-message',fullFrame:true,subjectId:'cedar-forest',name:'Phone message',description:'A message on a phone',method:'static',frameHint:1,
     stateDirections:[{state:staticVisualState,change:'subtle',preserve:'',visibleText:wording}]}];
+  shot.objectIds=[];
   const {body:{id}}=await f.post('/projects',{title:'Lettering',kind:'Folklore',format:'16:9',premise:draft.logline}),base='/projects/'+id;
   const post=async(path,body)=>{const r=await f.post(base+path,body);assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
-  const cfg=await post('/creative/config',{version:0,config:{...configDefault,duration:3,quality:'Draft',generation:{characterConsistency:false,environmentConsistency:false},details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
+  const cfg=await post('/creative/config',{version:0,config:{...configDefault,generation:{...configDefault.generation,characterConsistency:false,environmentConsistency:false},duration:3,quality:'Draft',generation:{characterConsistency:false,environmentConsistency:false},details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
   const saved=await post('/creative/draft',{version:cfg.version,draft});
   await post('/creative/approve',{version:saved.version,continue:true});
   const rows=async()=>(await f.get(base+'/sequences')).body.assets;

@@ -69,7 +69,7 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[aria-label="Preview position"]')?.value)-1.25)<.02);
   await panel.getByRole('checkbox',{name:/Override automatic camera movement/}).check();
   await panel.getByLabel('Pan (% width)',{exact:true}).fill('-8');
-  await panel.getByLabel('Camera easing',{exact:true}).selectOption('linear');
+  await panel.getByRole('combobox',{name:'Camera easing'}).selectOption('linear');
   await panel.getByRole('button',{name:'Save motion adjustment',exact:true}).click();
   await until(async()=>(await f.get(setup.scope)).body.adjustments[setup.camera]?.camera?.pan===-.08);
   await panel.getByRole('button',{name:'Audio & Effects',exact:true}).click();
@@ -89,7 +89,7 @@ test('mobile reference headings stay readable and production dock stays compact 
   const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const sheet=await f.get(setup.scope);
   assert.equal(sheet.status,200,JSON.stringify(sheet.body));
-  const reference=sheet.body.references.find(r=>r.kind==='environment');
+  const reference=sheet.body.references.find(r=>r.kind==='background');
   assert.ok(reference,'fixture must contain an environment reference');
   const request={scope:'selected',requirementIds:[reference.id],count:1,confirm:true};
   const first=await generateReferences(f,setup.id,request);
