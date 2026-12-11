@@ -493,7 +493,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&reviewRoute)return reply(res,200,url.searchParams.has('saved')?artworkReview.reviews(reviewRoute[1]):artworkReview.list(reviewRoute[1]));
     if(method==='POST'&&reviewRoute)return reply(res,202,artworkReview.start(reviewRoute[1],await jsonBody(req,4_000)));
     const planningBudget=idRoute('projects','/sequences/planning-budget').exec(p);
-    if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1]));
+    if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
     if(method==='POST'&&seqRoute)return reply(res,202,await sequences.generate(seqRoute[1],await jsonBody(req,1_100_000)));

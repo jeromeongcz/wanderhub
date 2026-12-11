@@ -1,7 +1,7 @@
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
-import {confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
+import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults} from './scoped-repair.mjs';
@@ -854,7 +854,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(sourcesMode&&c.config.details&&c.config.details.research!=='automatic')throw error(400,'Choose automatic source suggestions in the production brief.');
     if(sourcesMode&&(body.target||body.scene!=null))throw error(400,'Choose one creative operation.');
     const repair=repairShotIds!==null?scopedRepair(c.draft,repairShotIds,priorRepairRejections,c.config):null;
-    const target=repair??(body.target?targetedRefinement(body.target,c.draft??{scenes:[],characters:[],environments:[],props:[]},c.config):null);
+    const target=repair??(body.target?(plannedShotRefinement(body.target,c.draft??{scenes:[]},p,c.config,id)??targetedRefinement(body.target,c.draft??{scenes:[],characters:[],environments:[],props:[]},c.config)):null);
     const scene=sourcesMode||target?null:body.scene??null;
     if(scene!==null&&(!Number.isSafeInteger(scene)||scene<0||!c.draft?.scenes[scene]))throw error(400,'Choose a scene to refine.');
     if(scene!==null)validatePlan(c.draft,c.config,p.kind,false,validation(id));
@@ -893,7 +893,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!stage&&!repair&&!sourcesMode&&cached&&body.force!==true){
       const raw=parse(cached.result);
       if(!target&&scene===null)validateBeforeNormalization(raw,c.config);
-      const draft=retainStaging(c.draft,target?guardVisual(c.draft,target.apply(raw),true):scene===null?guardVisual(c.draft,validatePlan(raw,c.config,p.kind,true,validation(id,{requireSequences})),true):validateScene(raw,c.draft,scene,c.config,p.kind));
+      const draft=retainStaging(c.draft,target?guardVisual(c.draft,target.apply(raw,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(raw,c.config,p.kind,true,validation(id,{requireSequences})),true):validateScene(raw,c.draft,scene,c.config,p.kind));
       tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return {cached:true};
     }
     const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
@@ -961,7 +961,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
             run('UPDATE creative_job_inputs SET spec=?,fingerprint=? WHERE job_id=?',stringify({version:current.version,context:hash(projectContext(project,seriesContext(project))),stage:'scene-shots',sceneId}),fingerprint,job);
             update('Planning scene '+(index+1)+' of '+batchIds.length+' · '+selected.title);
-            const answer=await request(input,scenePlanningSchema(current.draft,selected));
+            const answer=await request(input,scenePlanningSchema(current.draft,selected,current.config));
             controller.signal.throwIfAborted();
             received=answer.result;
             totalUsage=index===0?answer.usage??null:sumUsage(totalUsage,answer.usage);
@@ -978,7 +978,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           return;
         }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
-          await request(prompt,stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
@@ -1031,7 +1031,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         const partial=!!rawPlan&&rawPlan.schemaVersion===undefined;
         const recoveredPlanGaps=!!rawPlan&&Array.isArray(rawPlan.scenes)&&rawPlan.scenes.some(s=>
           !Number.isSafeInteger(s?.seconds)||s.seconds<1||!Array.isArray(s?.production?.shots)||s.production.shots.length===0);
-        const draft=stage?compileStage(parsed,c,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
+        const draft=stage?compileStage(parsed,c,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).

@@ -6,7 +6,7 @@ export const motionPlanningOptions={
   {value:'detailed',label:'Detailed',description:'Add meaningful intermediate poses where needed for readability. More states cost more and do not guarantee smoother animation.'},
  ],
  stateMode:[
-  {value:'adaptive',label:'Adaptive — Recommended',description:'Ask the planner to consider action, duration, framing, simultaneous movement and the existing image budget. Automatic state-count recommendations are not available yet.'},
+  {value:'adaptive',label:'Adaptive — Recommended',description:'Ask the planner to consider action, duration, framing, simultaneous movement and the existing image budget. Uses advisory action-aware state guidance; review the proposed movement phases and states before approval.'},
   {value:'ai',label:'AI decides',description:'Let the AI propose visual states freely, subject to technical validation and motion review.'},
   {value:'manual',label:'Manual',description:'Leave visual-state decisions to the user in Scene & Shot Planning. Technical validation and required-movement review still apply.'},
  ],

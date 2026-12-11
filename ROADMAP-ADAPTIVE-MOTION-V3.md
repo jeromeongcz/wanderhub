@@ -4,7 +4,7 @@ Repository: `jeromeongcz/wanderhub`. Target: Mac mini M1, 16 GB unified memory.
 
 ## Authorization and current status
 
-Phase 0 audit and Phase 1 settings completed for review. The user explicitly authorized Phase 2: the shared advisory recommendation policy on `feature/adaptive-motion-policy`. See [policy and verification](docs/ADAPTIVE-MOTION-V3-POLICY.md). It does not yet change generation or approval behavior; Phase 3 integration remains unauthorized. Stop at the Phase 2 PR; no merge or live generation authorized.
+Phases 0–2 completed for review. The user explicitly authorized Phase 3 scene-planning integration on `feature/adaptive-motion-scene-planning`. See [implementation and evidence](docs/ADAPTIVE-MOTION-V3-SCENE-PLANNING.md). The shared policy now guides configured planning/refinement/repair and has a local review readout. Stop at the Phase 3 PR; no Phase 4, merge or live generation is authorized.
 
 Baseline: `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`. Findings, capability matrix, proposed schema, existing mechanisms, known failures and verification: [Phase 0 report](docs/ADAPTIVE-MOTION-V3-BASELINE.md).
 
@@ -15,7 +15,7 @@ Baseline: `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`. Findings, capability matri
 | 0 | `feature/adaptive-motion-baseline` | Source/settings/capability audit; regression fixtures; additive proposal | Audit and fixtures complete; review pending |
 | 1 | `feature/adaptive-motion-settings` | Optional persistent detail/planning/facial/multi-character preferences; correct quality wording; consistent request context | Implemented; review pending |
 | 2 | `feature/adaptive-motion-policy` | Explainable shared action/duration/framing/budget recommendations and movement phases; advisory ranges | Implemented; review pending |
-| 3 | `feature/adaptive-motion-scene-planning` | Staged planner integration, meaningful subject-specific states, approved speech/timing preservation | Not started |
+| 3 | `feature/adaptive-motion-scene-planning` | Staged planner integration, meaningful subject-specific states, approved speech/timing preservation | Implemented; review pending |
 | 4 | `feature/adaptive-motion-coverage` | Separate technical validity, planned adequacy and artistic verification; extend existing validator | Not started |
 | 5 | `feature/adaptive-motion-review` | Reviewable targeted state expansion; preserve IDs/artwork; explicit acceptance | Not started |
 | 6 | `feature/adaptive-motion-dialogue` | Subject-matched speech/facial/concurrent-action planning within verified renderer capabilities | Not started |
