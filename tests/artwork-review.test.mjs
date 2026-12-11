@@ -99,6 +99,12 @@ test('an older reference candidate can be reviewed on its own, as the screen sho
   assert.equal(h.sent.length,1);
 });
 
+test('a card that shares another identity is reviewed under its owner, so its own key is refused',async t=>{
+  const h=await harness(t,{answer:()=>usable});
+  h.world.requirements.push({id:'r2',project_id:h.project,kind:'object',name:'Bell twin',description:'A blue bell',identityRevision:'v1',chosen_asset_id:'ref',referenceStatus:'approved',referenceStale:false,identity_source:'r1'});
+  assert.throws(()=>h.start({scope:'one',key:'reference:r2',resultId:'ref'}),/no longer here/);
+});
+
 test('unreadable answers are not saved, and three in a row stop the run',async t=>{
   assert.equal(readReview('{"verdict":"maybe","reasons":[]}'),null);
   assert.equal(readReview({...redo,suggestedPrompt:''}),null);
