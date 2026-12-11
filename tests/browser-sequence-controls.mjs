@@ -395,13 +395,20 @@ test('the first history click adds earlier images while full-frame production hi
     assert.equal(await saved.count(),8);
     await assets.getByRole('button',{name:'Approved',exact:true}).click();
     const card=assets.getByRole('article',{name:/Approved/});
-    await card.getByRole('button',{name:'Load earlier versions',exact:true}).click();
-    // Earlier versions open in a popup: choose what to load, then load it.
-    const picker=page.getByRole('dialog',{name:'Load earlier versions',exact:true});
-    await picker.getByRole('button',{name:/^Load selected/}).click();
-    await saved.nth(10).waitFor();
-    assert.equal(await saved.count(),11);
-    assert.equal(await assets.getByRole('button',{name:'Load earlier versions',exact:true}).count(),0);
+    assert.equal(await assets.getByRole('button',{name:/^Load earlier/}).count(),0);
+    await card.getByRole('button',{name:'Version history',exact:true}).click();
+    // The history opens like a reference's: every saved version, with the one in use marked.
+    const historyPopup=page.getByRole('dialog',{name:/version history$/});
+    await historyPopup.locator('.version-item').nth(8).waitFor();
+    await historyPopup.getByText('Currently used in the shot.').waitFor();
+    const older=historyPopup.getByRole('button',{name:'Show older versions',exact:true});
+    if(await older.count())await older.click();
+    await historyPopup.locator('.version-item').nth(10).waitFor();
+    assert.equal(await historyPopup.locator('.version-item').count(),11);
+    assert.equal(await saved.count(),1,'looking at the history does not change the filtered gallery');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=390);
+    await historyPopup.getByRole('button',{name:'Close'}).first().click();
+    await historyPopup.waitFor({state:'hidden'});
     assert.equal(await assets.getByRole('button',{name:'Erase background'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine cutout'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine selected cutouts'}).count(),0);
