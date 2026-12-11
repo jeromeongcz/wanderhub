@@ -63,15 +63,23 @@ for(const fps of [24,30]){
       const before=at>0?[difference(preview,await exportFrame(file,at-step))]:[];
       const after=[difference(preview,await exportFrame(file,at+step))];
       const far=await exportFrame(file,at<=9?at+2:at-2);
-      rows.push({at,matched:difference(preview,same),neighbours:[...before,...after],far:difference(preview,far),preview});
+      rows.push({at,exported:same,matched:difference(preview,same),neighbours:[...before,...after],far:difference(preview,far),preview});
     }
     assert.deepEqual(errors,[]);
     const distinct=new Set(rows.map(r=>r.preview.join(','))).size;
     assert.ok(distinct>=5,`the preview shows at least five different pictures (saw ${distinct})`);
     console.log("PARITY",fps,JSON.stringify(rows.map(r=>[r.at,+r.matched.toFixed(2),+r.far.toFixed(2)])));
+    // How the two differ, to tell a colour conversion (an offset or a scale) from a different picture (a large residual).
+    const pattern=rows.map(r=>{
+      const x=r.preview,y=r.exported,n=x.length,mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
+      const scale=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/(x.reduce((s,v)=>s+(v-mx)**2,0)||1),offset=my-scale*mx;
+      const residual=y.reduce((s,v,i)=>s+Math.abs(v-(scale*x[i]+offset)),0)/n;
+      return [r.at,'previewMean',+mx.toFixed(1),'exportMean',+my.toFixed(1),'scale',+scale.toFixed(3),'offset',+offset.toFixed(1),'residual',+residual.toFixed(2)].join(' ');
+    });
+    console.log('PARITY-PATTERN',fps,JSON.stringify(pattern.slice(0,3)));
     for(const r of rows){
       // The same picture: the floor of this comparison is about 2.7 (colour conversion and scaling), so 4 leaves a margin.
-      assert.ok(r.matched<=4,`at ${r.at}s the preview differs from the export by ${r.matched.toFixed(2)} (greyscale mean, 0–255); all samples [time, difference]: ${JSON.stringify(rows.map(x=>[x.at,+x.matched.toFixed(2)]))}`);
+      assert.ok(r.matched<=4,`at ${r.at}s the preview differs from the export by ${r.matched.toFixed(2)} (greyscale mean, 0–255); all samples [time, difference]: ${JSON.stringify(rows.map(x=>[x.at,+x.matched.toFixed(2)]))}; pattern: ${pattern[0]}`);
       // A different picture: two seconds away is clearly further than the same frame.
       assert.ok(r.far>=r.matched+.5,`at ${r.at}s the preview is no more different from a frame two seconds away (${r.far.toFixed(2)}) than from the export (${r.matched.toFixed(2)})`);
     }

@@ -35,7 +35,9 @@ export function protectStyle(positive:string,negative:string,styleName:string,{e
   if(stale.length){
     const drop=new Set(stale.flatMap(s=>[s.name.toLowerCase(),...phrases(s.positive)]).filter(x=>!phrases(style.positive).includes(x)));
     pieces=pieces.filter(p=>!drop.has(key(p.text))&&!stale.some(s=>key(p.text).startsWith('rendering style: '+s.name.toLowerCase())));
-    const old=new Set(stale.flatMap(s=>phrases(s.negative)).filter(x=>!phrases(style.negative).includes(x)));
+    // Photographic styles also had the compilers exclude drawn looks; those exclusions leave with them.
+    const drawn=stale.some(s=>resolveRenderingStyle(s.name)!.photographic)&&!style.photographic?['anime','manga','cartoon rendering']:[];
+    const old=new Set([...stale.flatMap(s=>phrases(s.negative)),...drawn].filter(x=>!phrases(style.negative).includes(x)));
     unwanted=unwanted.filter(p=>!old.has(key(p.text)));
     notes.push('Wording from the '+stale.map(s=>s.name).join(', ')+' style was removed. This project uses '+style.name+'.');
   }

@@ -197,3 +197,36 @@ for(const width of [1280,390])test('the recipe and the evidence are readable whe
   await confirm.getByText('Exact positive prompt sent').waitFor();
   await fits(confirm);
 });
+
+for(const width of [1280,390])test('Regenerate all and Update outdated act on exactly their references at '+width+'px',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  const [row]=(await f.get(setup.scope)).body.references,base='/projects/'+setup.id;
+  const finished=count=>until(async()=>mock.state.submissions===count&&!(await f.state()).jobs.some(j=>j.state==='running'),'generation did not finish',30000);
+  const first=await f.post(base+'/imagegen/plan',{scope:'selected',requirementIds:[row.id]});
+  await f.post(base+'/imagegen/batch',{inspectionId:first.body.inspectionId,confirm:true});await finished(1);
+  const draft=(await f.state()).imagegen.results[0];
+  assert.equal((await f.post('/asset-list/'+row.id+'/approve',{resultId:draft.id})).status,200);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  // Starting opens the prompt check; nothing is generated until it is confirmed there.
+  const start=async()=>{await panel.getByRole('region',{name:'Confirm reference batch'}).getByRole('button',{name:'Start 1 reference image'}).click();
+    await page.getByRole('dialog',{name:'Check reference prompts'}).getByRole('button',{name:'Confirm generation'}).click();};
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:/^Regenerate all required references \(1\)$/}).click();await start();await finished(2);
+
+  const plan=async()=>(await f.state()).creative[setup.id];
+  assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
+  const current=await plan();
+  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:'Watercolor'}})).status,200);
+  assert.equal((await f.post(base+'/creative/approve',{version:(await plan()).version,continue:true})).status,200);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByText('More actions',{exact:true}).click();
+  await panel.getByRole('button',{name:'Update outdated references (1)'}).click();await start();await finished(3);
+  assert.match([...mock.state.jobs.values()].at(-1).workflow[2].inputs.text,/watercolor/i);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width);
+});
