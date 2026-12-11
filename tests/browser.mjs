@@ -101,14 +101,20 @@ try {
   failSecondSceneOnce=true;
   await allScenes.click();
   await page.getByRole('dialog',{name:/Generate all scenes & shots/}).getByRole('button',{name:'Yes, use AI'}).click();
-  const failed=await page.waitForFunction(async()=>{
+  // waitForFunction treats an async predicate's promise as truthy, so poll the state here instead.
+  const failedState=async()=>page.evaluate(async()=>{
     const state=await (await fetch('/api/state')).json();
     const job=state.jobs.find(j=>j.process==='scene-shots'&&j.state==='failed');
     if(!job)return false;
     const creative=state.creative[job.project_id];
     return {job,creative};
   });
-  const {job,creative}=await failed.jsonValue();
+  let failed;
+  for(const deadline=Date.now()+30000;!(failed=await failedState());){
+    assert.ok(Date.now()<deadline,'the batch did not fail in time');
+    await page.waitForTimeout(100);
+  }
+  const {job,creative}=failed;
   const receiptDb=new DatabaseSync(join(dir,'wanderer.sqlite'),{readOnly:true});
   try{
     const receipts=receiptDb.prepare('SELECT ordinal,result,spec,prompt_hash,schema_hash,result_meta FROM creative_response_receipts WHERE job_id=? ORDER BY ordinal').all(job.id);
@@ -239,11 +245,18 @@ try {
     const response=await fetch(url+'/api'+path,body===undefined?undefined:{method:'POST',headers:{'content-type':'application/json','x-wanderer':'1'},body:JSON.stringify(body)});
     const value=await response.json();assert.ok(response.ok,JSON.stringify(value));return value;
   };
+  // A first save clears visual approvals, so approve the saved specifications and save again, as the UI does.
+  const saveApproved=async(projectId,draft)=>{
+    const base='/projects/'+projectId+'/creative/';
+    const first=await request(base+'draft',{version:(await request('/state')).creative[projectId].version,draft});
+    const reviewed=first.draft;
+    for(const spec of [reviewed.artDirection,...reviewed.characters.map(c=>c.identity),...reviewed.environments.map(e=>e.identity),...(reviewed.props??[])])if(spec)spec.approved=true;
+    return request(base+'draft',{version:first.version,draft:reviewed});
+  };
   const state=await request('/state');
   const config=structuredClone(Object.values(state.creative).find(c=>c.approved).config);
   // A warnings-only full-frame project must reveal proposals without a manual rescan.
   const warningProject=await request('/projects',{title:'Warning-only motion repair',kind:'Folklore',format:'16:9',premise:draft.logline,config});
-  const warningBase='/projects/'+warningProject.id+'/creative/';
   const warningDraft=structuredClone(recovered.draft);
   delete warningDraft.stagedPlanning;
   warningDraft.title='Warning-only motion repair';
@@ -257,7 +270,7 @@ try {
     const q=s.production.shots[0],seq=q.sequences.find(x=>x.fullFrame);
     q.motionIntents=[{id:'intent-'+q.id,subjectId:envId,type:'environment-motion',visible:'The branches sway in the wind',start:0,end:10,evidence:'Forest movement',importance:'required',actionIds:[],sequenceIds:[seq.id],coverage:'unresolved',reason:''}];
   }
-  const savedWarning=await request(warningBase+'draft',{version:(await request('/state')).creative[warningProject.id].version,draft:warningDraft});
+  const savedWarning=await saveApproved(warningProject.id,warningDraft);
   await page.goto(url+'#project='+warningProject.id);await page.reload();
   await page.getByRole('tab',{name:/Review & Approval/}).click();
   const motionPanel=page.getByRole('region',{name:'Motion planning review'});
@@ -319,14 +332,13 @@ try {
   assert.deepEqual(crashes,[]);
   // Missing-movement warning opens only the AI confirmation directly from Review.
   const missingProject=await request('/projects',{title:'Missing movement dialog fixture',kind:'Folklore',format:'16:9',premise:draft.logline,config});
-  const missingBase='/projects/'+missingProject.id+'/creative/';
   const missingDraft=structuredClone(recovered.draft);
   delete missingDraft.stagedPlanning;
   missingDraft.title='Missing movement dialog fixture';
   const missingShot=missingDraft.scenes[0].production.shots[0];
   missingShot.title='Doors shut';
   missingShot.motionIntents=[];
-  const missingSaved=await request(missingBase+'draft',{version:(await request('/state')).creative[missingProject.id].version,draft:missingDraft});
+  const missingSaved=await saveApproved(missingProject.id,missingDraft);
   await page.goto(url+'#project='+missingProject.id);await page.reload();
   await page.getByRole('tab',{name:/Review & Approval/}).click();
   const missingRow=page.getByRole('region',{name:'Scene review: The Entrance',exact:true});
@@ -356,10 +368,9 @@ try {
   // An empty provider response is not a successful proposal. Inspect it
   // without opening an AI confirmation or incrementing provider requests.
   const emptyProject=await request('/projects',{title:'Empty replacement fixture',kind:'Folklore',format:'16:9',premise:draft.logline,config});
-  const emptyBase='/projects/'+emptyProject.id+'/creative/';
   const emptyDraft=structuredClone(missingDraft);emptyDraft.title='Empty replacement fixture';
   emptyDraft.scenes[0].production.shots[0].title='Doors shut — empty fixture';
-  const emptySaved=await request(emptyBase+'draft',{version:(await request('/state')).creative[emptyProject.id].version,draft:emptyDraft});
+  const emptySaved=await saveApproved(emptyProject.id,emptyDraft);
   await page.goto(url+'#project='+emptyProject.id);await page.reload();
   await page.getByRole('tab',{name:/Review & Approval/}).click();
   const emptyRow=page.getByRole('region',{name:'Scene review: The Entrance',exact:true});
@@ -381,15 +392,13 @@ try {
   await retry.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(providerRequests,6,'cancelling retry never calls the provider');
   const repairProject=await request('/projects',{title:'Mobile timing repair fixture',kind:'Folklore',format:'9:16',premise:draft.logline,config});
-  const repairBase='/projects/'+repairProject.id+'/creative/';
-  const repairVersion=(await request('/state')).creative[repairProject.id].version;
   const repairDraft=structuredClone(draft);
   repairDraft.title='Mobile timing repair fixture';
   for(const scene of repairDraft.scenes){
     const q=scene.production.shots[0];
     Object.assign(q.sequences[0],{kind:'background',fullFrame:true,method:'frames',frameHint:2,poses:['0s - Forest is still',q.seconds+'s - Leaves move']});
   }
-  const initialRepair=await request(repairBase+'draft',{version:repairVersion,draft:repairDraft});
+  const initialRepair=await saveApproved(repairProject.id,repairDraft);
   await mobile.goto(url+'#project='+repairProject.id);await mobile.reload();
   await mobile.getByRole('tab',{name:/Scene & Shot Planning/}).click();
   await mobile.locator('[aria-label="Full-frame visual progression"]:visible').getByRole('textbox',{name:/^Visual state 1/}).waitFor();
