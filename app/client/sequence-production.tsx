@@ -659,7 +659,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           {referenceGate&&<p role="status" className="reference-gate-message"><CircleAlert size={16} aria-hidden="true"/> {referenceGateReason}</p>}
           <p className="muted">Batch covers {referenceStage?(showAllReferences||!scene?'all project references':planning?.scenes.find(s=>s.id===scene)?.title??'the selected scene'):scopeTitle}.</p>
           <p className="reference-counts">All references: {allCounts.missing} missing · {allCounts.drafts} to review · {allCounts.outdated} outdated · {allCounts.approved} approved</p>
-          <button type="button" className="reference-generate-all" disabled={queueBusy||!allCounts.missing} onClick={()=>askBatch('missing','required')}>{allCounts.missing?`Generate all ${allCounts.missing} missing references`:'Generate all missing references (none missing)'}</button>
           {!allCounts.missing&&<p role="status">No missing references.{allCounts.drafts>0?` Approve the ${allCounts.drafts} ${allCounts.drafts===1?'draft':'drafts'} next.`:''}</p>}
           {!allCounts.missing&&!!allCounts.drafts&&<button type="button" onClick={showDraftCards}>Review drafts ({allCounts.drafts})</button>}
           <div className="reference-scope" role="group" aria-label="Reference scope">
