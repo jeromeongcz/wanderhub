@@ -97,10 +97,19 @@ export function createArtworkReview({store,media,creative,sequences,requirements
     return row?{...JSON.parse(row.detail??'null'),verdict:row.verdict,reasons:JSON.parse(row.reasons),prompt:row.prompt,negative:row.negative,route:JSON.parse(row.route),created:row.created,outdated:row.basis!==target.basis}:null;
   }
 
-  /** Saved frame verdicts for every version, without reading the whole sequence sheet. A new direction means a new subject, so none are outdated. */
+  /** Saved picture verdicts for every version. Frame direction is versioned by fingerprint;
+   * reference reviews compare their saved identity basis so changed identities are marked outdated. */
   function reviews(projectId){
-    return {route:creative.reviewRoute(),reviews:all("SELECT subject,result_id,basis FROM artwork_reviews WHERE project_id=? AND subject LIKE 'frame:%'",projectId)
-      .map(row=>({key:row.subject,resultId:row.result_id,review:saved(projectId,{key:row.subject,resultId:row.result_id,basis:row.basis})}))};
+    const references=requirements.list().filter(r=>r.project_id===projectId);
+    const draft=JSON.parse(get('SELECT draft FROM creative_plans WHERE project_id=?',projectId)?.draft??'null');
+    const appearance=r=>{
+      const rows=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
+      const entry=rows?.find(x=>x.name.toLowerCase()===r.name.toLowerCase());
+      return (entry?.identity??entry)?.fields??{};
+    };
+    const referenceBases=new Map(references.map(r=>['reference:'+r.id,hash([r.name,r.description,r.identityRevision,appearance(r)])]));
+    return {route:creative.reviewRoute(),reviews:all('SELECT subject,result_id,basis FROM artwork_reviews WHERE project_id=?',projectId)
+      .map(row=>({key:row.subject,resultId:row.result_id,review:saved(projectId,{key:row.subject,resultId:row.result_id,basis:referenceBases.get(row.subject)??row.basis})}))};
   }
 
   function list(projectId){

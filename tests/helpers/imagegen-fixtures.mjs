@@ -97,15 +97,15 @@ export async function mockComfy({checkpoints=['sd_xl_base_1.0.safetensors','anim
     close:async()=>{for(const s of state.allSockets)s.destroy();server.closeAllConnections();await new Promise(ok=>server.close(ok));}};
 }
 
-export async function app(t,{mock,dir:given,clientOptions={}}={}){
+export async function app(t,{mock,dir:given,clientOptions={},creativeAdapters}={}){
   const dir=given??await mkdtemp(join(tmpdir(),'wanderer-imagegen-'));
-  let server=await start({port:0,dir,imagegenClient:{pollMs:30,...clientOptions}});
+  let server=await start({port:0,dir,imagegenClient:{pollMs:30,...clientOptions},creativeAdapters});
   const api=()=>`http://127.0.0.1:${server.port}/api`;
   t.after(async()=>{await server?.close();if(!given)await rm(dir,{recursive:true,force:true});});
   const post=async(path,body)=>{const r=await fetch(api()+path,{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body??{})});return {status:r.status,body:await r.json()};};
   const state=()=>fetch(api()+'/state').then(r=>r.json());
   const f={dir,post,state,url:()=>api().slice(0,-4),file:path=>fetch(api()+path).then(async r=>{assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());}),get:path=>fetch(api()+path).then(async r=>({status:r.status,body:await r.json()})),
-    stop:async()=>{await server.close();server=null;},restart:async()=>{server=await start({port:0,dir,imagegenClient:{pollMs:30,...clientOptions}});}};
+    stop:async()=>{await server.close();server=null;},restart:async()=>{server=await start({port:0,dir,imagegenClient:{pollMs:30,...clientOptions},creativeAdapters});}};
   if(mock)await post('/imagegen/settings',{url:mock.url});
   return f;
 }

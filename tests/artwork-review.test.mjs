@@ -79,6 +79,16 @@ test('an older saved version can be reviewed on its own and is listed with the o
   assert.equal(h.sent.length,1);
 });
 
+test('the saved-review response includes reference results for reference candidate cards',async t=>{
+  const h=await harness(t,{answer:()=>usable});
+  await h.finished(h.start({scope:'one',key:'reference:r1'}).id);
+  const saved=h.review.reviews(h.project).reviews.find(r=>r.key==='reference:r1'&&r.resultId==='ref');
+  assert.equal(saved?.review.verdict,'usable');
+  assert.equal(saved?.review.summary,'It matches.');
+  h.world.description='A different blue bell';
+  assert.equal(h.review.reviews(h.project).reviews.find(r=>r.key==='reference:r1'&&r.resultId==='ref')?.review.outdated,true);
+});
+
 test('unreadable answers are not saved, and three in a row stop the run',async t=>{
   assert.equal(readReview('{"verdict":"maybe","reasons":[]}'),null);
   assert.equal(readReview({...redo,suggestedPrompt:''}),null);

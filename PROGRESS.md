@@ -1,3 +1,9 @@
+## Reference AI review result display — December 11, 2026
+
+- The saved review endpoint returned shot-frame reviews only, while reference candidate cards read from that same endpoint. A completed reference review could therefore appear in job history as usable while its draft card still said “Not reviewed.” Saved results now include reference versions and mark them outdated when the saved identity basis has changed.
+- Reference draft review cards now place the artwork beside its controls on desktop and stack them on phones. A saved review summary and a direct “View review details” action appear with the verdict.
+- Typecheck and production build passed. Artwork review unit tests passed (8/8). Chrome verified a simulated reference generation and AI review, visible saved verdict/details, and the responsive layout (3/3 browser checks, desktop and mobile). No live AI or image generation was used.
+
 ## Removed duplicate missing-reference action (2026-12-11)
 
 - Removed the wide “Generate all missing references” button, which duplicated the required-reference button below it. The scoped Generate missing and Regenerate actions remain side by side.
