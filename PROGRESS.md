@@ -1,3 +1,12 @@
+## Adaptive Motion & Visual State Planning V3 — Phase 1 (2026-12-11)
+
+- Explicitly authorized Phase 1 only. Dedicated `feature/adaptive-motion-settings` includes the unmerged Phase 0 audit commit atop latest main `05aa796`; no merge performed.
+- Added optional versioned Motion & Animation settings in Research & Ideas: detail, planning mode, facial and multi-character priority. Shared definitions drive UI choices, strict server validation and request guidance. Existing projects remain opt-in; advanced text is retained with explicit precedence.
+- Wired relevant scene/full-plan/shot/action/repair requests and repair estimates. Script-only/identity-only prompts and existing approved script/scene receipts remain unchanged. Revision checks and legacy request compatibility remain protected.
+- Corrected misleading image-quality count-cap help. Added read-only saved-budget inspection using the existing planner/reference/reuse/timing paths before plan approval; execution remains approval-gated. No new budget or generation engine.
+- Verification: 120 focused tests passed; two desktop/mobile browser tests passed (1440/390 px), including saved selection/reload, disabling, exact budget counts and no horizontal overflow. Typecheck, production build and diff checks passed. Existing bundle advisory remains.
+- [Full report and limitations](docs/ADAPTIVE-MOTION-V3-SETTINGS.md). Adaptive is request guidance in this phase; deterministic state recommendations and adequacy diagnostics remain Phase 2+. No live provider/image generation, media regeneration, native render, user-data change, or M1/artistic claim. Stop for phase review; no merge or further implementation authorized.
+
 ## Adaptive Motion & Visual State Planning V3 — Phase 0 (2026-12-11)
 
 - Baseline: latest fetched `jeromeongcz/wanderhub` main `05aa796b8c3a44e585fd4c4e88e53f483c276b6f`; clean initial branch/worktree, dedicated `feature/adaptive-motion-baseline`.

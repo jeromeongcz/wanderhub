@@ -105,3 +105,7 @@ Each applied timing change or plan restore adds a notification saying what chang
 
 ## AI calls
 Every button that sends something to an AI provider shows the sparkle mark (`AiMark`) and asks for confirmation before sending. Local image generation and local repairs do not carry it.
+
+## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
+
+Research & Ideas offers optional Motion & Animation preferences in the existing versioned creative configuration. They guide future scene/shot/movement planning requests while preserving advanced text and existing scripts, scene approvals and artwork. Image quality and state planning remain distinct. A read-only saved-artwork budget check reuses the existing planner before approval; generation remains approval-gated. Adaptive state-count policy is deferred to Phase 2. See [implementation, precedence and verification](docs/ADAPTIVE-MOTION-V3-SETTINGS.md).

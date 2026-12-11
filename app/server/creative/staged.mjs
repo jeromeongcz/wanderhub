@@ -1,3 +1,4 @@
+import {motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {styleDirective,alignArtFields} from './style-directive.mjs';
 import {concreteVisualDescription,invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {visualStateTimingProblem,creativeExportRates} from '../../shared/visual-state-timing.ts';
@@ -169,7 +170,7 @@ export function legacyScenePlanningPrompt(draft,scene,p,config,legacyBasis=false
 }
 export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
  if(legacyBasis)return legacyScenePlanningPrompt(draft,scene,p,config,true);
- return styleDirective(config,draft.artDirection?.approved?draft.artDirection.fields:undefined)+[
+ return motionPlanningDirective(config)+styleDirective(config,draft.artDirection?.approved?draft.artDirection.fields:undefined)+[
   'Plan only the selected approved narrative scene. Return independent shot records with no nested shots, sequences or actions.',
   `Use positive whole-second shot durations totaling exactly ${scene.seconds}s.`,
   config.shotsPerScene?`Use ${config.shotsPerScene} shots if feasible.`:'Choose a small number of shots.',

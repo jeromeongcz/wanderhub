@@ -6,7 +6,7 @@ This is the original master scope; its checkboxes are not a complete statement o
 
 ## Adaptive Motion & Visual State Planning V3
 
-[Roadmap and phase gates](ROADMAP-ADAPTIVE-MOTION-V3.md). Phase 0 audit and offline regression fixtures only, based on main `05aa796`; no production changes. [Confirmed baseline and proposed settings](docs/ADAPTIVE-MOTION-V3-BASELINE.md). Subsequent phases and live generation require explicit approval.
+[Roadmap and phase gates](ROADMAP-ADAPTIVE-MOTION-V3.md). Phase 0 audit and Phase 1 optional settings are complete for review, based on main `05aa796`; see [Phase 1 evidence](docs/ADAPTIVE-MOTION-V3-SETTINGS.md). Action-aware state recommendations remain Phase 2. [Confirmed baseline and proposed settings](docs/ADAPTIVE-MOTION-V3-BASELINE.md). Subsequent phases and live generation require explicit approval.
 
 ## Production Simplification V6 — Full-Frame Only
 See [ROADMAP-PRODUCTION-SIMPLIFICATION.md](ROADMAP-PRODUCTION-SIMPLIFICATION.md). V6 supersedes conflicting V5/V5.1 requirements. The source baseline is archived at `backup/legacy-production`. Phase 2 is in progress: new projects use full-frame shots and legacy-format projects display an archive notice, while legacy-only server paths remain. The user authorized cleanup of project records and project-bound media; global settings and credentials are to be retained. No production database or default workspace is mounted in this Cloud checkout, so none has been cleaned. Current implementation and phase evidence are summarized in `PROGRESS.md`.
