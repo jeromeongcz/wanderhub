@@ -679,7 +679,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if (res.destroyed) return;
       if (res.headersSent) { res.destroy(); return; }
       if (!err.status) console.error('[WanderHub]',err.code ?? err.name);
-      reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.'});
+      reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.',...(err.status&&err.choices?{choices:err.choices}:{})});
     });
   });
   server.requestTimeout=5*60_000;

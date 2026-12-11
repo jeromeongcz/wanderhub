@@ -7,15 +7,17 @@ import type {BatchPlan} from '../shared/model.ts';
 
 export type PromptCorrections=Record<string,{positive?:string;negative?:string;seed?:number;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string}>;
 
+type Choice={id:string;title:string;overrides:Record<string,unknown>;changes:{setting:string;from:string;to:string}[]};
 /** Shows exactly what will be sent to ComfyUI. The server generates only the recipe shown here. */
 export function ReferenceInspectDialog({projectId,requirementIds,corrections,onCancel,onGenerate}:{projectId:string;requirementIds:string[];corrections?:PromptCorrections;onCancel:()=>void;onGenerate:(inspectionId:string)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const [edits,setEdits]=useState<PromptCorrections>(corrections??{}),[plan,setPlan]=useState<BatchPlan|null>(null),[current,setCurrent]=useState(false),[work,setWork]=useState(false),[error,setError]=useState('');
+  const [choices,setChoices]=useState<Choice[]>([]);
   async function inspect(next:PromptCorrections){
-    setWork(true);setError('');setCurrent(false);
+    setWork(true);setError('');setCurrent(false);setChoices([]);
     try{setPlan(await request<BatchPlan>('/projects/'+projectId+'/imagegen/plan',{scope:'selected',requirementIds,overrides:next}));setCurrent(true);}
-    catch(e){setError((e as Error).message);}finally{setWork(false);}
+    catch(e){setError((e as Error).message);setChoices((e as Error&{choices?:Choice[]}).choices??[]);setPlan(null);}finally{setWork(false);}
   }
   useEffect(()=>{void inspect(corrections??{});},[]);
   const edit=(id:string,key:'positive'|'negative'|'seed',value:string|number)=>{
@@ -26,6 +28,10 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
     <div className="dialog-title"><h2 id="reference-inspect-title">Check reference prompts</h2><button className="icon" aria-label="Close" onClick={onCancel}><X/></button></div>
     {work&&<Progress label="Preparing the exact generation request"/>}
     {error&&<p role="alert" className="error">{error}</p>}
+    {choices.map(choice=><section key={choice.id} className="form" aria-label={choice.title}>
+      <ul className="ai-confirm-list">{choice.changes.map((c,i)=><li key={i}>{c.setting}: {c.from} → {c.to}</li>)}</ul>
+      <button type="button" disabled={work} onClick={()=>{const next=choice.overrides as PromptCorrections;setEdits(next);void inspect(next);}}>{choice.title}</button>
+    </section>)}
     {plan&&<>
       <ul className="ai-confirm-list"><li>{plan.images} reference {plan.images===1?'image':'images'}. Existing drafts and approved references are kept.</li>
         <li>{localImageEstimate(plan.images,plan.estimateSeconds)}</li><li>{localImageUsage}</li><li>{localImageWork}</li></ul>
