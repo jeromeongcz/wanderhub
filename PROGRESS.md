@@ -2167,6 +2167,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 ## Hybrid Media Production V1 — Phase 6 and 7 (dialogs built)
 
 - The shared image and video upload dialogs (6.1/6.2) replace the old inline immediate-upload inputs everywhere: opening/keyframe pictures, keyframe/opening videos, and reference cards. Trim and speed are set before upload (6.3), with Upload disabled until the clip fits. Source audio can be kept (6.4), export-only (preview keeps it muted; seek-based scrubbing can't play continuous audio). Fixed the CSP to allow local blob: previews. Verified: full browser battery (9), full unit suite (964 pass, 0 fail, 2 skipped). Details in `docs/HYBRID-MEDIA-V1-PHASE6-7-COMPLETE.md`.
+- Mobile follow-up: image and video dialogs now render in a body portal, so reference-card button styles cannot stretch the close control and collapse the title on a phone. Typecheck and production build pass; browser coverage was not rerun for this follow-up.
 
 ## Hybrid Media Production V1 — Phase 8/9 verification follow-up
 
