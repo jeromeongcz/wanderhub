@@ -2140,3 +2140,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - A raster window plays its voice, bed and effects inside the window at window time, and its voice captions (SRT included) inside the window. Non-window output unchanged (864 combinations checked). Verified: `tests/window-scene-sound.test.mjs` (2) and the full unit suite (946 pass, 0 fail, 2 skipped). Preview follows in step 4.
 
+## Hybrid Media Production V1 — Phase 8, interval clips
+
+- An approved keyframe or opening-interval clip owns its interval of a shot (activation, removal, export windows, preview). Verified by `tests/shot-intervals.test.mjs` (3, including a mixed-shot native render frame by frame), `tests/browser-interval-preview.mjs` (1) and the full unit suite. Continuity guidance (8.5) and simultaneous-movement handling (8.4) are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+

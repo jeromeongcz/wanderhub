@@ -75,3 +75,27 @@ A window of a raster shot plays the parts of its scene sound (voice, bed and eff
 Verified: `tests/window-scene-sound.test.mjs` (2): a voice at three seconds plays at one second of a window from two seconds, a window that does not cover it is silent, and an SRT caption inside the window appears at window time while one outside does not. Full unit suite: 946 pass, 0 fail, 2 skipped.
 
 Not yet: preview is unchanged (step 4).
+
+## Foundation: source timeline model
+
+`app/shared/source-timeline.ts` (pure): the source at each shot time (`sourceAt`), validation of clip segments (overlap, range, frame alignment, trim) (`validateTimeline`), and the review notes at each media boundary (`boundaries`). The notes describe what to check and do not claim that the two sides match. Verified by `tests/source-timeline.test.mjs` (4).
+
+## Interval clips (Phase 8)
+
+An approved clip for a keyframe, or for the opening interval, can now own its interval of a shot. Activation (`POST /api/projects/:id/shots/:shotId/source-intervals`, remove at `/source-intervals/remove`) uses the same rules as the full-shot clip: approved, fitting (or trimmed), current against the plan, for this shot. An interval may not overlap another interval, and a full-shot video and intervals do not share a shot.
+
+Export: a shot with intervals becomes native windows and clip windows in order (`hybridScenes`). Each window keeps the shot's full animation length and its own start, so the moments match the shot. The timeline is checked for frame alignment at the export rate before rendering. Preview: the player shows each interval clip inside its interval and native animation elsewhere, using the same timeline rule (`sourceAt`).
+
+Approvals: the shot's compiled form carries its intervals, so changing them changes the shot's approval, which must be given again.
+
+Verified:
+- `tests/shot-intervals.test.mjs` (3): activation rules (unapproved refused, other shot refused, full-shot conflict refused, removal), window construction, and a native render of a mixed shot in which every frame of the interval shows the clip frame at its moment.
+- `tests/browser-interval-preview.mjs` (1): the preview shows the interval clip's frame inside its interval at the displayed time.
+- `tests/source-timeline.test.mjs` (4) and the window tests.
+- Full unit suite: 951 pass, 0 fail, 2 skipped.
+
+Not done:
+- Continuity guidance and boundary-frame previews (8.5).
+- Suppressing native motion that the clip already contains (8.4).
+- Interval overlap refusal has no test; readiness counts still require every keyframe picture (Phase 9 owns that decision).
+- SRT subtitles of interval shots are not tested.

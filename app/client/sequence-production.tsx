@@ -29,9 +29,10 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,type ShotInterval} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
+import {sourceAt} from '../shared/source-timeline.ts';
 import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -52,7 +53,7 @@ type Sheet={renderingStyle?:string;preflight?:{policy:'guided'|'fast';capabiliti
   adjustments:Record<string,{speed:number;intensity:number;start?:number;end?:number;camera?:{pan:number;tilt:number;zoom:number;shake:number;easing:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out'}}>;audio:{id:string;title:string;shotId:string;hasAudio:boolean;kind:string;voice:string;language:string;engine:string|null;assetId:string|null;duration:number|null;mix:{revision:number;gain:number;trimStart:number;trimEnd:number|null;fadeIn:number;fadeOut:number};versions:{id:string|null;assetId:string;duration:number;created:number;compatible:boolean;source:string}[]}[];approvals:{visuals:boolean;compose:boolean;shots:Decision[]};sceneVersions?:{sceneId:string;fingerprint:string|null;approvedAt:number|null;versions:number;current:boolean}[]};
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
-type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
+type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null;sourceIntervals?:{candidateId:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;mime:string;src:string}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
 type Scope={sceneId?:string;shotId?:string;sequenceId?:string;actionId?:string;actionFrame?:number;frame?:number};
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const modelLabel=(id:string)=>id==='sdxl'?'Stable Diffusion XL':id==='animagine'?'Animagine XL':id==='local-import'?'Imported artwork':id;
@@ -88,9 +89,12 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
   // Phase 6: where a longer clip starts, per candidate. Nothing is chosen for the user.
   const [starts,setStarts]=useState<Record<string,number>>({});
+  // Phase 8 intervals: the clips that own part of this shot now.
+  const [intervals,setIntervals]=useState<ShotInterval[]>([]);
   const load=()=>{
     void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
     if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
+    if(shotId)void shotIntervals(project,shotId).then(r=>setIntervals(r.intervals)).catch(()=>setIntervals([]));
   };
   useEffect(load,[project,fingerprint,shotId]);
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
@@ -132,6 +136,18 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
           }}>Approve trimmed video</button>
         </>;
       })()}
+      {c.approved&&((c.coverage?.coverage as string)==='keyframe'||c.coverage?.coverage==='opening')&&!c.outdated&&(intervals.some(v=>v.candidateId===c.id)?<>
+        <span className="pill good">Used for this interval</span>
+        <button type="button" disabled={busy||working} onClick={async()=>{
+          setWorking(true);setMessage('');
+          try{await removeShotInterval(project,shotId,c.id);load();onChanged();setMessage('The interval shows native animation again.');}catch(err){setMessage((err as Error).message);}
+          finally{setWorking(false);}
+        }}>Remove from interval</button>
+      </>:<button type="button" disabled={busy||working||!!active?.active} onClick={async()=>{
+        setWorking(true);setMessage('');
+        try{await useShotInterval(project,shotId,c.id);load();onChanged();setMessage('The shot shows this clip for its interval.');}catch(err){setMessage((err as Error).message);}
+        finally{setWorking(false);}
+      }}>Use for this interval</button>)}
       {kind==='opening'&&c.approved&&c.coverage?.coverage==='shot'&&!c.outdated&&(active?.candidateId===c.id?<>
         <span className="pill good">Used for this shot</span>
         <button type="button" disabled={busy||working} onClick={async()=>{
@@ -194,10 +210,14 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
     let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true;
     setFailure('');setBuffering(true);
     const shotAt=(t:number)=>data.shots.find(q=>t>=q.playStart&&t<q.playEnd)??data.shots[0];
+    // Phase 8 intervals: the source of a shot at its own time, from its interval clips (native animation elsewhere).
+    const intervalSource=(shot:Preview['shots'][number],local:number)=>sourceAt({seconds:shot.seconds,fps:data.fps??30,
+      segments:(shot.sourceIntervals??[]).map(v=>({candidateId:v.candidateId,start:v.startSeconds,end:v.endSeconds,trimStart:v.trimStartSeconds}))},local);
     const framesAt=(t:number)=>{
       const shot=shotAt(t);
-      // A shot whose picture is its clip needs no picture frames.
+      // A shot whose picture is its clip needs no picture frames; neither does a moment inside one of its interval clips.
       if(shot?.sourceVideo)return new Set<string>();
+      if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set<string>();
       return new Set(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]);
     };
     const load=(id:string)=>{
@@ -241,7 +261,16 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
         drawn=t;
       }else if(shot){
         const local=t-shot.playStart;
-        if(shot.sourceVideo){
+        const interval=shot.sourceIntervals?.length?intervalSource(shot,local):null;
+        if(interval?.kind==='clip'&&!shot.sourceVideo){
+          // An interval clip is the picture for its interval, at the clip time export uses.
+          const v=shot.sourceIntervals!.find(x=>x.candidateId===interval.candidateId)!;
+          let clip=clips.get(v.candidateId);
+          if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=v.src;clips.set(v.candidateId,clip);}
+          if(Math.abs(clip.currentTime-interval.sourceSeconds)>.04)clip.currentTime=interval.sourceSeconds;
+          if(clip.readyState<2){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawn=t;
+        }else if(shot.sourceVideo){
           // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
           const source=shotSourceAt(shot,local);
           let clip=clips.get(shot.id);

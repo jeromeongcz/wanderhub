@@ -540,6 +540,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
     // Phase 3C: a shot's picture is an approved full-shot video (server side; the activation control waits for Phase 8 preview).
+    // Phase 8 intervals: approved clips that own a keyframe's or the opening's interval of a shot.
+    const shotIntervals=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-intervals(/remove)?$`).exec(p);
+    if(shotIntervals){
+      const [,projectId,shotId,remove]=shotIntervals;
+      if(method==='GET'&&!remove)return reply(res,200,{shotId,intervals:sequences.shotIntervals(projectId,shotId)});
+      if(method==='POST'&&remove){const body=await jsonBody(req,2_000);const out=sequences.deactivateShotInterval(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,out);}
+      if(method==='POST'){const body=await jsonBody(req,2_000);const out=sequences.activateShotInterval(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,out);}
+    }
     const shotVideo=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-video(/remove)?$`).exec(p);
     if(shotVideo){
       const [,projectId,shotId,remove]=shotVideo;
