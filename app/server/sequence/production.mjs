@@ -26,6 +26,7 @@ import {keyframeSeconds} from '../../shared/keyframe-time.ts';
 import {activeSourceVideo,sourceVideoScene,hybridScenes} from './source-video.mjs';
 import {validateTimeline,boundaries} from '../../shared/source-timeline.ts';
 import {pictureChanges,boundaryLabel,continuityGuidance,clipMovementNote} from '../../shared/continuity.ts';
+import {keyframeCovered} from '../../shared/interval-coverage.ts';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
@@ -430,7 +431,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    * The opening is not covered: its own approval still stands. */
   function coveredByClip(id,loaded,row){
     if(!row.uses?.length||openingSequences(loaded.plan).some(seq=>seq.assets[0]===row.fingerprint))return false;
-    return row.uses.some(use=>!!activeVideoRow(id,use.shotId));
+    if(row.uses.some(use=>!!activeVideoRow(id,use.shotId)))return true;
+    // Phase 9: a keyframe between two approved interval clips is covered too.
+    const shotId=row.uses[0].shotId,rows=intervalRows(id,shotId);
+    const seq=openingSequences(loaded.plan).find(s=>s.assets.includes(row.fingerprint));
+    if(!rows.length||!seq)return false;
+    const active=seq.assets.map(f=>rows.some(r=>r.fingerprint===f));
+    return keyframeCovered(active,seq.assets.indexOf(row.fingerprint));
   }
   function lifecycle(loaded,frame,candidates=artworkCandidates(loaded,frame),operation=null){
     return resolveArtworkLifecycle({binding:loaded.bindings.get(frame.fingerprint),candidates,referenceOutdated:frame.referenceOutdated,operation,visualRequired:frame.fullFrame===true});
@@ -517,7 +524,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const failedPreparation=preparationResults?{jobId:prepJob,items:preparationResults.items.filter(x=>x.state==='failed')}:null;
     const artworkRows=plan.assets.map(x=>{
       const candidates=artworkCandidates(loaded,x).map(c=>({...c,...candidateVisualReview(id,x,c.id,visualReviews)}));
-      return {...x,candidateCount:loaded.candidateCounts.get(x.fingerprint)??0,candidates,binding:bindings.get(x.fingerprint)??null,lifecycle:lifecycle(loaded,x,candidates,operations.get(x.fingerprint)??(failedPreparation?.items.some(p=>p.fingerprint===x.fingerprint)?'failed':null))};
+      return {...x,covered:coveredByClip(id,loaded,x),candidateCount:loaded.candidateCounts.get(x.fingerprint)??0,candidates,binding:bindings.get(x.fingerprint)??null,lifecycle:lifecycle(loaded,x,candidates,operations.get(x.fingerprint)??(failedPreparation?.items.some(p=>p.fingerprint===x.fingerprint)?'failed':null))};
     });
     const currentSlots=plan.assets.length-missing;
     // Count recorded consumption, not estimates. Include discarded originals

@@ -39,7 +39,7 @@ test('an approved clip can be used for its shot and stopped again from the openi
   assert.equal((await f.get(base+'/shots/'+shotId+'/source-video')).body.active,true);
   // Phase 7: an active full-shot video is named as the source, its keyframes are covered, and the switch action is offered.
   await page.getByText('Full-Shot Video Active.').first().waitFor();
-  assert.ok(await page.getByText('Covered by full-shot video').count()>=1,'keyframes of the shot are covered, not missing');
+  assert.ok(await page.getByText('Covered by active video').count()>=1,'keyframes of the shot are covered, not missing');
   const stop=page.getByRole('button',{name:'Switch production source',exact:true}).first();
   await stop.waitFor();
   await stop.click();

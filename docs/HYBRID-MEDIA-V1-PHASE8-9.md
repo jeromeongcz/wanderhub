@@ -33,3 +33,15 @@ Status: **Phase 9 partly implemented. Phase 8 gate not met.** This is a status n
 ## Not verified
 
 - The gallery's "covered by video" count in a browser (not asserted by a test).
+
+## Phase 9 (counts with interval clips)
+
+A keyframe is covered when the approved clips on both sides of it play: the interval before it and the interval after it (`keyframeCovered` in `app/shared/interval-coverage.ts`). A keyframe next to native animation is still needed, because native animation needs its picture at that point. A keyframe of a shot with an active full-shot video is covered as before. The opening is never covered by this rule.
+
+The server marks each picture as covered (`covered` on each artwork row of the sequence report). Generate Missing, the readiness counts, and the gallery all use that one rule, so they agree.
+
+Already in place: a manual upload is only a candidate until it is approved, and activation needs an approved clip (9.1); changing a shot's clips changes its compiled form, so its approval must be given again (9.4).
+
+Not done: the count of inactive historical artwork, and dependency invalidation for contextual (non-generation) relationships (9.3).
+
+Verified: `tests/interval-coverage.test.mjs` (1), `tests/keyframe-coverage-counts.test.mjs` (1: the second of two keyframes between clips is covered, the first is not, the opening never is), the full unit suite (960 pass, 0 fail, 2 skipped), and the gallery, shot-source, opening-frame and preview browser tests.
