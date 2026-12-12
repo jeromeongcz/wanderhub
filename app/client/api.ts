@@ -42,6 +42,17 @@ export function shotSourceVideo(project:string,shotId:string){
 export function useShotSourceVideo(project:string,shotId:string,candidateId:string){
   return request<{shotId:string;active:boolean;candidateId?:string}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video',{candidateId});
 }
+/** Phase 8 intervals: the approved clips that own part of a shot, and changing them. */
+export type ShotInterval={candidateId:string;fingerprint:string;mime:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;requiredSeconds:number;sha256:string};
+export function shotIntervals(project:string,shotId:string){
+  return request<{shotId:string;intervals:ShotInterval[]}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-intervals');
+}
+export function useShotInterval(project:string,shotId:string,candidateId:string){
+  return request<{shotId:string;candidateId:string;intervals:ShotInterval[]}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-intervals',{candidateId});
+}
+export function removeShotInterval(project:string,shotId:string,candidateId:string){
+  return request<{shotId:string;candidateId:string;intervals:ShotInterval[]}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-intervals/remove',{candidateId});
+}
 export function stopShotSourceVideo(project:string,shotId:string){
   return request<{shotId:string;active:boolean}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video/remove',{});
 }

@@ -23,7 +23,8 @@ import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
 import {keyframeSeconds} from '../../shared/keyframe-time.ts';
-import {activeSourceVideo,sourceVideoScene} from './source-video.mjs';
+import {activeSourceVideo,sourceVideoScene,hybridScenes} from './source-video.mjs';
+import {validateTimeline} from '../../shared/source-timeline.ts';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
@@ -42,6 +43,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   // Phase 6, additive: the seconds of the clip where the shot's picture starts (0 for a clip of the exact length).
   if(!all('PRAGMA table_info(shot_video_sources)').some(c=>c.name==='trim_start'))store.exec('ALTER TABLE shot_video_sources ADD COLUMN trim_start REAL NOT NULL DEFAULT 0');
   const activeVideoRow=(id,shotId)=>get('SELECT * FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
+  // Phase 8 intervals: approved clips that own part of a shot (a keyframe interval, or the opening interval).
+  store.exec(`CREATE TABLE IF NOT EXISTS shot_interval_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
+    candidate_id TEXT NOT NULL, fingerprint TEXT NOT NULL, sha256 TEXT NOT NULL, mime TEXT NOT NULL, start_seconds REAL NOT NULL,
+    end_seconds REAL NOT NULL, trim_start REAL NOT NULL, required_seconds REAL NOT NULL, receipt TEXT NOT NULL,
+    PRIMARY KEY(project_id,shot_id,candidate_id))`);
+  const intervalRows=(id,shotId)=>all('SELECT * FROM shot_interval_sources WHERE project_id=? AND shot_id=? ORDER BY start_seconds',id,shotId);
+  const intervalsOf=(id,shotId)=>intervalRows(id,shotId).map(r=>({candidateId:r.candidate_id,fingerprint:r.fingerprint,sha256:r.sha256,mime:r.mime,
+    startSeconds:r.start_seconds,endSeconds:r.end_seconds,trimStartSeconds:r.trim_start,requiredSeconds:r.required_seconds}));
   const active=new Map(),approvalCache=new Map();
   const invalidate=id=>approvalCache.delete(id);
   store.exec(`
@@ -1231,7 +1240,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:x;}),cues};
     });
     // A shot with an activated full-shot video carries it; otherwise the shot is exactly as before.
-    return built.map(q=>{const video=activeSourceVideo(activeVideoRow(id,q.id));return video?{...q,sourceVideo:video}:q;});
+    return built.map(q=>{const video=activeSourceVideo(activeVideoRow(id,q.id));const intervals=video?[]:intervalsOf(id,q.id);
+      return {...(video?{...q,sourceVideo:video}:q),...(intervals.length?{sourceIntervals:intervals}:{})};});
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const has=id=>wantsSequences(creative.read(id).config.details?.fields);
@@ -1382,7 +1392,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
       .filter(row=>row.id===shotId&&row.fingerprint===reviewVersions[shotId]&&row.motionBasis).map(row=>[row.id,row.motionBasis])):undefined;
     // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
-    const previewShots=timeline.map(s=>s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,
+    const previewShots=timeline.map(s=>s.sourceIntervals?{...s,sourceIntervals:s.sourceIntervals.map(v=>({...v,src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(v.candidateId)}/file`}))}:s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,
       src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
     return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
@@ -1570,6 +1580,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function activateShotVideo(id,shotId,candidateId){
     const loaded=load(id);
     if(!loaded.shots.some(q=>q.id===shotId))throw err(404,'Shot not found.');
+    if(intervalRows(id,shotId).length)throw err(409,'This shot already plays approved interval clips. Remove them before using a full-shot video.');
     const row=get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',id,candidateId);
     if(!row)throw err(404,'Video not found.');
     const coverage=row.coverage?JSON.parse(row.coverage):null,receipt=row.receipt?JSON.parse(row.receipt):null;
@@ -1591,6 +1602,41 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       JSON.stringify({...receipt,activated:true}),Number.isFinite(trimStart)?trimStart:0));
     return {shotId,...activeSourceVideo(activeVideoRow(id,shotId))};
   }
+  /** Phase 8 intervals: an approved clip for a keyframe, or the opening, plays its interval of the shot. Native animation keeps the rest. */
+  function activateShotInterval(id,shotId,candidateId){
+    const loaded=load(id);
+    if(!loaded.shots.some(q=>q.id===shotId))throw err(404,'Shot not found.');
+    const row=get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',id,candidateId);
+    if(!row)throw err(404,'Video not found.');
+    const coverage=row.coverage?JSON.parse(row.coverage):null,receipt=row.receipt?JSON.parse(row.receipt):null;
+    const intervalTarget=(row.target_kind==='keyframe'&&coverage?.coverage==='keyframe')||(row.target_kind==='opening'&&coverage?.coverage==='opening');
+    if(!intervalTarget||!row.approved||row.state!=='candidate'||!receipt)
+      throw err(409,'Only an approved interval video (a keyframe, or the opening interval) can be used for its interval.');
+    if(!(coverage.fit==='fits'||(coverage.fit==='long'&&Number.isFinite(receipt.trimStartSeconds))))
+      throw err(409,'This video does not match its interval length.');
+    const asset=loaded.plan.assets.find(x=>x.fingerprint===row.target_key);
+    if(!asset||asset.uses[0]?.shotId!==shotId)throw err(409,'This video belongs to another shot.');
+    if(activeVideoRow(id,shotId))throw err(409,'This shot plays its full-shot video. Switch the production source first.');
+    let live;
+    try{live=row.target_kind==='keyframe'?keyframeCoverage(id,row.target_key,'keyframe'):openingCoverage(id,row.target_key,'opening');}
+    catch{throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');}
+    if(live.startSeconds!==coverage.startSeconds||live.endSeconds!==coverage.endSeconds)
+      throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');
+    if(intervalRows(id,shotId).some(r=>r.candidate_id!==candidateId&&coverage.startSeconds<r.end_seconds-1e-9&&r.start_seconds<coverage.endSeconds-1e-9))
+      throw err(409,'This interval overlaps a video already in use. Remove that one first.');
+    tx(()=>run(`INSERT INTO shot_interval_sources (project_id,shot_id,candidate_id,fingerprint,sha256,mime,start_seconds,end_seconds,trim_start,required_seconds,receipt)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id,shot_id,candidate_id) DO UPDATE SET fingerprint=excluded.fingerprint,sha256=excluded.sha256,mime=excluded.mime,
+      start_seconds=excluded.start_seconds,end_seconds=excluded.end_seconds,trim_start=excluded.trim_start,required_seconds=excluded.required_seconds,receipt=excluded.receipt`,
+      id,shotId,row.id,row.target_key,row.sha256,row.mime,coverage.startSeconds,coverage.endSeconds,Number.isFinite(receipt.trimStartSeconds)?receipt.trimStartSeconds:0,
+      coverage.requiredSeconds,JSON.stringify({...receipt,activated:true})));
+    return {shotId,candidateId,intervals:intervalsOf(id,shotId)};
+  }
+  function deactivateShotInterval(id,shotId,candidateId){
+    load(id);
+    run('DELETE FROM shot_interval_sources WHERE project_id=? AND shot_id=? AND candidate_id=?',id,shotId,candidateId);
+    return {shotId,candidateId,intervals:intervalsOf(id,shotId)};
+  }
+  function shotIntervals(id,shotId){return intervalsOf(id,shotId);}
   function deactivateShotVideo(id,shotId){
     load(id);
     run('DELETE FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
@@ -1613,11 +1659,18 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');
       return a;
     };
-    const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).map(q=>q.sourceVideo?sourceVideoScene(q,q.sourceVideo,asset):({
-      id:q.id,sceneId:q.sceneId,seconds:q.seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
+    const plainScene=(q,seconds)=>({
+      id:q.id,sceneId:q.sceneId,seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
       sequence:{...q,layers:q.layers.map(l=>mapSequenceLayerFrames(l,f=>({...f,asset:asset(f.src)}))),
         audio:q.audio.map(t=>({...t,asset:asset(t.src)}))}
-    }));
+    });
+    const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).flatMap(q=>{
+      if(q.sourceVideo)return [sourceVideoScene(q,q.sourceVideo,asset)];
+      if(!q.sourceIntervals)return [plainScene(q,q.seconds)];
+      const problems=validateTimeline({seconds:q.seconds,fps,segments:q.sourceIntervals.map(v=>({candidateId:v.candidateId,start:v.startSeconds,end:v.endSeconds,trimStart:v.trimStartSeconds}))});
+      if(problems.length)throw err(409,problems[0]+' Adjust the interval clips of this shot.');
+      return hybridScenes(q,q.sourceIntervals,{plainScene,assetFor:asset});
+    });
     // Scene sound is carried by every export; background music only by the complete project (it is project-level).
     const masterSound=masterSoundFor(id,scenes,asset,{music:!sceneId});
     return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
@@ -1633,7 +1686,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**
