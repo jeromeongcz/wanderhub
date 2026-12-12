@@ -369,6 +369,14 @@
 - Dedicated feature/scene-production-v2-foundation branch. Scene Production exposes five execution workspaces; the embedded CreativePlanner and production-owned creative generation/approval callbacks are removed. The read-only plan context routes to Creative Studio using the stable scene key. Individual scene plan approval/revocation and server-supported single-scene generation (including approved creative plans) remain available in Creative Studio. Production view and scene/shot selection are remembered; unplanned scenes are selectable in the existing scene selector.
 - Browser regression specification updated for five workspaces and the scoped planning return. Source changes inspected; typecheck, build, browser tests and actual output are **not run**: this GitHub connector session has no authenticated local repository checkout or app runtime. Audio remains a focus within the existing animation workspace; full responsive redesign, independent audio workspace, and other phases remain pending. Existing server routes, data, artwork, renderer and provider settings untouched. No live generation, deploy or main merge. Review and runtime validation required before next phase.
 
+## Carry visual choices into the art direction (2026-12-10) — branch feature/carry-visual-settings
+
+- Script Writing now receives the rendering style and atmosphere from Create Video, and the Visual group from Research & Ideas.
+- Chosen values fill the matching art fields: rendering style to Art style; Illustration technique, Visual complexity, Color palette, Lighting direction to Lighting style, Cinematic style to Camera aesthetic, Camera preferences to Composition preferences, Character and Environment design preferences to their rules. A chosen value wins over the script's own answer, which fills the other fields. Atmosphere is sent to the AI only, not mapped to a field.
+- An approved direction is still never overwritten.
+- Tests: `tests/script-art-direction.test.mjs` (10) with `staged-creative`, `creative-approval-boundary` and `creative-v2` (68 pass).
+- Not verified: a live Script Writing run. The Empty Bus still has an empty approved direction.
+
 ## Script Writing proposes project art direction (2026-12-10) — branch feature/script-art-direction
 
 - The script-writing schema now asks for the project art direction fields, and the draft keeps the returned fields. Previously the script step never asked for art direction, so the saved direction was always empty.

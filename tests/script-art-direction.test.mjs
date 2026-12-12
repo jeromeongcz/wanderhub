@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compileNarrative,narrativeSchema,recoverNarrativeOutline} from '../app/server/creative/staged.mjs';
+import {compileNarrative,narrativeSchema,recoverNarrativeOutline,narrativePrompt} from '../app/server/creative/staged.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 
 const p={title:'Elevator',title_custom:1,premise:'A worker encounters an impossible floor',kind:'Original short story',format:'9:16'};
@@ -44,4 +44,37 @@ test('an approved direction is never overwritten by a new script',()=>{
 test('a salvaged script response keeps the art direction the AI returned',()=>{
  const draft=recoverNarrativeOutline(withArt([{key:'Art style',value:'Painted watercolor'}]),null,p,config,namespace);
  assert.equal(draft.artDirection.fields['Art style'],'Painted watercolor');
+});
+
+const visualConfig={...config,renderingStyle:'Stylized 3D',visualTheme:'Warm dusk over a quiet city',details:{...config.details,fields:{...config.details.fields,'Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting direction':'Low sun from the left','Cinematic style':'Handheld documentary','Camera preferences':'Eye-level medium shots','Character design preferences':'Round, friendly silhouettes','Environment design preferences':'Dense, cluttered offices'}}};
+
+test('chosen visual settings carry into the art direction when the script returns none',()=>{
+ const draft=compileNarrative(base,null,p,visualConfig,namespace);
+ assert.deepEqual(draft.artDirection.fields,{'Art style':'Stylized 3D','Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting style':'Low sun from the left','Camera aesthetic':'Handheld documentary','Composition preferences':'Eye-level medium shots','Character design rules':'Round, friendly silhouettes','Environment design rules':'Dense, cluttered offices'});
+});
+
+test('a chosen visual setting wins over the script answer; the script fills the rest',()=>{
+ const draft=compileNarrative(withArt([{key:'Art style',value:'Painterly'},{key:'Texture preferences',value:'Soft grain'}]),null,p,visualConfig,namespace);
+ assert.equal(draft.artDirection.fields['Art style'],'Stylized 3D');
+ assert.equal(draft.artDirection.fields['Texture preferences'],'Soft grain');
+});
+
+test('no chosen rendering style means no Art style is invented',()=>{
+ const draft=compileNarrative(base,null,p,{...visualConfig,renderingStyle:undefined},namespace);
+ assert.equal(draft.artDirection.fields['Art style'],undefined);
+ assert.equal(draft.artDirection.fields['Color palette'],'Muted teal and amber');
+});
+
+test('the script prompt receives the Create Video and Research & Ideas visual choices',()=>{
+ const prompt=narrativePrompt(p,visualConfig,'',null);
+ assert.match(prompt,/"renderingStyle":"Stylized 3D"/);
+ assert.match(prompt,/Warm dusk over a quiet city/);
+ assert.match(prompt,/Lighting direction/);
+});
+
+test('an approved art direction still wins over the visual choices',()=>{
+ const first=compileNarrative(base,null,p,visualConfig,namespace);
+ const previous={...first,artDirection:{fields:{'Art style':'Locked by the user'},referenceIds:[],approved:true,locked:false,revision:2}};
+ const draft=compileNarrative(base,previous,p,visualConfig,namespace);
+ assert.equal(draft.artDirection.fields['Art style'],'Locked by the user');
 });
