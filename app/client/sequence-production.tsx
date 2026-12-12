@@ -29,7 +29,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,type ShotInterval,type ContinuityNotes} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -89,6 +89,8 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
   // Phase 6: where a longer clip starts, per candidate. Nothing is chosen for the user.
   const [starts,setStarts]=useState<Record<string,number>>({});
+  // Phase 6: the playback speed for a timed copy, per candidate (1× when not chosen).
+  const [speeds,setSpeeds]=useState<Record<string,number>>({});
   // Phase 8 intervals: the clips that own part of this shot now.
   const [intervals,setIntervals]=useState<ShotInterval[]>([]);
   // Phase 8 continuity: where the shot’s media changes, from the plan.
@@ -103,9 +105,16 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
   const fullShot=kind==='opening'&&!!active?.active;
   return <div className="opening-videos">
+    {kind==='keyframe'&&intervals.filter(v=>v.fingerprint===fingerprint).map(v=><div key={'use'+v.candidateId} className="interval-in-use">
+      <div className="video-thumb">
+        <img alt={`Video for this keyframe’s interval, from ${v.startSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=0`}/>
+        <span className="play-badge" aria-hidden="true">▶</span>
+      </div>
+      <small>Video in use · {v.startSeconds.toFixed(2)}–{v.endSeconds.toFixed(2)} s. Native animation covers the rest of the shot.</small>
+    </div>)}
     {kind==='opening'&&<div className="source-line" role="status">
       <small>Active production source</small>
-      <strong>{shotSource({fullShotVideo:fullShot,videoKeyframes:0,animated,picture:'Generated Image'})}</strong>
+      <strong>{shotSource({fullShotVideo:fullShot,videoKeyframes:intervals.length,animated,picture:'Generated Image'})}</strong>
       {fullShot&&<small>Full-Shot Video Active. This approved video covers the entire shot. Existing keyframes are preserved.</small>}
     </div>}
     {kind==='opening'&&continuity&&(continuity.boundaries.length>0||continuity.intervals.length>0)&&<div className="continuity-notes" aria-label="Media boundaries">
@@ -137,6 +146,21 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
         try{await approveOpeningVideo(project,c.id);load();onChanged();}catch(err){setMessage((err as Error).message);}
         finally{setWorking(false);}
       }}>Approve video</button>}
+      {!c.approved&&c.coverage&&!c.outdated&&(()=>{
+        // A timed copy plays the source range at the chosen speed, so its effective length is the required length. Source audio is muted.
+        const speed=speeds[c.id]??1,start=starts[c.id]??0,span=c.coverage.requiredSeconds*speed,end=start+span;
+        const fits=end<=c.coverage.clipSeconds+1e-6&&c.coverage.fit!=='fits';
+        return <div className="timed-copy">
+          <label>Speed<select value={speed} onChange={e=>setSpeeds({...speeds,[c.id]:Number(e.target.value)})}>
+            <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
+          <small>{fits?`Timed copy: source ${start.toFixed(2)}–${end.toFixed(2)} s at ${speed}×, plays ${c.coverage.requiredSeconds.toFixed(2)} s. Source audio is muted.`:c.coverage.fit==='fits'?'This clip already fits.':'The clip is too short for this speed and start.'}</small>
+          <button type="button" disabled={busy||working||!fits} onClick={async()=>{
+            setWorking(true);setMessage('');
+            try{await timedCopy(project,c.id,{startSeconds:start,endSeconds:end,speed});load();onChanged();setMessage('Timed copy saved as a candidate. Approve it to record it.');}catch(err){setMessage((err as Error).message);}
+            finally{setWorking(false);}
+          }}>Make timed copy</button>
+        </div>;
+      })()}
       {!c.approved&&c.coverage?.fit==='long'&&!c.outdated&&(()=>{
         const spare=Math.max(0,c.coverage.clipSeconds-c.coverage.requiredSeconds),start=starts[c.id]??0;
         return <>

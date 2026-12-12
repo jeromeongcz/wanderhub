@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
-import {access,open,rename,rm,stat} from 'node:fs/promises';
+import {access,open,readFile,rename,rm,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {probe} from './export/native.mjs';
 import {mediaKinds,mediaProblem,mediaWarnings,maxBytesFor,mediaLimits,parseMediaTarget,parseRate} from '../shared/media-validation.ts';
@@ -204,6 +204,54 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         run('UPDATE media_candidates SET approved=1,updated=?,receipt=? WHERE id=?',at,receipt?JSON.stringify(receipt):null,id);
       });
       return view(rowFor(projectId,id));
+    },
+    /** Phase 6: a timed copy of an uploaded clip, as a new candidate. The source range is retimed by the chosen speed and encoded
+     * at 24 fps with its source audio muted. The source stays as it was; the copy records what was done to it. */
+    async derive(projectId,sourceId,{startSeconds,endSeconds,speed}){
+      requireProject(projectId);
+      const source=rowFor(projectId,sourceId);
+      if(source.kind!=='video')fail(415,'Only a video can be timed.');
+      if(!(speed>=0.5&&speed<=2))fail(400,'Choose a playback speed from 0.5× to 2×.');
+      if(!(Number.isFinite(startSeconds)&&Number.isFinite(endSeconds)&&startSeconds>=0&&endSeconds>startSeconds&&endSeconds<=source.duration+1e-6))
+        fail(400,`Choose a range inside the clip (0 to ${source.duration.toFixed(2)} s).`);
+      if(!resolveCoverage)fail(500,'Coverage is not available.');
+      const coverage=source.coverage?JSON.parse(source.coverage):null;
+      if(!coverage)fail(409,'Only a clip for a picture or a shot can be timed.');
+      const live=resolveCoverage(projectId,source.target_key,coverage.coverage);
+      if(uploading.has(projectId))fail(409,'A media upload is already in progress for this project.');
+      uploading.add(projectId);
+      const id=randomUUID(),saved=join(media,id),temp=saved+'.part';
+      let committed=false;
+      try{
+        const fps=24,span=endSeconds-startSeconds,effective=span/speed;
+        await runFfmpeg(['-v','error','-y','-ss',String(startSeconds),'-t',String(span),'-i',join(media,source.id),
+          '-filter:v',`setpts=(PTS-STARTPTS)/${speed},fps=${fps}`,'-an','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-f','mp4',temp],undefined);
+        let info;
+        try{info=await probeFile(temp);}catch{fail(422,'The timed copy could not be read.');}
+        const {containerOk,info:facts}=summarizeProbe(info,'video/mp4',(await stat(temp)).size);
+        if(!containerOk)fail(415,'The timed copy does not have a readable video.');
+        const problem=mediaProblem(facts);
+        if(problem)fail(problem.status,problem.message);
+        const bytes=(await stat(temp)).size;
+        const coverageRecord={...live,clipSeconds:facts.duration,fit:fitOf(facts.duration,live.requiredSeconds),audio:'muted'};
+        await rename(temp,saved);
+        const sha256=createHash('sha256').update(await readFile(saved)).digest('hex');
+        const at=now();
+        tx(()=>{
+          run(`INSERT INTO media_candidates (id,project_id,target_kind,target_key,kind,name,mime,bytes,sha256,width,height,duration,fps,codec,
+            variable_frame_rate,has_audio,rotation,state,approved,provenance,created,updated,coverage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            id,projectId,source.target_kind,source.target_key,'video',source.name.replace(/\.[^.]+$/,'')+' · timed '+speed+'×.mp4',
+            'video/mp4',bytes,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,facts.variableFrameRate?1:0,0,facts.rotation,'candidate',0,
+            JSON.stringify({source:'timed-copy',externalProvider:null,actualPrompt:null,intendedStyle:null,note:null,warnings:[],uploadedAt:at,
+              derivedFrom:source.id,timing:{startSeconds,endSeconds,speed,sourceSeconds:span,effectiveSeconds:effective,fps,audio:'muted'},
+              generation:null,seed:null,checkpoint:null}),at,at,JSON.stringify(coverageRecord));
+        });
+        committed=true;
+        return view(rowFor(projectId,id));
+      }finally{
+        if(!committed){await rm(temp,{force:true});await rm(saved,{force:true});}
+        uploading.delete(projectId);
+      }
     },
     /** Hides a candidate from review. Its file is kept so history and restoration stay possible. */
     discard(projectId,id){

@@ -356,7 +356,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }
     }
     // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
-    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard))?)?$`).exec(p);
+    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard|retime))?)?$`).exec(p);
     if(mediaRoute){
       const [,projectId,candidateId,action]=mediaRoute;
       try{
@@ -373,6 +373,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
         if(candidateId&&action==='approve'&&method==='POST'){const body=req.headers['content-type']==='application/json'?await jsonBody(req,2_000):null;const saved=mediaCandidates.approve(projectId,candidateId,{startSeconds:body?.startSeconds});publish();return reply(res,200,saved);}
         if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
+        if(candidateId&&action==='retime'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed)});publish();return reply(res,201,made);}
       }catch(error){
         req.resume();
         if(error instanceof MediaCandidateError)throw new Fault(error.status,error.message);
