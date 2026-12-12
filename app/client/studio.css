@@ -2318,3 +2318,14 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 .state-thumb{display:block;max-width:96px;height:auto;border-radius:6px;margin-top:4px}
 .proposal-preview{border-left:3px solid currentColor;padding-left:10px;margin-top:8px;display:grid;gap:6px}
+
+/* Phase 7: the Copy menu on opening and keyframe rows, the source line, and the full-shot video indicator. */
+.reference-secondary-actions .copy-menu{position:relative}
+.reference-secondary-actions .copy-menu>summary{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:2.5rem;padding:0 .75rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;list-style:none}
+.reference-secondary-actions button{box-sizing:border-box;min-height:2.5rem}
+.reference-secondary-actions .copy-menu>summary::-webkit-details-marker{display:none}
+.copy-menu-items{position:absolute;right:0;z-index:20;display:grid;gap:2px;min-width:16rem;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.copy-menu-items button{width:100%;text-align:left;white-space:normal}
+.source-line{display:grid;gap:2px;margin:0 0 8px}
+.source-line small{color:var(--muted,inherit)}
+.dialog-actions{display:flex;gap:8px;justify-content:flex-end}

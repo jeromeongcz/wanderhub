@@ -2117,3 +2117,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/clip-trim.test.mjs` (3, including a native trimmed export at 72/72 frames), media-candidate, coverage and activation tests, browser shot-source, preview-clip and opening-frame tests. The full unit suite had one failure (approve without a body), fixed and rerun for the affected files only.
 - Not done: playback speed and keeping source audio (Phase 6). Details in `docs/HYBRID-MEDIA-V1-PHASE6.md`.
 
+## Hybrid Media Production V1 — Phase 7 (UI/UX, part)
+
+- Picture rows show their source next to the lifecycle status; the opening panel shows the shot's active source. Full-shot video state, covered keyframes and the switch action are shown. Opening and keyframe rows have Upload Image, Upload Video and a Copy menu (image and video prompts, scope choice, View Prompt & Attachments dialog).
+- Verified: `tests/media-source.test.mjs` (3), browser opening-frame, shot-source, preview-clip and reference-upload tests, typecheck, build.
+- Not done: shot-level Hybrid and Uploaded Video labels, keyframe video thumbnails, dialog reference thumbnails, covered keyframes in summary counts (Phase 9), tablet and mobile checks. Details in `docs/HYBRID-MEDIA-V1-PHASE7.md`.
+
