@@ -133,7 +133,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     signal.throwIfAborted();
     const s=snapshot.scenes[i],prefix='s'+i;
     const shot={sceneId:s.sceneId,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
-      mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.seconds},sound:s.sound?structuredClone(s.sound):undefined};
+      mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.animationSeconds??s.seconds},animationOffset:s.animationOffset??0,animationSeconds:s.animationSeconds,sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
       // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
       shot.kind=s.asset?.mime.startsWith('video/')?'video':'sequence';shot.sequence=structuredClone(s.sequence);
@@ -199,7 +199,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   const captionCount=(subtitles.match(/ --> /g)||[]).length;
   const srt=snapshot.options.captions==='srt'?subtitles:null;
   for(const s of timed.timeline){
-    s.motion.seconds=s.seconds;
+    // A window of an animated shot keeps the shot's full animation length, so its camera moves as it does in the full shot.
+    s.motion.seconds=s.animationSeconds??s.seconds;
     if(s.sound&&snapshot.options.captions!=='embedded')s.sound.spec.captions=false;
   }
   progress('Packaging native HyperFrames');
@@ -236,11 +237,14 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       if(t>=titles.sceneEnd-1e-7){drawTitleCard(ctx,${w},${h},titles.outro.text,titleAlpha(titles.outro.seconds,t-titles.sceneEnd));return;}
       const index=Math.max(0,sceneData.findLastIndex(s=>t+1e-7>=s.start));
       const s=sceneData[index],q=t-s.start;
+      // Phase 8: a scene that plays a window of its shot's animation starts that many seconds into it. Animation, effects and
+      // captions use the shot's own time, so the window matches the same moment of the full shot.
+      const a=q+(s.animationOffset??0);
       ctx.clearRect(0,0,${w},${h});
       // Captions from the shot's cues: over a sequence picture, and over a clip shot (its picture is the clip).
       const drawCaption=cues=>{
         if(${JSON.stringify(snapshot.options.captions)}!=='embedded')return;
-        const text=cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
+        const text=cues.filter(c=>a>=c.start&&a<c.end).map(c=>c.text).join(' · ');
         if(text){
           const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
           ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -250,12 +254,12 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         }
       };
       if(s.kind==='sequence'&&s.sequence){
-        drawSequence(ctx,${w},${h},s.sequence,sequenceImages,q);
+        drawSequence(ctx,${w},${h},s.sequence,sequenceImages,a);
         drawCaption(s.sequence.cues);
       }else if(s.kind==='video'&&s.sequence){
         drawCaption(s.sequence.cues);
-      }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,q);
-      else drawEffects(ctx,${w},${h},s.sound,q);
+      }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,a);
+      else drawEffects(ctx,${w},${h},s.sound,a);
       if(${JSON.stringify(snapshot.options.transition)}==='Dip to black'&&s.sequence?.transition!=='Dip to black'){
         const length=Math.min(.22,s.seconds/3);
         const mask=Math.max(index>0?1-q/length:0,index+1<sceneData.length?1-(s.seconds-q)/length:0,0);
