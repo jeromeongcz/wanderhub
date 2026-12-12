@@ -2095,3 +2095,11 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - `tests/browser-preview-clip.mjs` 1/1: the scene preview of an activated shot plays in the browser; eight canvas reads match the clip frame for their displayed time within one frame. No page errors.
 - Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean.
 - Not verified: clip-to-native and clip-to-clip boundaries in one preview, scrubbing accuracy, a preview-to-export pixel comparison in one run. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+
+## Hybrid Media Production V1 — Phase 5 (external prompts)
+
+- Full-frame pictures (opening frames and keyframes) copy their complete external prompt: same identity, style and composition as generation, no word budget, no omissions (`profile: 'external'`). Native generation is unchanged.
+- Copy video prompt for an opening interval, the entire shot, or a keyframe interval: starts from the external picture prompt, states the motion to the next picture, keeps what the plan says to keep, and states the length from the same interval rules as the upload check (`GET /api/projects/:id/sequences/video-prompt/:key?coverage=`).
+- Verified: typecheck, build, `tests/external-prompts.test.mjs` (6), updated `keyframe-media` and `opening-upload-copy`, browser `opening-frame` and `shot-source`; full unit suite had no other failures.
+- Not verified: the video prompt button in the browser; the copied text in an external tool. The video prompt wording is my design (no spec in the repo) and needs review. Details in `docs/HYBRID-MEDIA-V1-PHASE5.md`.
+

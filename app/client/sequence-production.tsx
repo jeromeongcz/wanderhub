@@ -28,7 +28,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {Progress,type Work} from './progress.tsx';
@@ -68,6 +68,8 @@ function OpeningVideos({project,fingerprint,kind,shotId,busy,onChanged}:{project
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
   const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
+  // Phase 5: when the clipboard is not available, the copied video prompt is shown in a selectable box.
+  const [videoPromptText,setVideoPromptText]=useState<{text:string}|null>(null);
   const load=()=>{
     void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
     if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
@@ -76,6 +78,16 @@ function OpeningVideos({project,fingerprint,kind,shotId,busy,onChanged}:{project
   return <div className="opening-videos">
     {kind==='opening'&&<label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
     {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
+    <button type="button" disabled={busy||working} onClick={async()=>{
+      setMessage('');setVideoPromptText(null);
+      try{
+        const p=await videoPrompt(project,fingerprint,kind==='keyframe'?'keyframe':coverage);
+        const text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');
+        try{await navigator.clipboard.writeText(text);setMessage(`Video prompt copied. The video must be ${p.requiredSeconds} seconds long.`);}
+        catch{setVideoPromptText({text});setMessage(`Copy the text below. The video must be ${p.requiredSeconds} seconds long.`);}
+      }catch(err){setMessage((err as Error).message);}
+    }}>Copy video prompt</button>
+    {videoPromptText&&<textarea readOnly rows={6} aria-label="Video prompt" value={videoPromptText.text} onFocus={e=>e.target.select()}/>}
     <label>Upload video<input type="file" accept="video/mp4,video/webm" disabled={busy||working} onChange={async e=>{
       const file=e.target.files?.[0];e.target.value='';if(!file)return;
       setWorking(true);setMessage('');
