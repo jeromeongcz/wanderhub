@@ -36,8 +36,12 @@ test('an approved entire-shot video is activated for its shot, and deactivation 
   assert.equal((await post(f,base+'/media-candidates/'+short.id+'/approve')).status,409,'a short clip is not approved');
   assert.equal((await post(f,base+'/shots/'+shotId+'/source-video',{candidateId:short.id})).status,409,'a short clip is not activated');
   assert.equal((await post(f,base+'/shots/nowhere/source-video',{candidateId:full.id})).status,404);
+  const beforeMissing=(await f.get(base+'/sequences')).body.summary.missing;
   const activated=await post(f,base+'/shots/'+shotId+'/source-video',{candidateId:full.id});
   assert.equal(activated.status,200,await activated.clone().text());
+  // The shot's keyframes are covered by its clip, so they are no longer missing pictures; the opening is still counted.
+  const afterMissing=(await f.get(base+'/sequences')).body.summary.missing;
+  assert.ok(afterMissing<beforeMissing,`missing pictures fall from ${beforeMissing} to ${afterMissing}`);
   assert.equal((await activated.json()).candidateId,full.id);
   const current=(await f.get(base+'/shots/'+shotId+'/source-video')).body;
   assert.equal(current.active,true);

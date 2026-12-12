@@ -2073,3 +2073,10 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/keyframe-media.test.mjs` 3/3; earlier opening and activation tests still pass (12/12); `tests/browser-opening-frame.mjs` 1/1 with keyframe controls. Full unit suite 922 tests, 920 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
 - Not done: combining keyframe clips with native animation in the same shot, switching a keyframe between image and video, keyframe readiness counts, overlapping-movement checks, preview. These need Phase 8. Details in `docs/HYBRID-MEDIA-V1-PHASE4.md`.
 - Stop at the Phase 4 review gate.
+
+## Phase 3C follow-up: captions over clip shots and covered keyframe counts — December 12, 2026
+
+- Captions are drawn over an activated shot's clip while the cue is on; verified by native render pixel check (2/2 in `tests/shot-video-export.test.mjs`).
+- Keyframes of a shot with an active clip no longer count as missing pictures; verified in `tests/shot-video-activation.test.mjs`.
+- Full unit suite 923 tests, 921 pass, 0 fail, 2 skipped. Typecheck and build pass. Browser export parity suite not rerun for the caption refactor (sequence captions share the same routine).
+- Phase 8 not started; awaiting approval. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.

@@ -57,3 +57,10 @@ Status: **Phase 3C server side implemented**. The activation control is not in t
 - `docs/HYBRID-MEDIA-V1-PHASE3C.md` (this report), `PROGRESS.md`
 
 Stop at the 3C review gate. Phase 8 (preview parity and the activation control) is the next dependency.
+
+## Gaps closed after the first 3C report
+
+- **Captions over a clip shot.** Cues are drawn over an activated shot's clip while the cue is on (`app/server/export/native.mjs`, one caption routine for sequence and clip shots). Verified by a native render: the caption box is dark while the cue is on and the clip is white outside it (`tests/shot-video-export.test.mjs`, 2 of 2).
+- **Missing counts.** The keyframes of a shot whose picture is an active clip are no longer counted as missing pictures. The opening is still counted (its own approval stands). Verified in the activation test: missing pictures fall after activation.
+- Still not done: the activation control in the UI (Phase 8), preview of the clip (Phase 8), and an end-to-end approval-staleness test through the approval routes.
+- Full unit suite after these changes: 923 tests, 921 pass, 0 fail, 2 skipped. Typecheck and build pass.

@@ -414,6 +414,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function artworkCandidates(loaded,frame){
     return (loaded.byKey.get(frame.fingerprint)??[]).map(c=>({...c,prepared:loaded.byVersion.get(frame.fingerprint+':'+c.id)??null}));
   }
+  /** Phase 3C readiness: a keyframe of a shot whose picture is an active approved clip is covered, not a missing picture.
+   * The opening is not covered: its own approval still stands. */
+  function coveredByClip(id,loaded,row){
+    if(!row.uses?.length||openingSequences(loaded.plan).some(seq=>seq.assets[0]===row.fingerprint))return false;
+    return row.uses.some(use=>!!activeVideoRow(id,use.shotId));
+  }
   function lifecycle(loaded,frame,candidates=artworkCandidates(loaded,frame),operation=null){
     return resolveArtworkLifecycle({binding:loaded.bindings.get(frame.fingerprint),candidates,referenceOutdated:frame.referenceOutdated,operation,visualRequired:frame.fullFrame===true});
   }
@@ -450,7 +456,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const loaded=load(id,{planningPreview:true}),{plan,byKey}=loaded;
     if(shotId&&!loaded.shots.some(s=>s.id===shotId)||sceneId&&!loaded.shots.some(s=>s.sceneId===sceneId))throw err(400,'Choose a saved scene or shot for the artwork estimate.');
     const scoped=plan.assets.filter(row=>(!shotId||row.uses.some(u=>u.shotId===shotId))&&(!sceneId||row.uses.some(u=>u.sceneId===sceneId)));
-    const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration).length;
+    const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration&&!coveredByClip(id,loaded,row)).length;
     const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
     const timing=estimateGeneration(samples,missing);
     const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
@@ -478,7 +484,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       assetId:saved?.asset_id??null,duration:saved?.duration??null,mix:cueMix(id,seq,key,saved),versions:audioHistory(id,seq.id,key),
     }));
     const approvals=approvalStatus(id,fps);
-    const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration);
+    const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration&&!coveredByClip(id,loaded,x));
     const missing=missingRows.length;
     const operations=imageOperations(id);
     const timingSamples=[...byKey.values()].flatMap(x=>x.slice(0,1)).map(x=>({model:x.model,quality:x.meta?.quality,seconds:x.seconds}));

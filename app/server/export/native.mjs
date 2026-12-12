@@ -237,18 +237,23 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       const index=Math.max(0,sceneData.findLastIndex(s=>t+1e-7>=s.start));
       const s=sceneData[index],q=t-s.start;
       ctx.clearRect(0,0,${w},${h});
+      // Captions from the shot's cues: over a sequence picture, and over a clip shot (its picture is the clip).
+      const drawCaption=cues=>{
+        if(${JSON.stringify(snapshot.options.captions)}!=='embedded')return;
+        const text=cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
+        if(text){
+          const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
+          ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+          const capW=Math.min(layout.maxWidth,ctx.measureText(text).width+font*1.2);
+          ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
+          ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,layout.maxWidth-font);
+        }
+      };
       if(s.kind==='sequence'&&s.sequence){
         drawSequence(ctx,${w},${h},s.sequence,sequenceImages,q);
-        if(${JSON.stringify(snapshot.options.captions)}==='embedded'){
-          const text=s.sequence.cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
-          if(text){
-            const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
-            ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-            const capW=Math.min(layout.maxWidth,ctx.measureText(text).width+font*1.2);
-            ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
-            ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,layout.maxWidth-font);
-          }
-        }
+        drawCaption(s.sequence.cues);
+      }else if(s.kind==='video'&&s.sequence){
+        drawCaption(s.sequence.cues);
       }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,q);
       else drawEffects(ctx,${w},${h},s.sound,q);
       if(${JSON.stringify(snapshot.options.transition)}==='Dip to black'&&s.sequence?.transition!=='Dip to black'){

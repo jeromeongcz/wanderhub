@@ -46,3 +46,23 @@ test('an activated shot exports its clip frame for frame, with its dialogue kept
   assert.ok(Math.abs(onset/48000-0.5)<0.01,'the dialogue starts at 0.5 s as authored');
   void writeFile;
 });
+
+test('captions for an activated shot are drawn over its clip while the cue is on',{skip:hasChrome?false:'Chrome is not installed for native HyperFrames'},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'wanderer-shot-caption-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const media=join(dir,'media');await mkdir(media,{recursive:true});
+  const clip=join(dir,'white.mp4');
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=white:s=640x360:r=24:d=3','-c:v','libx264','-pix_fmt','yuv420p','-an',clip]);
+  await copyFile(clip,join(media,'white-asset'));
+  const shot={id:'shot-2',sceneId:'scene-2',seconds:3,layers:[],effects:[],audio:[],cues:[{start:0.5,end:1.5,text:'Hello there'}]};
+  const scene=sourceVideoScene(shot,{candidateId:'white-asset',sha256:'x',mime:'video/mp4',fingerprint:'f',coverage:'shot',startSeconds:0,endSeconds:3,requiredSeconds:3},()=>({}));
+  const snapshot={format:'16:9',options:{resolution:'720p',fps:24,quality:'draft',captions:'embedded',transition:'Cut',sceneId:null},scenes:[scene]};
+  const result=await renderNative(snapshot,{dir:join(dir,'run'),media,signal:new AbortController().signal,progress:()=>{}});
+  // Gray luminance of the centre band, frame by frame: a caption box is dark, the plain clip is white.
+  const gray=execFileSync('ffmpeg',['-v','error','-i',result.destination,'-f','rawvideo','-pix_fmt','gray','-'],{maxBuffer:256*1024*1024});
+  const w=1280,h=720,frame=w*h;
+  const darkest=k=>{let min=255;for(let y=560;y<700;y+=2)for(let x=480;x<800;x+=2)min=Math.min(min,gray[k*frame+y*w+x]);return min;};
+  const inside=darkest(Math.floor(1.0*24)), outside=darkest(Math.floor(2.5*24));
+  assert.ok(inside<120,`the caption box is drawn while the cue is on (darkest ${inside})`);
+  assert.ok(outside>200,`no caption outside the cue (darkest ${outside})`);
+});
+
