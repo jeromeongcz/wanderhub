@@ -52,7 +52,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     PRIMARY KEY(project_id,shot_id,candidate_id))`);
   const intervalRows=(id,shotId)=>all('SELECT * FROM shot_interval_sources WHERE project_id=? AND shot_id=? ORDER BY start_seconds',id,shotId);
   const intervalsOf=(id,shotId)=>intervalRows(id,shotId).map(r=>({candidateId:r.candidate_id,fingerprint:r.fingerprint,sha256:r.sha256,mime:r.mime,
-    startSeconds:r.start_seconds,endSeconds:r.end_seconds,trimStartSeconds:r.trim_start,requiredSeconds:r.required_seconds}));
+    startSeconds:r.start_seconds,endSeconds:r.end_seconds,trimStartSeconds:r.trim_start,requiredSeconds:r.required_seconds,
+    audio:(r.receipt?JSON.parse(r.receipt).audio:null)??'muted'}));
   const active=new Map(),approvalCache=new Map();
   const invalidate=id=>approvalCache.delete(id);
   store.exec(`
@@ -616,6 +617,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {fingerprint,name:asset.name,profile:'authored',positive,negative,omitted:[],
       words:positive.split(/\s+/).filter(Boolean).length,
       note:'The authored prompt for this picture, copied unchanged. Native generation may add style guidance that is not included here.'};
+  }
+  /** Phase 7: the approved reference images used to generate this picture, for the prompt dialog. View only; not an editing surface. */
+  function pictureReferences(id,fingerprint){
+    const {plan}=load(id);
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
+    const keys=asset.libraryReferenceIds??[];
+    if(!keys.length)return {fingerprint,references:[]};
+    const rows=all(`SELECT id,asset_id,title FROM library_entries WHERE id IN (${keys.map(()=>'?').join(',')})`,...keys);
+    return {fingerprint,references:rows.map(r=>({id:r.id,assetId:r.asset_id,title:r.title}))};
   }
   /** Phase 3B: where a video for an opening frame must play. 'opening' ends at the next state boundary from the schedule;
    * 'shot' covers the whole shot. An opening interval that the schedule cannot define is refused rather than guessed. */
@@ -1421,7 +1432,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
       .filter(row=>row.id===shotId&&row.fingerprint===reviewVersions[shotId]&&row.motionBasis).map(row=>[row.id,row.motionBasis])):undefined;
     // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
-    const previewShots=timeline.map(s=>s.sourceIntervals?{...s,sourceIntervals:s.sourceIntervals.map(v=>({...v,src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(v.candidateId)}/file`}))}:s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,
+    const previewShots=timeline.map(s=>s.sourceIntervals?{...s,sourceIntervals:s.sourceIntervals.map(v=>({...v,src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(v.candidateId)}/file`}))}:s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,audio:s.sourceVideo.audio,
       src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
     return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
@@ -1754,7 +1765,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

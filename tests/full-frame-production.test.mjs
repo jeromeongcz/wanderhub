@@ -106,6 +106,8 @@ test('full-frame requirements include shot identities and avoid duplicate action
     assert.match(asset.prompt,/blue moonlit bedroom/);
     assert.deepEqual(asset.identityRefs,['mara-ref','room-ref']);
     assert.deepEqual(asset.styleRefs,['style-ref']);
+    // Phase 7: the resolved library reference ids for the prompt dialog's recommended-reference thumbnails.
+    assert.deepEqual(asset.libraryReferenceIds,['mara-ref','room-ref','style-ref']);
     assert.match(asset.prompt,/Keep the blue moonlight and lantern identity/);
     assert.match(asset.prompt,/Mara keeps the lantern in her left hand/);
     assert.match(asset.prompt,/Preserve identity/);

@@ -111,7 +111,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
     },
     get(projectId,id){requireProject(projectId);return view(rowFor(projectId,id));},
     /** Stream the body to a temporary file, verify it, probe it, then store it as an unapproved candidate. */
-    async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null,coverage=null}){
+    async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null,coverage=null,keepAudio=false}){
       requireProject(projectId);
       const target=parseMediaTarget(targetText)??fail(400,'Choose a valid target for this media.');
       const kind=mediaKinds[contentType];
@@ -154,7 +154,9 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         const problem=mediaProblem(facts);
         if(problem)fail(problem.status,problem.message);
         const warnings=mediaWarnings(facts);
-        const coverageRecord=resolved?{...resolved,clipSeconds:facts.duration,fit:fitOf(facts.duration,resolved.requiredSeconds),audio:'muted'}:null;
+        // Phase 6.4: source audio stays muted unless explicitly kept. A clip with no audio track cannot keep audio that isn't there.
+        if(keepAudio&&!facts.hasAudio)fail(400,'This clip has no audio track to keep.');
+        const coverageRecord=resolved?{...resolved,clipSeconds:facts.duration,fit:fitOf(facts.duration,resolved.requiredSeconds),audio:keepAudio?'kept':'muted'}:null;
         await rename(temp,saved);
         const sha256=digest.digest('hex');
         const at=now();
@@ -207,7 +209,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
     },
     /** Phase 6: a timed copy of an uploaded clip, as a new candidate. The source range is retimed by the chosen speed and encoded
      * at 24 fps with its source audio muted. The source stays as it was; the copy records what was done to it. */
-    async derive(projectId,sourceId,{startSeconds,endSeconds,speed}){
+    async derive(projectId,sourceId,{startSeconds,endSeconds,speed,keepAudio=false}){
       requireProject(projectId);
       const source=rowFor(projectId,sourceId);
       if(source.kind!=='video')fail(415,'Only a video can be timed.');
@@ -224,8 +226,10 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       let committed=false;
       try{
         const fps=24,span=endSeconds-startSeconds,effective=span/speed;
+        if(keepAudio&&!source.has_audio)fail(400,'This clip has no audio track to keep.');
+        const audioArgs=keepAudio?['-filter:a',`atempo=${Math.max(.5,Math.min(2,speed))}`,'-c:a','aac']:['-an'];
         await runFfmpeg(['-v','error','-y','-ss',String(startSeconds),'-t',String(span),'-i',join(media,source.id),
-          '-filter:v',`setpts=(PTS-STARTPTS)/${speed},fps=${fps}`,'-an','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-f','mp4',temp],undefined);
+          '-filter:v',`setpts=(PTS-STARTPTS)/${speed},fps=${fps}`,...audioArgs,'-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-f','mp4',temp],undefined);
         let info;
         try{info=await probeFile(temp);}catch{fail(422,'The timed copy could not be read.');}
         const {containerOk,info:facts}=summarizeProbe(info,'video/mp4',(await stat(temp)).size);
@@ -233,7 +237,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         const problem=mediaProblem(facts);
         if(problem)fail(problem.status,problem.message);
         const bytes=(await stat(temp)).size;
-        const coverageRecord={...live,clipSeconds:facts.duration,fit:fitOf(facts.duration,live.requiredSeconds),audio:'muted'};
+        const coverageRecord={...live,clipSeconds:facts.duration,fit:fitOf(facts.duration,live.requiredSeconds),audio:keepAudio?'kept':'muted'};
         await rename(temp,saved);
         const sha256=createHash('sha256').update(await readFile(saved)).digest('hex');
         const at=now();
@@ -243,7 +247,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
             id,projectId,source.target_kind,source.target_key,'video',source.name.replace(/\.[^.]+$/,'')+' · timed '+speed+'×.mp4',
             'video/mp4',bytes,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,facts.variableFrameRate?1:0,0,facts.rotation,'candidate',0,
             JSON.stringify({source:'timed-copy',externalProvider:null,actualPrompt:null,intendedStyle:null,note:null,warnings:[],uploadedAt:at,
-              derivedFrom:source.id,timing:{startSeconds,endSeconds,speed,sourceSeconds:span,effectiveSeconds:effective,fps,audio:'muted'},
+              derivedFrom:source.id,timing:{startSeconds,endSeconds,speed,sourceSeconds:span,effectiveSeconds:effective,fps,audio:keepAudio?'kept':'muted'},
               generation:null,seed:null,checkpoint:null}),at,at,JSON.stringify(coverageRecord));
         });
         committed=true;

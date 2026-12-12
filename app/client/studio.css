@@ -2342,3 +2342,16 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .video-thumb{position:relative;width:120px;max-width:100%}
 .video-thumb img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--border)}
 .play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;font-size:12px}
+
+/* Phase 7: recommended reference thumbnails in the View Prompt & Attachments dialog. */
+.prompt-references{display:grid;gap:6px;margin:4px 0}
+.prompt-reference-grid{display:flex;gap:6px;flex-wrap:wrap}
+.prompt-reference-grid img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+
+/* Phase 6.1/6.2: the shared upload dialogs (image and video) — dropzone, preview and progress. */
+.upload-dialog{display:grid;gap:8px;min-width:min(480px,90vw)}
+.upload-dropzone{display:grid;gap:8px;justify-items:center;padding:16px;border:2px dashed var(--border);border-radius:10px;text-align:center}
+.upload-dropzone.is-drag{border-color:var(--accent,#6c8cff);background:rgba(108,140,255,.06)}
+.upload-dropzone .upload-preview{max-width:100%;max-height:220px;border-radius:8px;object-fit:contain}
+.upload-browse{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px}
+.upload-browse input[type=file]{position:absolute;width:1px;height:1px;opacity:0}

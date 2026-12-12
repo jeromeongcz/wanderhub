@@ -364,7 +364,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(!candidateId&&method==='POST'){
           let name;
           try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
-          const saved=await mediaCandidates.upload(projectId,{targetText:url.searchParams.get('target'),coverage:url.searchParams.get('coverage'),name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          const saved=await mediaCandidates.upload(projectId,{targetText:url.searchParams.get('target'),coverage:url.searchParams.get('coverage'),keepAudio:url.searchParams.get('keepAudio')==='1',name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
           publish();
           return reply(res,201,saved);
         }
@@ -373,7 +373,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
         if(candidateId&&action==='approve'&&method==='POST'){const body=req.headers['content-type']==='application/json'?await jsonBody(req,2_000):null;const saved=mediaCandidates.approve(projectId,candidateId,{startSeconds:body?.startSeconds});publish();return reply(res,200,saved);}
         if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
-        if(candidateId&&action==='retime'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed)});publish();return reply(res,201,made);}
+        if(candidateId&&action==='retime'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed),keepAudio:body?.keepAudio===true});publish();return reply(res,201,made);}
       }catch(error){
         req.resume();
         if(error instanceof MediaCandidateError)throw new Fault(error.status,error.message);
@@ -563,6 +563,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
     const seqVideoPrompt=idRoute('projects','/sequences/video-prompt/([0-9a-f]{32})').exec(p);
     if(method==='GET'&&seqVideoPrompt)return reply(res,200,sequences.videoPrompt(seqVideoPrompt[1],seqVideoPrompt[2],url.searchParams.get('coverage')));
+    const seqReferences=idRoute('projects','/sequences/references/([0-9a-f]{32})').exec(p);
+    if(method==='GET'&&seqReferences)return reply(res,200,sequences.pictureReferences(seqReferences[1],seqReferences[2]));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
     if(method==='POST'&&seqImport)return receive(req,res,sequences.frameDestination(seqImport[1],seqImport[2]),url,null,seqImport[2]);
     const seqHistory=idRoute('projects','/sequences/history/([0-9a-f]{32})').exec(p);
@@ -765,7 +767,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const info=await stat(file).catch(()=>null);
     if (!info?.isFile()) throw new Fault(404,'Run npm run build, or open the Vite development address.');
     res.writeHead(200,{'content-type':staticTypes[extname(file)],'content-length':info.size,
-      'content-security-policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
+      'content-security-policy':"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
     const fileStream=createReadStream(file);
     fileStream.once('error',()=>res.destroy());
     res.once('close',()=>fileStream.destroy());

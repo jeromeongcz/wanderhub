@@ -12,6 +12,7 @@ import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
 import {candidateApproved,currentCandidate,artworkStatusText} from '../shared/artwork-lifecycle.ts';
 import {pictureSource,shotSource} from '../shared/media-source.ts';
+import {ImageUploadDialog,VideoUploadDialog} from './upload-dialogs.tsx';
 import type {ArtworkLifecycle} from '../shared/artwork-lifecycle.ts';
 import {ImagePromptInspector,ReferenceWorkspace} from './imagegen-inspector.tsx';
 import {ArtworkReview,AiAssessment,useSavedReviews} from './artwork-review.tsx';
@@ -29,7 +30,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,type ShotInterval,type ContinuityNotes} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -64,7 +65,7 @@ const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually a
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
-type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean};
+type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:{id:string;assetId:string;title:string}[]};
 /** Phase 7: a prompt in a modal dialog: prompt type, target length, the full text and a Copy action. */
 function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied:(text:string)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
@@ -76,14 +77,19 @@ function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied
       <small>Prompt type: {view.kind==='image'?'image':'video'}{view.seconds!==undefined?` · Target duration: ${view.seconds} seconds`:''}</small>
       {view.copyFailed&&<p role="status">Clipboard unavailable. Select the text and copy it by hand.</p>}
       <textarea readOnly rows={10} aria-label="Complete prompt" value={text} onFocus={e=>e.currentTarget.select()}/>
+      {view.references&&view.references.length>0&&<div className="prompt-references" aria-label="Recommended reference images">
+        <strong>Recommended references</strong>
+        <div className="prompt-reference-grid">{view.references.map(r=><a key={r.id} href={media(r.assetId)} target="_blank" rel="noreferrer" title={r.title}>
+          <img alt={r.title} src={media(r.assetId)}/>
+        </a>)}</div>
+      </div>}
       <div className="dialog-actions"><button type="button" className="primary" onClick={()=>copied(text)}>Copy prompt</button><button type="button" onClick={close}>Close</button></div>
     </div>
   </dialog>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
-  const [coverage,setCoverage]=useState<'shot'|'opening'>('shot');
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
   const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
@@ -91,6 +97,9 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   const [starts,setStarts]=useState<Record<string,number>>({});
   // Phase 6: the playback speed for a timed copy, per candidate (1× when not chosen).
   const [speeds,setSpeeds]=useState<Record<string,number>>({});
+  // Phase 6.4: whether to keep a clip's own audio for each candidate's timed copy. Muted by default. Upload itself now
+  // goes through the shared Upload Video dialog (Phase 6.1/6.2), which has its own mute/keep control.
+  const [keepCopyAudio,setKeepCopyAudio]=useState<Record<string,boolean>>({});
   // Phase 8 intervals: the clips that own part of this shot now.
   const [intervals,setIntervals]=useState<ShotInterval[]>([]);
   // Phase 8 continuity: where the shot’s media changes, from the plan.
@@ -101,7 +110,7 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
     if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
     if(shotId)void shotIntervals(project,shotId).then(r=>setIntervals(r.intervals)).catch(()=>setIntervals([]));
   };
-  useEffect(load,[project,fingerprint,shotId]);
+useEffect(load,[project,fingerprint,shotId,refreshSignal]);
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
   const fullShot=kind==='opening'&&!!active?.active;
   return <div className="opening-videos">
@@ -127,15 +136,7 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
         <img alt={`Last frame of the video to ${v.endSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=${Math.max(0,v.endSeconds-1/24)}`}/>
       </div>)}
     </div>}
-    {kind==='opening'&&<label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
     {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
-    <label>Upload video<input id={'video-upload-'+fingerprint} type="file" accept="video/mp4,video/webm" disabled={busy||working} onChange={async e=>{
-      const file=e.target.files?.[0];e.target.value='';if(!file)return;
-      setWorking(true);setMessage('');
-      try{await uploadFrameVideo(project,fingerprint,kind,kind==='keyframe'?'keyframe':coverage,file,()=>{});load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
-      catch(err){setMessage((err as Error).message);}
-      finally{setWorking(false);}
-    }}/></label>
     {message&&<p role="status">{message}</p>}
     {items?.map(c=><div key={c.id} className="opening-video-row">
       <strong>{c.name}</strong>
@@ -150,13 +151,16 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
         // A timed copy plays the source range at the chosen speed, so its effective length is the required length. Source audio is muted.
         const speed=speeds[c.id]??1,start=starts[c.id]??0,span=c.coverage.requiredSeconds*speed,end=start+span;
         const fits=end<=c.coverage.clipSeconds+1e-6&&c.coverage.fit!=='fits';
+        const keep=keepCopyAudio[c.id]??false;
         return <div className="timed-copy">
           <label>Speed<select value={speed} onChange={e=>setSpeeds({...speeds,[c.id]:Number(e.target.value)})}>
             <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
-          <small>{fits?`Timed copy: source ${start.toFixed(2)}–${end.toFixed(2)} s at ${speed}×, plays ${c.coverage.requiredSeconds.toFixed(2)} s. Source audio is muted.`:c.coverage.fit==='fits'?'This clip already fits.':'The clip is too short for this speed and start.'}</small>
+          <label><input type="checkbox" checked={keep} disabled={busy||working} onChange={e=>setKeepCopyAudio({...keepCopyAudio,[c.id]:e.target.checked})}/> Keep source audio (muted by default)</label>
+          {keep&&hasDialogue&&<small className="warn-text">This shot already has dialogue. Keeping the clip’s audio may duplicate or conflict with it; review the mix after the copy is made. Kept audio plays in export only, not in preview.</small>}
+          <small>{fits?`Timed copy: source ${start.toFixed(2)}–${end.toFixed(2)} s at ${speed}×, plays ${c.coverage.requiredSeconds.toFixed(2)} s.${keep?' Source audio is kept, retimed with the picture.':' Source audio is muted.'}`:c.coverage.fit==='fits'?'This clip already fits.':'The clip is too short for this speed and start.'}</small>
           <button type="button" disabled={busy||working||!fits} onClick={async()=>{
             setWorking(true);setMessage('');
-            try{await timedCopy(project,c.id,{startSeconds:start,endSeconds:end,speed});load();onChanged();setMessage('Timed copy saved as a candidate. Approve it to record it.');}catch(err){setMessage((err as Error).message);}
+            try{await timedCopy(project,c.id,{startSeconds:start,endSeconds:end,speed,keepAudio:keep});load();onChanged();setMessage('Timed copy saved as a candidate. Approve it to record it.');}catch(err){setMessage((err as Error).message);}
             finally{setWorking(false);}
           }}>Make timed copy</button>
         </div>;
@@ -475,8 +479,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   /** Phase 7: the complete image prompt of a picture, in a dialog, with its prompt type and length. */
   async function viewPrompt(name:string,fingerprint:string){
     setError('');
-    try{const p=await openingPrompt(project.id,fingerprint);setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative});}
-    catch(e){setError((e as Error).message);}
+    try{
+      const p=await openingPrompt(project.id,fingerprint);
+      const refs=await pictureReferences(project.id,fingerprint).then(r=>r.references).catch(()=>[]);
+      setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative,references:refs});
+    }catch(e){setError((e as Error).message);}
   }
   /** Phase 7: copies a prompt for the Copy menu; the clipboard being unavailable opens the prompt in a dialog instead. */
   async function copyPrompt(label:string,load:()=>Promise<{positive:string;negative:string;requiredSeconds?:number}>,kind:'image'|'video'){
@@ -491,6 +498,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     }catch(e){setError((e as Error).message);}
   }
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
+  // Phase 6.1/6.2: the shared upload dialogs, open for at most one picture's image or video at a time.
+  const [imageDialogFor,setImageDialogFor]=useState<string|null>(null);
+  const [videoDialogFor,setVideoDialogFor]=useState<string|null>(null);
+  const [videoRefresh,setVideoRefresh]=useState<Record<string,number>>({});
   const sceneIds=new Set(scenes.map(s=>s.id));
   // Image jobs and sequence preparation or analysis, by stored kind rather than label.
   const relevant=jobs.filter(j=>(j.project_id===project.id||!!j.scene_id&&sceneIds.has(j.scene_id))&&(j.imagegen||j.sequence_operation==='prepare'||j.sequence_operation==='landmarks'));
@@ -1442,8 +1453,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   <div className="frame-prompt"><strong>Positive prompt</strong><p>{row.prompt}</p><strong>Negative prompt</strong><p>{row.negative||'None'}</p></div>
                   <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
               {(isOpeningRow||isKeyframeRow)&&<div className="reference-secondary-actions">
-                <button type="button" disabled={busy||!!upload} onClick={()=>document.getElementById('opening-upload-'+row.fingerprint)?.click()}>Upload Image</button>
-                <button type="button" disabled={busy||!!upload} onClick={()=>document.getElementById('video-upload-'+row.fingerprint)?.click()}>Upload Video</button>
+                <button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>
+                <button type="button" disabled={busy||!!upload} onClick={()=>setVideoDialogFor(row.fingerprint)}>Upload Video</button>
                 <details className="copy-menu">
                   <summary aria-haspopup="menu">Copy ▾</summary>
                   <div className="copy-menu-items" role="menu">
@@ -1455,14 +1466,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   </div>
                 </details>
               </div>}
-              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
-              <label>Upload image<input id={'opening-upload-'+row.fingerprint} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!upload} onChange={async e=>{
-                const file=e.target.files?.[0];e.target.value='';if(!file)return;
-                setWork('Importing prepared frame');setError('');
-                try{await uploadOpeningImage(project.id,row.fingerprint,file,(done,total)=>setUpload({done,total}));await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}
-                catch(e){setError((e as Error).message);}
-                finally{setUpload(null);setWork('');}
-              }}/></label>
+              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+              {imageDialogFor===row.fingerprint&&<ImageUploadDialog title={'Upload Image · '+name} subtitle={isOpeningRow?'Opening frame':'Keyframe'}
+                upload={(file,onProgress,onXhr)=>uploadOpeningImage(project.id,row.fingerprint,file,onProgress,onXhr)}
+                close={async uploaded=>{setImageDialogFor(null);if(uploaded){await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}}}/>}
+              {videoDialogFor===row.fingerprint&&<VideoUploadDialog target={{project:project.id,fingerprint:row.fingerprint,kind:isOpeningRow?'opening':'keyframe',coverageChoice:isOpeningRow,
+                hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
+                upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
+                close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
               {row.role==='character'&&<details><summary>Generate with a pose guide</summary>
                 <form className="form" onSubmit={e=>{
                   e.preventDefault();const data=new FormData(e.currentTarget);
