@@ -8,6 +8,7 @@ import { build } from 'esbuild';
 import { CreativeError } from '../creative/providers.mjs';
 import { qcArgs, qualityReport } from './quality.mjs';
 import { nativeAudio } from '../audio/native-track.mjs';
+import { windowTrack, windowCue } from '../../shared/shot-window.ts';
 import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
 import { captionLayout, defaultCaptionStyle, drawTitleCard, emptyTitle, titleAlpha, titleSeconds } from '../../shared/export-look.ts';
 
@@ -78,11 +79,19 @@ const timeStamp=(seconds)=>{
   const t=Math.max(0,Math.round(seconds*1000)),pad=(n,w)=>String(n).padStart(w,'0');
   return `${pad(Math.floor(t/3_600_000),2)}:${pad(Math.floor(t/60_000)%60,2)}:${pad(Math.floor(t/1000)%60,2)},${pad(t%1000,3)}`;
 };
+/** A scene that plays a window of its shot's animation (Phase 8 step 1), not the whole shot. */
+function isWindow(s){return (s.animationOffset??0)>0||(s.animationSeconds??s.seconds)>s.seconds+1e-9;}
+
 export function subtitleFile(timeline){
   const cues=[];
   for(const s of timeline){
     if(s.sequence){
-      for(const c of s.sequence.cues)if(c.text.trim()&&c.end>c.start)cues.push({start:s.start+c.start,end:s.start+c.end,text:c.text.replace(/[<>\r\n]/g,' ').trim()});
+      const windowed=isWindow(s);
+      for(const c of s.sequence.cues){
+        if(!c.text.trim()||!(c.end>c.start))continue;
+        const part=windowed?windowCue(c,s.animationOffset??0,s.seconds):{start:c.start,end:c.end};
+        if(part)cues.push({start:s.start+part.start,end:s.start+part.end,text:c.text.replace(/[<>\r\n]/g,' ').trim()});
+      }
       continue;
     }
     const snd=s.sound,voice=snd?.tracks.find(t=>t.slot==='voice');
@@ -140,6 +149,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       for(const [j,l] of shot.sequence.layers.entries())for(const [k,f] of sequenceLayerFrames(l).entries()){
         f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
       }
+      if(isWindow(shot))shot.sequence.audio=shot.sequence.audio.flatMap(t=>{const w=windowTrack(t,shot.animationOffset??0,shot.seconds);return w?[{...t,...w}]:[];});
       for(const [j,t] of shot.sequence.audio.entries()){
         t.src=await stageFaded(await stage(t.asset,prefix+'-seq-audio-'+j),t.fade,prefix+'-seq-audio-'+j);delete t.asset;
       }

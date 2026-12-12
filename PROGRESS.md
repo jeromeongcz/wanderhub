@@ -2132,3 +2132,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - A native scene can play a window of its shot's animation (`animationOffset`, `animationSeconds`). Verified by `tests/window-animation.test.mjs` (window frames match the full shot's frames) and the full unit suite (942 pass, 0 fail, 2 skipped). Audio, captions and preview follow in later steps. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
 
+## Hybrid Media Production V1 — Phase 8, step 2 (window audio and captions)
+
+- A windowed scene keeps the sequence audio inside its window, at window time, and shows its subtitles inside the window. Verified by `tests/window-audio.test.mjs` (3) and the full unit suite (944 pass, 0 fail, 2 skipped). Scene sound of raster shots, SRT checks and preview follow later.
+
