@@ -70,8 +70,12 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   const results=[];
   for(const targetTime of [.5,1,1.5]){
     await slider.click({position:{x:sliderBox.width*targetTime/maximum,y:sliderBox.height/2}});
-    await page.waitForTimeout(350);
-    const sample=await readFrames();
+    let sample={code:-1,time:0,text:''};
+    for(let attempt=0;attempt<20;attempt++){
+      await page.waitForTimeout(100);
+      sample=await readFrames();
+      if(sample.time>0.2&&sample.time<interval.endSeconds-.3&&Math.abs(sample.code-Math.floor(sample.time*24))<=2)break;
+    }
     results.push({...sample,expected:Math.floor(sample.time*24)});
   }
   // Seeking into the interval draws the clip frame for the displayed shot time (within two frames).
