@@ -1,53 +1,30 @@
-# Hybrid Media Production V1 — Phase 8 preview parity and activation control
+# Hybrid Media Production V1 — Phase 8 (timeline foundation)
 
-Status: **Phase 8 partly implemented**. The activation control is in the opening panel, and the preview draws an activated shot's clip; browser playback of the clip is verified for a single shot. Mixed-shot boundaries and scrubbing are not verified. Stop at the Phase 8 review gate.
+Status: **Phase 8 gate not met.** This step adds the timeline model only. Preview and export are unchanged, and keyframe clips still cannot become the active source.
 
-## What Phase 8 does
+## What this step adds
 
-**One rule for a shot's picture** (`app/shared/shot-source.ts`). A shot whose picture is an active approved clip shows that clip at the shot's own time: no trim, no speed change, held on the last picture past the end. Otherwise the shot shows its native picture. Preview and export both use this decision: export through the clip scene (Phase 3C), preview through the same rule in the player.
+`app/shared/source-timeline.ts`:
+- **validateTimeline**: reports a shot with no length, a clip that ends before it starts, a clip past the end of the shot, two overlapping clips, a boundary that is not on a frame at 24 or 30 fps, and a clip that starts before its first frame.
+- **sourceAt**: the source at each shot time. A clip shows the last frame at or before that time, from its trim start, and holds its last frame at its end. Outside every clip the shot shows native animation.
+- **boundaries**: each media change (native to video, video to native, the start of a video) with review notes. The notes say what to check and do not claim the two sides match, because technical metadata cannot show visual continuity.
 
-**Preview draws the clip.** The shot preview carries the clip's file address. The player draws the clip frame onto the same canvas as the native pictures, seeks the clip when it is out of step with the shot time, and waits for a frame instead of skipping it. Native picture frames are not loaded for a clip shot, and the shot's audio and captions keep playing as before.
+## Verified
 
-**Activation control.** On the opening frame's row, each approved entire-shot clip that is current shows **Use for this shot**. The clip in use shows **Used for this shot** and **Stop using this clip**. Activation and removal use the Phase 3C endpoints. Activation changes what preview and export show, and approvals for the shot must be given again (Phase 3C).
+- `tests/source-timeline.test.mjs` (4): resolution by time, the held last frame, overlap, out-of-range and off-frame reports, and boundary notes.
+- Typecheck passes.
 
-**Readiness for a clip shot.** A shot whose picture is an active clip does not need its native artwork to compile for preview: the clip replaces it. Without a clip, the shot needs its artwork again, and its preview is refused with "Approve missing artwork" (verified).
+## Not done (Phase 8 gate)
 
-## Verification
+- **Keyframe clips as active sources.** Activation and the export of a shot whose interval is a clip, with native animation on either side.
+- **Preview and export use the timeline.** Both still use the full-shot rule (`shotSourceAt`).
+- **Simultaneous movement (8.4).** Suppressing native transforms that a clip already contains.
+- **Continuity boundary previews (8.5).** Adjacent boundary frames are not shown.
 
-- `tests/shot-source.test.mjs` is folded into `tests/shot-preview-clip.test.mjs`: the rule gives the clip at the shot time, holds the last picture past the end, and gives the native picture otherwise (1 of 1 unit assertion set).
-- `tests/shot-preview-clip.test.mjs`: 2 of 2 pass. The preview of an activated shot carries the clip address; after removal the shot's preview is refused until its artwork is approved.
-- `tests/browser-shot-source.mjs`: 1 of 1 passes. A user can use an approved clip for its shot from the opening panel, see the confirmation, stop using it, and the page reports no errors.
-- Earlier tests still pass, including the native export frame check (72 of 72) and the caption check.
-- Full unit suite: 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+## Decision needed
 
-## Browser playback check (closed gap)
+Native animation around a clip interval needs export to cut the shot's animation to the time before and after the clip. The options are:
+1. Split the shot into separate export scenes (native, clip, native), each with its own slice of the animation.
+2. Keep one scene and draw the clip over the native animation for its interval, with the animation still running underneath.
 
-`tests/browser-preview-clip.mjs` (1 of 1 passes) opens the scene preview of a single activated shot, presses Play, and reads the preview canvas eight times while it plays. Each read decodes the clip's own frame index from the canvas and compares it with the time the player shows. Eight reads between 0.37 s and 3.2 s each matched the clip frame for their displayed time within one frame. The page reports no errors.
-
-Export of the same clip is checked frame by frame against the clip (72 of 72 frames, `tests/shot-video-export.test.mjs`). Both match the clip at the same times, so preview and export agree on the picture; they are checked separately, not in the same run.
-
-## Not verified
-
-1. **Clip-to-native and clip-to-clip boundaries** in one preview: the check uses a single-shot scene, because a second shot needs approved artwork that this fixture does not have.
-2. **Scrubbing and seeking accuracy** of the preview's clip: not measured (the scene player has no timeline control; the shot-card timeline is for native shots).
-3. **Preview-to-export pixel comparison in one run**: not measured.
-
-## Not done
-
-1. **Keyframe clips in the shot:** combining keyframe clips with native animation, and switching a keyframe between image and video (Phase 4 items).
-2. **Continuity guidance** at media boundaries (Phase 8.5): not built.
-3. **Overlap and gap validation** across the shot timeline (Phase 8.3) beyond the existing checks.
-4. **Heavy-job lock** for probing and the preview frame work: unchanged.
-5. **Trimming and speed** (Phase 6).
-
-## Modified files
-
-- `app/shared/shot-source.ts` (new): the shot picture rule.
-- `app/server/sequence/assemble.mjs`: a clip shot does not need its native artwork to be ready.
-- `app/server/sequence/production.mjs`: the preview carries the clip's file address; compile passes the clip shots to assembly.
-- `app/client/sequence-production.tsx`: the player draws the clip; the opening panel's Use / Stop controls.
-- `app/client/api.ts`: `shotSourceVideo`, `useShotSourceVideo`, `stopShotSourceVideo`.
-- `tests/shot-preview-clip.test.mjs`, `tests/browser-shot-source.mjs` (new)
-- `docs/HYBRID-MEDIA-V1-PHASE8.md` (this report), `PROGRESS.md`
-
-Stop at the Phase 8 review gate.
+Option 1 matches the existing scene model and keeps native motion exact; option 2 is less work but duplicates motion that the clip already contains.

@@ -2128,3 +2128,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Phase 9 partly: Generate Missing skips keyframes covered by an active approved video; the gallery shows covered keyframes separately. Verified: `tests/generation-covered.test.mjs` (1), full unit suite (941 pass, 0 fail, 2 skipped), browser shot-source, opening-frame and preview tests.
 - Phase 8 gate not met: interval (keyframe) video activation, hybrid playback, timeline validation, continuity guidance and simultaneous-movement handling are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
 
+## Hybrid Media Production V1 — Phase 8 (timeline foundation)
+
+- Pure timeline model (`app/shared/source-timeline.ts`): source at each time, validation (overlap, range, frame alignment), boundary review notes. Preview and export unchanged; keyframe clips still cannot be active sources.
+- Verified: `tests/source-timeline.test.mjs` (4), typecheck, full unit suite (945 pass, 0 fail, 2 skipped).
+- Phase 8 gate not met: the export composition for native animation around a clip interval needs a decision. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+
