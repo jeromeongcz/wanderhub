@@ -11,7 +11,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 // Phase 8 intervals, preview: an approved clip that owns the opening interval of a shot shows its own frame inside that interval,
 // at the time export uses; outside the interval the shot shows native animation. The clip carries its frame index in eight pixel
 // blocks, so each canvas read gives the clip frame on screen. ComfyUI is held and never used.
-test('the preview shows the interval clip’s frame inside its interval',async t=>{
+test('Motion & Animation preview shows the interval clip’s frame inside its interval',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-interval-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
   const f=await app(t,{mock});
@@ -48,11 +48,14 @@ test('the preview shows the interval clip’s frame inside its interval',async t
   page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Scene Preview & Approval'}).first().click();
-  await page.getByRole('button',{name:/^Preview (selected shot|all scenes)$|^Generate motion preview$/}).first().click();
+  await page.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=page.locator('section[aria-label="Sequence preview"]').first();
   await player.locator('canvas.sequence-preview').waitFor({state:'attached'});
-  await page.getByRole('button',{name:'Play',exact:true}).first().click();
+  const slider=player.locator('input[aria-label="Preview timeline"],input[aria-label="Preview position"]');
+  const sliderBox=await slider.boundingBox();
+  assert.ok(sliderBox,'Motion & Animation exposes its preview timeline');
+  const maximum=Number(await slider.getAttribute('max'));
   const readFrames=()=>page.evaluate(()=>{
     const c=document.querySelector('canvas.sequence-preview');const ctx=c.getContext('2d');
     const {width:w,height:h}=c;
@@ -65,14 +68,23 @@ test('the preview shows the interval clip’s frame inside its interval',async t
     return {code,time:Number(text.split('/')[0]),text};
   });
   const results=[];
-  for(let i=0;i<12;i++){
-    await page.waitForTimeout(250);
-    const sample=await readFrames();
+  for(const targetTime of [.5,1,1.5]){
+    await slider.click({position:{x:sliderBox.width*targetTime/maximum,y:sliderBox.height/2}});
+    let sample={code:-1,time:0,text:''};
+    // CI runs this alongside other browser suites, and a paused video can need
+    // several seconds to decode after a seek on a busy runner.
+    for(let attempt=0;attempt<100;attempt++){
+      await page.waitForTimeout(100);
+      sample=await readFrames();
+      if(sample.time>0.2&&sample.time<interval.endSeconds-.3&&Math.abs(sample.code-Math.floor(sample.time*24))<=2)break;
+    }
     results.push({...sample,expected:Math.floor(sample.time*24)});
   }
-  // Inside the interval, each read shows the clip frame for the time the player shows (within two frames of playback lag).
-  const inside=results.filter(r=>r.time>0.2&&r.time<interval.endSeconds-0.3);
-  assert.ok(inside.length>=3,'the preview played through the interval clip');
-  for(const r of inside)assert.ok(Math.abs(r.code-r.expected)<=2,`at ${r.time}s the preview shows clip frame ${r.code}, expected about ${r.expected}`);
+  // Seeking into the interval draws the clip frame for the displayed shot time (within two frames).
+  assert.equal(results.length,3);
+  for(const r of results){
+    assert.ok(r.time>0.2&&r.time<interval.endSeconds-.3,`seek landed inside the clip interval: ${r.time}s`);
+    assert.ok(Math.abs(r.code-r.expected)<=2,`at ${r.time}s the preview shows clip frame ${r.code}, expected about ${r.expected}`);
+  }
   assert.deepEqual(errors,[],'the page reports no errors');
 });

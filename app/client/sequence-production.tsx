@@ -267,6 +267,17 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
       void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
     };
     const clips=new Map<string,HTMLVideoElement>();
+    const requestedFrames=new WeakMap<HTMLVideoElement,{seconds:number;ready:boolean}>();
+    const seekClip=(clip:HTMLVideoElement,seconds:number)=>{
+      if(Math.abs(clip.currentTime-seconds)>.04&&!clip.seeking){
+        const request={seconds,ready:false};requestedFrames.set(clip,request);
+        clip.addEventListener('seeked',()=>{if(requestedFrames.get(clip)===request)request.ready=true;},{once:true});
+        clip.currentTime=seconds;
+      }
+      const request=requestedFrames.get(clip);
+      const frameReady=!request||Math.abs(request.seconds-seconds)>.04||request.ready;
+      return frameReady&&clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
+    };
     const pauseAudio=()=>{for(const node of activeAudio.values())node.pause();};
     const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};
     const render=(now:number)=>{
@@ -308,8 +319,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
           const v=shot.sourceIntervals!.find(x=>x.candidateId===interval.candidateId)!;
           let clip=clips.get(v.candidateId);
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=v.src;clips.set(v.candidateId,clip);}
-          if(Math.abs(clip.currentTime-interval.sourceSeconds)>.04)clip.currentTime=interval.sourceSeconds;
-          if(clip.readyState<2){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+          if(!seekClip(clip,interval.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
           ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawn=t;
         }else if(shot.sourceVideo){
           // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
@@ -317,8 +327,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
           let clip=clips.get(shot.id);
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=shot.sourceVideo.src;clips.set(shot.id,clip);}
           if(source.kind==='clip'){
-            if(Math.abs(clip.currentTime-source.sourceSeconds)>.04)clip.currentTime=source.sourceSeconds;
-            if(clip.readyState<2){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+            if(!seekClip(clip,source.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
             ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);
           }
           drawn=t;
