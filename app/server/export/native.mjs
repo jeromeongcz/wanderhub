@@ -135,7 +135,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const shot={sceneId:s.sceneId,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
       mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.seconds},sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
-      shot.kind='sequence';shot.sequence=structuredClone(s.sequence);
+      // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
+      shot.kind=s.asset?.mime.startsWith('video/')?'video':'sequence';shot.sequence=structuredClone(s.sequence);
       for(const [j,l] of shot.sequence.layers.entries())for(const [k,f] of sequenceLayerFrames(l).entries()){
         f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
       }
@@ -145,7 +146,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
     if(s.asset){
       const src=await stage(s.asset,prefix+'-main');
-      if(shot.kind==='video'){
+      // A clip is decided by its file, not by the shot kind: a sequence shot that carries an approved clip has kind 'sequence'.
+      if(s.asset.mime.startsWith('video/')){
         const meta=await probe(join(dir,src),signal);
         const pic=meta.streams?.find(x=>x.codec_type==='video');
         const duration=Number(pic?.duration??meta.format?.duration);
@@ -235,18 +237,23 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       const index=Math.max(0,sceneData.findLastIndex(s=>t+1e-7>=s.start));
       const s=sceneData[index],q=t-s.start;
       ctx.clearRect(0,0,${w},${h});
+      // Captions from the shot's cues: over a sequence picture, and over a clip shot (its picture is the clip).
+      const drawCaption=cues=>{
+        if(${JSON.stringify(snapshot.options.captions)}!=='embedded')return;
+        const text=cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
+        if(text){
+          const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
+          ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+          const capW=Math.min(layout.maxWidth,ctx.measureText(text).width+font*1.2);
+          ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
+          ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,layout.maxWidth-font);
+        }
+      };
       if(s.kind==='sequence'&&s.sequence){
         drawSequence(ctx,${w},${h},s.sequence,sequenceImages,q);
-        if(${JSON.stringify(snapshot.options.captions)}==='embedded'){
-          const text=s.sequence.cues.filter(c=>q>=c.start&&q<c.end).map(c=>c.text).join(' · ');
-          if(text){
-            const layout=captionLayout(${JSON.stringify(captionStyle)},${w},${h}),font=layout.font,y=layout.y;
-            ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-            const capW=Math.min(layout.maxWidth,ctx.measureText(text).width+font*1.2);
-            ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect((${w}-capW)/2,y-font*.8,capW,font*1.6);
-            ctx.fillStyle='#f8f8f5';ctx.fillText(text,${w}/2,y,layout.maxWidth-font);
-          }
-        }
+        drawCaption(s.sequence.cues);
+      }else if(s.kind==='video'&&s.sequence){
+        drawCaption(s.sequence.cues);
       }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,q);
       else drawEffects(ctx,${w},${h},s.sound,q);
       if(${JSON.stringify(snapshot.options.transition)}==='Dip to black'&&s.sequence?.transition!=='Dip to black'){

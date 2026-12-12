@@ -1321,6 +1321,8 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
 .reference-workflow-banner,.reference-workspace-intro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .reference-workflow-banner{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-top)}
 .reference-workflow-banner p,.reference-workspace-intro p,.reference-review-card>p{color:var(--muted)}
+.reference-secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.reference-secondary-actions button{width:100%}
 .reference-review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px;align-items:start}
 .reference-review-card{display:grid;min-width:0;gap:10px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-top);overflow-wrap:anywhere}
 .reference-review-card header{display:flex;justify-content:space-between;align-items:start;gap:8px;flex-wrap:wrap}

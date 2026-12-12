@@ -6,6 +6,8 @@ import {createSequenceProduction} from './sequence/production.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { probe } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -23,8 +25,10 @@ import { createPublish } from './publish.mjs';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
+import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createImageGen } from './imagegen/engine.mjs';
 import { createRequirements } from './imagegen/requirements.mjs';
+import { createReferenceUpload } from './imagegen/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { formats, kinds } from '../shared/model.ts';
@@ -33,6 +37,8 @@ const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const idRoute = (base, tail = '') => new RegExp(`^/api/${base}/(${uuid})${tail}$`);
 const MAX = 128 * 1024 * 1024;
 const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'];
+// Production frames take PNG, or JPEG and WebP that are converted to a PNG of the same size (Phase 3A).
+const frameMimes = ['image/png', 'image/jpeg', 'image/webp'];
 const mainDir = fileURLToPath(new URL('../../', import.meta.url));
 const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
 class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -117,11 +123,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
+  // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
+  const mediaCandidates=createMediaCandidates({store,media,resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createImageGen({store,media,publish,lock:heavyLock,requirements,exporter,clientOptions:imagegenClient,assertOpeningReady:(id,key)=>sequences.assertOpeningReady(id,key)});
+  const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
@@ -149,7 +158,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   async function receive(req,res,sceneId,url,slot=null,frame=null) {
     const scene = expect(get('SELECT * FROM scenes WHERE id=?',sceneId),'Scene');
     if(slot!==null)member(slot,slots,'sound track');
-    const mime = member(req.headers['content-type'],frame?['image/png']:slot?['audio/wav','audio/mpeg']:allowed,'media type');
+    const mime = member(req.headers['content-type'],frame?frameMimes:slot?['audio/wav','audio/mpeg']:allowed,'media type');
     const size = Number(req.headers['content-length']);
     if (!Number.isSafeInteger(size) || size<16 || size>MAX) throw new Fault(413,'Choose a file from 16 bytes to 128 MB.');
     if(frame&&size>32*1024*1024)throw new Fault(413,'A prepared frame must be at most 32 MB.');
@@ -191,6 +200,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const asset = randomUUID(), saved = join(media,asset);
     const tmp = saved+'.part';
     let fh, count=0, header=Buffer.alloc(0), checkpoint=0, committed=false;
+    // A converted picture keeps its uploaded file as its own asset; the production picture is the PNG.
+    let original=null, storedMime=mime, storedBytes=size, converted=false;
     try {
       fh = await open(tmp,'wx',0o600);
       for await (const chunk of req) {
@@ -214,6 +225,22 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       await rename(tmp,saved);
       if (active.cancelled) throw new Fault(409,'Import cancelled.');
       let image=null,fullFrame=false;
+      if(frame&&mime!=='image/png'){
+        const originalId=randomUUID(), originalPath=join(media,originalId), derived=saved+'.derived.png';
+        await rename(saved,originalPath);
+        original={id:originalId,path:originalPath,mime,bytes:size};
+        converted=true;
+        await new Promise((resolve,reject)=>execFile(process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg',
+          ['-nostdin','-v','error','-i',originalPath,'-frames:v','1','-f','image2','-c:v','png','-y',derived],{timeout:60_000},
+          error=>error?reject(new Fault(422,'This picture could not be read. Export it again as a standard PNG, JPEG or WebP.')):resolve()));
+        const source=(await probe(originalPath)).streams?.find(stream=>stream.codec_type==='video');
+        await rename(derived,saved);
+        const produced=validatePng(await readFile(saved));
+        if(!source||produced.width!==source.width||produced.height!==source.height)
+          throw new Fault(422,'The picture could not be converted without changing its size. Export it as a PNG and import again.');
+        storedMime='image/png';
+        storedBytes=(await stat(saved)).size;
+      }
       if(frame){
         const bytes=await readFile(saved);
         try{image=validatePng(bytes);}catch(e){throw new Fault(415,'Invalid sequence PNG: '+e.message);}
@@ -225,10 +252,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }
       tx(() => {
         const now = Date.now();
-        run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',asset,scene.id,name,mime,size,now);
+        if(original)run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',original.id,scene.id,'Original · '+name,original.mime,original.bytes,now);
+        run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',asset,scene.id,name,storedMime,storedBytes,now);
         if(frame)run("INSERT INTO imagegen_results (id,job_id,scene_id,project_id,state,meta,created,requirement_id) VALUES (?,?,?,?,'candidate',?,?,NULL)",
           asset,job,scene.id,scene.project_id,JSON.stringify({model:'local-import',sequenceKey:frame,seconds:0,alpha:fullFrame?false:image.alpha,
             width:image.width,height:image.height,name,flags:[],rights:'Imported local production artwork. Review its license before publishing.',
+            // A converted picture records what was uploaded and how it was converted. Nothing is cropped, scaled or rotated.
+            ...(original?{original:{asset:original.id,mime:original.mime,bytes:original.bytes},normalization:{from:original.mime,to:'image/png',method:'decoded at the original size; no crop, scale or rotation',colorConversion:original.mime==='image/jpeg'?'YUV to RGB by the decoder':'none'}}:{}),
             // The picture underneath keeps its references and rights, so replacing them still marks this version outdated.
             ...(textLayer?{textLayer,source:{asset:textLayer.source},reference:textSource.reference??null,
               ...(textSource.fullFrame?{fullFrame:true,frameBaseKey:textSource.frameBaseKey}:{}),rights:textSource.rights}:{})}),now);
@@ -243,6 +273,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       reply(res,201,{id:asset,job});
     } catch (err) {
       if (committed) throw err;
+      if (converted) { await rm(saved,{force:true}).catch(()=>{}); if (original) await rm(original.path,{force:true}).catch(()=>{}); }
       const state=active.cancelled?'cancelled':req.aborted?'interrupted':'failed';
       const detail=active.cancelled?'Import cancelled. The previously saved preview was kept.'
         :req.aborted?'Connection interrupted. Select the same file to retry.':
@@ -324,6 +355,30 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         throw error;
       }
     }
+    // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
+    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard))?)?$`).exec(p);
+    if(mediaRoute){
+      const [,projectId,candidateId,action]=mediaRoute;
+      try{
+        if(!candidateId&&method==='GET')return reply(res,200,mediaCandidates.list(projectId,url.searchParams.get('target')));
+        if(!candidateId&&method==='POST'){
+          let name;
+          try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
+          const saved=await mediaCandidates.upload(projectId,{targetText:url.searchParams.get('target'),coverage:url.searchParams.get('coverage'),name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          publish();
+          return reply(res,201,saved);
+        }
+        if(candidateId&&!action&&method==='GET')return reply(res,200,mediaCandidates.get(projectId,candidateId));
+        if(candidateId&&action==='file'&&method==='GET'){const file=mediaCandidates.file(projectId,candidateId);return rangeResponse(req,res,file.path,file.mime);}
+        if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
+        if(candidateId&&action==='approve'&&method==='POST'){const saved=mediaCandidates.approve(projectId,candidateId);publish();return reply(res,200,saved);}
+        if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
+      }catch(error){
+        req.resume();
+        if(error instanceof MediaCandidateError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     let deleteProject=idRoute('projects').exec(p);
     if(method==='DELETE'&&deleteProject){
       const id=deleteProject[1],project=expect(get('SELECT id FROM projects WHERE id=?',id),'Project');
@@ -337,6 +392,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(activeProjectJob||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       const musicIds=music.fileIdsFor(id);
+      const mediaIds=mediaCandidates.fileIdsFor(id);
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
         run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
@@ -373,6 +429,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         run('DELETE FROM projects WHERE id=?',project.id);
       });
       await music.removeFiles(musicIds);
+      await mediaCandidates.removeFiles(mediaIds);
       publish();return reply(res,200,{id});
     }
     let deleteAsset=idRoute('assets').exec(p);
@@ -482,6 +539,16 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
+    // Phase 3C: a shot's picture is an approved full-shot video (server side; the activation control waits for Phase 8 preview).
+    const shotVideo=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-video(/remove)?$`).exec(p);
+    if(shotVideo){
+      const [,projectId,shotId,remove]=shotVideo;
+      if(method==='GET'&&!remove)return reply(res,200,sequences.shotVideo(projectId,shotId));
+      if(method==='POST'&&remove){const removed=sequences.deactivateShotVideo(projectId,shotId);publish();return reply(res,200,removed);}
+      if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,active);}
+    }
+    const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
+    if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
     if(method==='POST'&&seqImport)return receive(req,res,sequences.frameDestination(seqImport[1],seqImport[2]),url,null,seqImport[2]);
     const seqHistory=idRoute('projects','/sequences/history/([0-9a-f]{32})').exec(p);
@@ -623,6 +690,17 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const body=await jsonBody(req,32_000);
       return match[2]==='plan'?reply(res,200,await imagegen.planBatch(match[1],body)):reply(res,202,await imagegen.batch(match[1],body));
     }
+    // Phase 2: an externally made reference image becomes a candidate of the asset; the copied prompt is deterministic.
+    match=idRoute('asset-list','/upload').exec(p);
+    if(method==='POST'&&match){
+      try{
+        let name;
+        try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
+        return reply(res,201,await referenceUpload.upload(match[1],{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req}));
+      }catch(error){req.resume();throw error;}
+    }
+    match=idRoute('asset-list','/external-prompt').exec(p);
+    if(method==='GET'&&match)return reply(res,200,imagegen.externalPrompt(match[1]));
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);
@@ -708,7 +786,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     // Orphans can remain if the process died between file staging/rename and the SQLite commit.
     for (const file of await readdir(media)) {
-      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file)))
+      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file)))
+        await rm(join(media,file),{force:true});
+      else if (new RegExp(`^${uuid}\\.thumb\\.png$`).test(file) && !mediaCandidates.isKnownFile(file))
         await rm(join(media,file),{force:true});
     }
     creative.recover();

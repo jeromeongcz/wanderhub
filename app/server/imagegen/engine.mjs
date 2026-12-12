@@ -8,7 +8,7 @@ import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
-import {compileReferencePrompt} from '../../shared/reference-prompt.ts';
+import {referencePromptPlan} from '../../shared/reference-prompt.ts';
 import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {routeCheckpoint} from './registry.mjs';
 import {inspectArtwork} from './inspection.mjs';
@@ -471,18 +471,26 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   }
 
   // ---- the project's asset list: batch planning ----
-  function requirementPrompt(r,model,project){
+  function requirementPrompt(r,model,project,copyProfile='native'){
     const plan=get('SELECT * FROM creative_plans WHERE project_id=?',r.project_id);
     const draft=plan?.draft?JSON.parse(plan.draft):null;
     const visual=projectPolicy(project.id).visual;
     const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
     const subject=r.face_of?requirements.one(r.face_of):r;
     const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase()),fields=(profile?.identity??profile)?.fields??{};
-    const built=compileReferencePrompt({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,tags:model==='animagine'});
-    // A hand-written prompt is used as written, apart from a specified ethnicity it does not mention.
-    const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0].trim();
-    const manual=r.prompt&&ethnicity&&!r.prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+r.prompt).slice(0,4000):r.prompt;
-    return {positive:manual??built.positive,negative:r.negative??built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:manual?[]:built.omitted,visibleText:built.visibleText}};
+    // The native prompt is unchanged for unchanged inputs (tests/reference-prompt-profiles.test.mjs). External copies use the same plan.
+    const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative},{model,profile:copyProfile});
+    return {positive:built.positive,negative:built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText}};
+  }
+  /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
+  function externalPrompt(id){
+    const r=requirements.one(id);
+    const project=get('SELECT id,format FROM projects WHERE id=?',r.project_id);
+    if(!project)throw err(404,'Project not found.');
+    const built=requirementPrompt(r,'external',project,'external');
+    return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:built.positive,negative:built.negative,
+      words:built.positive.split(/\s+/).filter(Boolean).length,omitted:built.compiler.omitted??[],
+      renderingStyle:projectPolicy(project.id).visual.renderingStyle,compiler:{version:built.compiler.version,wordBudget:built.compiler.wordBudget,profile:'external'}};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];
@@ -1451,7 +1459,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     run("UPDATE imagegen_results SET state='candidate' WHERE id=?",r.id);
     publish();return {id:r.id};
   }
-  return {jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
+  return {externalPrompt,jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
     cancel(id){
       const t=active.get(id);
       if(t){t.controller.abort(err(409,'Cancelled.','cancelled'));return true;}

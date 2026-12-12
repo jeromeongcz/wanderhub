@@ -15,6 +15,43 @@ export function uploadSound(scene:string,slot:string,file:File,onProgress:(done:
   return transfer('/scenes/'+scene+'/sound/import/'+slot,file,mime,['audio/wav','audio/mpeg'],
     'Choose a WAV or MP3 file under 128 MB.',onProgress);
 }
+/** Phase 2: an externally made reference picture. It becomes a candidate for review; nothing is approved automatically. */
+export function uploadReference(asset:string,file:File,onProgress:(done:number,total:number)=>void){
+  if(file.size>16*1024*1024)return Promise.reject(new Error('Choose a reference image under 16 MB.'));
+  return transfer('/asset-list/'+asset+'/upload',file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 16 MB.',onProgress);
+}
+/** Phase 3A: an opening image as PNG, JPEG or WebP. JPEG and WebP are converted on the server to a PNG of the same size; the original is kept. */
+export function uploadOpeningImage(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void){
+  if(file.size>32*1024*1024)return Promise.reject(new Error('Choose an opening image under 32 MB.'));
+  return transfer('/projects/'+project+'/sequences/import/'+key,file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 32 MB.',onProgress);
+}
+/** Phase 3B: a video for an opening frame. The coverage is the entire shot or the opening interval; the server resolves it from the plan. */
+/** Phase 3B/4: a video for an opening frame (entire shot or opening interval) or for a keyframe (its own interval). */
+export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyframe',coverage:'shot'|'opening'|'keyframe',file:File,onProgress:(done:number,total:number)=>void){
+  return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage,file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress);
+}
+export type OpeningVideo={id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
+  coverage:{coverage:'shot'|'opening';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
+export function frameVideos(project:string,key:string,kind:'opening'|'keyframe'){
+  return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key));
+}
+/** Phase 8: the approved clip a shot uses, if any. */
+export function shotSourceVideo(project:string,shotId:string){
+  return request<{shotId:string;active:boolean;candidateId?:string}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video');
+}
+export function useShotSourceVideo(project:string,shotId:string,candidateId:string){
+  return request<{shotId:string;active:boolean;candidateId?:string}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video',{candidateId});
+}
+export function stopShotSourceVideo(project:string,shotId:string){
+  return request<{shotId:string;active:boolean}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video/remove',{});
+}
+export function approveOpeningVideo(project:string,id:string){
+  return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{});
+}
+/** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request, no ComfyUI. */
+export function openingPrompt(project:string,key:string){
+  return request<{positive:string;negative:string;note:string}>('/projects/'+project+'/sequences/prompt/'+key);
+}
 export function uploadSequenceFrame(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void,textLayer?:TextLayer){
   if(file.size>32*1024*1024)return Promise.reject(new Error('Choose a PNG under 32 MB.'));
   return transfer('/projects/'+project+'/sequences/import/'+key,file,'image/png',['image/png'],'Choose a prepared PNG.',onProgress,

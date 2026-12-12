@@ -22,6 +22,8 @@ import {CreativeError} from '../creative/providers.mjs';
 import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
+import {keyframeSeconds} from '../../shared/keyframe-time.ts';
+import {activeSourceVideo,sourceVideoScene} from './source-video.mjs';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
@@ -32,6 +34,12 @@ export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?
 
 export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter}){
   const {get,all,run,tx}=store;
+  // Phase 3C: the approved full-shot video a shot uses in export. One row per shot; absent means the native picture is used.
+  store.exec(`CREATE TABLE IF NOT EXISTS shot_video_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
+    candidate_id TEXT NOT NULL, fingerprint TEXT NOT NULL, sha256 TEXT NOT NULL, mime TEXT NOT NULL,
+    start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, required_seconds REAL NOT NULL, receipt TEXT NOT NULL, activated INTEGER NOT NULL,
+    PRIMARY KEY(project_id,shot_id))`);
+  const activeVideoRow=(id,shotId)=>get('SELECT * FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
   const active=new Map(),approvalCache=new Map();
   const invalidate=id=>approvalCache.delete(id);
   store.exec(`
@@ -406,6 +414,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function artworkCandidates(loaded,frame){
     return (loaded.byKey.get(frame.fingerprint)??[]).map(c=>({...c,prepared:loaded.byVersion.get(frame.fingerprint+':'+c.id)??null}));
   }
+  /** Phase 3C readiness: a keyframe of a shot whose picture is an active approved clip is covered, not a missing picture.
+   * The opening is not covered: its own approval still stands. */
+  function coveredByClip(id,loaded,row){
+    if(!row.uses?.length||openingSequences(loaded.plan).some(seq=>seq.assets[0]===row.fingerprint))return false;
+    return row.uses.some(use=>!!activeVideoRow(id,use.shotId));
+  }
   function lifecycle(loaded,frame,candidates=artworkCandidates(loaded,frame),operation=null){
     return resolveArtworkLifecycle({binding:loaded.bindings.get(frame.fingerprint),candidates,referenceOutdated:frame.referenceOutdated,operation,visualRequired:frame.fullFrame===true});
   }
@@ -442,7 +456,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const loaded=load(id,{planningPreview:true}),{plan,byKey}=loaded;
     if(shotId&&!loaded.shots.some(s=>s.id===shotId)||sceneId&&!loaded.shots.some(s=>s.sceneId===sceneId))throw err(400,'Choose a saved scene or shot for the artwork estimate.');
     const scoped=plan.assets.filter(row=>(!shotId||row.uses.some(u=>u.shotId===shotId))&&(!sceneId||row.uses.some(u=>u.sceneId===sceneId)));
-    const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration).length;
+    const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration&&!coveredByClip(id,loaded,row)).length;
     const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
     const timing=estimateGeneration(samples,missing);
     const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
@@ -470,7 +484,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       assetId:saved?.asset_id??null,duration:saved?.duration??null,mix:cueMix(id,seq,key,saved),versions:audioHistory(id,seq.id,key),
     }));
     const approvals=approvalStatus(id,fps);
-    const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration);
+    const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration&&!coveredByClip(id,loaded,x));
     const missing=missingRows.length;
     const operations=imageOperations(id);
     const timingSamples=[...byKey.values()].flatMap(x=>x.slice(0,1)).map(x=>({model:x.model,quality:x.meta?.quality,seconds:x.seconds}));
@@ -549,6 +563,57 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const scene=shots.find(q=>q.id===asset.uses[0].shotId)?.localSceneId;
     if(!scene)throw err(409,'The linked production scene no longer exists.');
     return scene;
+  }
+  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
+  function externalFramePrompt(id,fingerprint){
+    const {plan}=load(id);
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
+    const positive=String(asset.prompt??'').trim();
+    if(!positive)throw err(409,'This picture has no written prompt yet.');
+    const negative=String(asset.negative??'').trim();
+    return {fingerprint,name:asset.name,profile:'authored',positive,negative,omitted:[],
+      words:positive.split(/\s+/).filter(Boolean).length,
+      note:'The authored prompt for this picture, copied unchanged. Native generation may add style guidance that is not included here.'};
+  }
+  /** Phase 3B: where a video for an opening frame must play. 'opening' ends at the next state boundary from the schedule;
+   * 'shot' covers the whole shot. An opening interval that the schedule cannot define is refused rather than guessed. */
+  function openingCoverage(id,fingerprint,coverage){
+    const {plan,shots}=load(id);
+    const sequence=openingSequences(plan).find(s=>s.assets[0]===fingerprint);
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!sequence||!asset)throw err(404,'This picture is not an opening frame in the approved plan.');
+    const shot=shots.find(q=>q.id===asset.uses[0]?.shotId);
+    if(!(shot?.seconds>0))throw err(409,'The shot length is not available for this opening frame.');
+    const shotSeconds=shot.seconds,start=0;
+    if(coverage==='shot')return {coverage:'shot',startSeconds:start,endSeconds:shotSeconds,requiredSeconds:shotSeconds,shotSeconds};
+    if(coverage!=='opening')throw err(400,'Choose the opening interval or the entire shot.');
+    // The states come from the shot's own sequence (the plan entry does not carry them).
+    const draft=shot.sequences?.find(x=>x.id===sequence.sequenceId);
+    const poses=draft?.poses??[],timing={start:draft?.start??0,end:draft?.end??shotSeconds};
+    // Same frame count as the keyframe times the production screen shows (the planned pictures of this sequence).
+    const count=sequence.assets.length;
+    const boundary=poses.length>1&&count>1?keyframeSeconds({...timing,poses,fullFrame:true},count,1,30,false):null;
+    if(!(boundary>timing.start)||boundary>=shotSeconds)throw err(409,'The opening interval cannot be read from the schedule. Upload the video for the entire shot instead.','coverage_unresolved');
+    return {coverage:'opening',startSeconds:timing.start,endSeconds:boundary,requiredSeconds:boundary-timing.start,shotSeconds};
+  }
+  /** Phase 4: where a keyframe video must play. A keyframe runs from its own time to the next keyframe, or to the end of its sequence. */
+  function keyframeCoverage(id,fingerprint,coverage){
+    if(coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
+    const {plan,shots}=load(id);
+    const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!sequence||!asset||sequence.assets[0]===fingerprint)throw err(404,'This picture is not a keyframe of an animated shot in the approved plan.');
+    const shot=shots.find(q=>q.id===asset.uses[0]?.shotId);
+    if(!(shot?.seconds>0))throw err(409,'The shot length is not available for this keyframe.');
+    const draft=shot.sequences?.find(x=>x.id===sequence.sequenceId);
+    const poses=draft?.poses??[],timing={start:draft?.start??0,end:draft?.end??shot.seconds};
+    const count=sequence.assets.length,index=sequence.assets.indexOf(fingerprint);
+    if(poses.length<2||count<2)throw err(409,'The schedule cannot define this keyframe interval. Upload its picture instead.','coverage_unresolved');
+    const at=i=>keyframeSeconds({...timing,poses,fullFrame:true},count,i,30,false);
+    const start=at(index),end=index+1<count?at(index+1):timing.end;
+    if(!(start>=timing.start)||!(end>start)||end>shot.seconds+1e-9)throw err(409,'The schedule cannot define this keyframe interval. Upload its picture instead.','coverage_unresolved');
+    return {coverage:'keyframe',startSeconds:start,endSeconds:end,requiredSeconds:end-start,shotSeconds:shot.seconds};
   }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
@@ -1104,9 +1169,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!poses?.some(Boolean))throw err(409,'Reanalyze the approved parent frames for '+s.name+' or switch to manual anchors.');
       attachments.set(s.id,{...attachment,poses});
     }
-    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps});
+    const clipShotIds=new Set(all('SELECT shot_id FROM shot_video_sources WHERE project_id=?',id).map(row=>row.shot_id));
+    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds});
     const audio=audioRows(id,loaded,scope);
-    return shots.map(shot=>{
+    const built=shots.map(shot=>{
       const rows=audio.filter(a=>a.shot.id===shot.id);
       const settings=new Map();
       const raw=rows.map(({seq,saved,key})=>{
@@ -1125,6 +1191,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       })};
       return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:x;}),cues};
     });
+    // A shot with an activated full-shot video carries it; otherwise the shot is exactly as before.
+    return built.map(q=>{const video=activeSourceVideo(activeVideoRow(id,q.id));return video?{...q,sourceVideo:video}:q;});
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const has=id=>wantsSequences(creative.read(id).config.details?.fields);
@@ -1134,7 +1202,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const creativeState=creative.read(id);
     if(!creativeState.approved||!has(id)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
     const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
-    const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id)]);
+    const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id)]);
     const cached=approvalCache.get(id);
     if(cached?.version===creativeState.version&&cached.refs===refs&&cached.fps===fps)return cached.value;
     const loaded=load(id,{fps}),prior=new Map(all('SELECT * FROM sequence_shot_approvals WHERE project_id=?',id).map(x=>[x.shot_id,x]));
@@ -1274,7 +1342,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
       .filter(row=>row.id===shotId&&row.fingerprint===reviewVersions[shotId]&&row.motionBasis).map(row=>[row.id,row.motionBasis])):undefined;
-    return {seconds,fps,shots:timeline,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
+    // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
+    const previewShots=timeline.map(s=>s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,
+      src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
+    return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
   }
   // Snapshot only fully approved, ready scenes after an explicit shot/scene approval. Store exact compiled shots;
@@ -1456,6 +1527,38 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out,trimStart:row.trim_start??0,trimEnd:row.trim_end??null}}:null;
     return {sceneSound,music};
   }
+  /** Phase 3C: use an approved full-shot video as a shot's picture. Refused unless it is approved, fits the shot and is current. */
+  function activateShotVideo(id,shotId,candidateId){
+    const loaded=load(id);
+    if(!loaded.shots.some(q=>q.id===shotId))throw err(404,'Shot not found.');
+    const row=get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',id,candidateId);
+    if(!row)throw err(404,'Video not found.');
+    const coverage=row.coverage?JSON.parse(row.coverage):null,receipt=row.receipt?JSON.parse(row.receipt):null;
+    if(row.target_kind!=='opening'||!coverage||coverage.coverage!=='shot'||!row.approved||row.state!=='candidate'||!receipt)
+      throw err(409,'Only an approved entire-shot video for an opening frame can be used.');
+    if(coverage.fit!=='fits')throw err(409,'This video does not match the shot length. Upload a clip of the right length.');
+    const asset=loaded.plan.assets.find(x=>x.fingerprint===row.target_key);
+    if(!asset||asset.uses[0]?.shotId!==shotId)throw err(409,'This video belongs to another shot.');
+    let live;
+    try{live=openingCoverage(id,row.target_key,'shot');}catch{throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');}
+    if(live.startSeconds!==coverage.startSeconds||live.endSeconds!==coverage.endSeconds)
+      throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');
+    tx(()=>run(`INSERT INTO shot_video_sources (project_id,shot_id,candidate_id,fingerprint,sha256,mime,start_seconds,end_seconds,required_seconds,receipt,activated)
+      VALUES (?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id,shot_id) DO UPDATE SET candidate_id=excluded.candidate_id,fingerprint=excluded.fingerprint,
+      sha256=excluded.sha256,mime=excluded.mime,start_seconds=excluded.start_seconds,end_seconds=excluded.end_seconds,required_seconds=excluded.required_seconds,
+      receipt=excluded.receipt,activated=1`,id,shotId,row.id,row.target_key,row.sha256,row.mime,coverage.startSeconds,coverage.endSeconds,coverage.requiredSeconds,
+      JSON.stringify({...receipt,activated:true})));
+    return {shotId,...activeSourceVideo(activeVideoRow(id,shotId))};
+  }
+  function deactivateShotVideo(id,shotId){
+    load(id);
+    run('DELETE FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
+    return {shotId,active:false};
+  }
+  function shotVideo(id,shotId){
+    const row=activeVideoRow(id,shotId);
+    return {shotId,active:!!row,...(row?{...activeSourceVideo(row),receipt:JSON.parse(row.receipt)}:{})};
+  }
   function exportSnapshot(id,opts){
     const fps=opts?.fps??outputRate(id),loaded=load(id,{fps}),status=approvalStatus(id,fps);
     let sceneId;
@@ -1469,7 +1572,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');
       return a;
     };
-    const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).map(q=>({
+    const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).map(q=>q.sourceVideo?sourceVideoScene(q,q.sourceVideo,asset):({
       id:q.id,sceneId:q.sceneId,seconds:q.seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
       sequence:{...q,layers:q.layers.map(l=>mapSequenceLayerFrames(l,f=>({...f,asset:asset(f.src)}))),
         audio:q.audio.map(t=>({...t,asset:asset(t.src)}))}
@@ -1489,7 +1592,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,keyframeCoverage,externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

@@ -1,0 +1,242 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {execFile} from 'node:child_process';
+import {access,open,rename,rm,stat} from 'node:fs/promises';
+import {join} from 'node:path';
+import {probe} from './export/native.mjs';
+import {mediaKinds,mediaProblem,mediaWarnings,maxBytesFor,mediaLimits,parseMediaTarget,parseRate} from '../shared/media-validation.ts';
+
+// Uploaded production media (Hybrid Media Production V1, Phase 1B).
+// Each upload becomes an unapproved candidate for one target. Originals are kept unchanged, every version is
+// retained, and only an explicit approval marks a version as the one for its target. Production use of these
+// candidates is wired in by the later phases; this module only stores, validates, shows and approves them.
+
+export class MediaCandidateError extends Error {
+  constructor(status,message){super(message);this.status=status;}
+}
+const fail=(status,message)=>{throw new MediaCandidateError(status,message);};
+const ffmpegPath=()=>process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg';
+
+/** Identify the container and picture format from the first bytes. Returns a declared MIME type or null. */
+export function sniffMedia(head){
+  if(head.length>=8&&head.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'image/png';
+  if(head.length>=3&&head[0]===255&&head[1]===216&&head[2]===255)return 'image/jpeg';
+  if(head.length>=12&&head.toString('ascii',0,4)==='RIFF'&&head.toString('ascii',8,12)==='WEBP')return 'image/webp';
+  if(head.length>=12&&head.toString('ascii',4,8)==='ftyp')return 'video/mp4';
+  if(head.length>=4&&head.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))&&head.includes(Buffer.from('webm')))return 'video/webm';
+  return null;
+}
+
+/** Reads the probe output into the facts the shared rules use. Missing fields stay null. */
+export function summarizeProbe(info,mime,bytes){
+  const video=info.streams?.find(s=>s.codec_type==='video');
+  const audio=info.streams?.find(s=>s.codec_type==='audio');
+  const format=String(info.format?.format_name??'');
+  const containerOk=mime==='video/mp4'?format.includes('mp4'):mime==='video/webm'?format.includes('webm'):true;
+  const rotation=Number(video?.side_data_list?.find(d=>d.rotation!==undefined)?.rotation??video?.tags?.rotate??0)||0;
+  const fps=parseRate(video?.avg_frame_rate);
+  const realFps=parseRate(video?.r_frame_rate);
+  const duration=Number(video?.duration??info.format?.duration);
+  return {
+    containerOk,
+    info:{
+      mime,bytes,
+      codec:video?.codec_name??null,
+      width:video?.width??null,
+      height:video?.height??null,
+      duration:Number.isFinite(duration)&&duration>0?duration:null,
+      fps,
+      // An average rate that differs from the base rate means timestamps are irregular.
+      variableFrameRate:!!(fps&&realFps&&Math.abs(fps-realFps)/realFps>0.001),
+      hasAudio:!!audio,
+      rotation:((rotation%360)+360)%360,
+    },
+  };
+}
+
+function runFfmpeg(args,signal){
+  return new Promise((resolve,reject)=>{
+    execFile(ffmpegPath(),args,{maxBuffer:1024*1024,timeout:60_000,signal},(error,_stdout,stderr)=>{
+      if(error)reject(new Error(String(stderr||error.message).slice(0,300)));else resolve();
+    });
+  });
+}
+
+export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.now(),resolveCoverage=null}){
+  const {get,all,run,tx,exec}=store;
+  exec(`CREATE TABLE IF NOT EXISTS media_candidates(
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+    target_kind TEXT NOT NULL, target_key TEXT NOT NULL, kind TEXT NOT NULL,
+    name TEXT NOT NULL, mime TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+    width INTEGER, height INTEGER, duration REAL, fps REAL, codec TEXT,
+    variable_frame_rate INTEGER NOT NULL DEFAULT 0, has_audio INTEGER NOT NULL DEFAULT 0, rotation INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, provenance TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS media_candidates_target ON media_candidates(project_id,target_kind,target_key,created);`);
+  // Phase 3B, additive: where a video must play (coverage) and the record made when it was approved (receipt).
+  if(!all('PRAGMA table_info(media_candidates)').some(c=>c.name==='coverage'))exec('ALTER TABLE media_candidates ADD COLUMN coverage TEXT');
+  if(!all('PRAGMA table_info(media_candidates)').some(c=>c.name==='receipt'))exec('ALTER TABLE media_candidates ADD COLUMN receipt TEXT');
+  const uploading=new Set();
+  const requireProject=id=>{if(!get('SELECT id FROM projects WHERE id=?',id))fail(404,'Project not found.');};
+  const rowFor=(projectId,id)=>get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',projectId,id)??fail(404,'Media candidate not found.');
+  // The coverage the plan requires now, or null when no coverage applies or it can no longer be resolved.
+  const liveCoverage=row=>{
+    if(!resolveCoverage||!row.coverage)return null;
+    try{return resolveCoverage(row.project_id,row.target_key,JSON.parse(row.coverage).coverage);}catch{return null;}
+  };
+  const sameCoverage=(a,b)=>!!b&&a.coverage===b.coverage&&a.startSeconds===b.startSeconds&&Math.abs(a.endSeconds-b.endSeconds)<1e-6;
+  // A clip fits when its length matches the required length within one frame at 24 fps (the slowest export rate).
+  const fitOf=(clipSeconds,requiredSeconds)=>{
+    const diff=clipSeconds-requiredSeconds,tolerance=1/24;
+    return Math.abs(diff)<=tolerance?'fits':diff<0?'short':'long';
+  };
+  const view=row=>{
+    const coverage=row.coverage?JSON.parse(row.coverage):null;
+    return {
+      id:row.id,targetKind:row.target_kind,targetKey:row.target_key,kind:row.kind,name:row.name,mime:row.mime,bytes:row.bytes,
+      sha256:row.sha256,width:row.width,height:row.height,duration:row.duration,fps:row.fps,codec:row.codec,
+      variableFrameRate:!!row.variable_frame_rate,hasAudio:!!row.has_audio,rotation:row.rotation,
+      state:row.state,approved:!!row.approved,provenance:JSON.parse(row.provenance),created:row.created,updated:row.updated,
+      coverage,receipt:row.receipt?JSON.parse(row.receipt):null,
+      // Outdated: the opening frame or shot changed after this clip was uploaded, so it must be uploaded again.
+      outdated:!!coverage&&!sameCoverage(coverage,liveCoverage(row)),
+    };
+  };
+  const removeFiles=async ids=>{for(const id of ids){await rm(join(media,id),{force:true});await rm(join(media,id+'.thumb.png'),{force:true});}};
+  const thumbnailPath=id=>join(media,id+'.thumb.png');
+
+  return {
+    list(projectId,targetText){
+      requireProject(projectId);
+      const target=parseMediaTarget(targetText)??fail(400,'Choose a valid target for this media.');
+      return all('SELECT * FROM media_candidates WHERE project_id=? AND target_kind=? AND target_key=? ORDER BY created DESC,id',projectId,target.kind,target.key).map(view);
+    },
+    get(projectId,id){requireProject(projectId);return view(rowFor(projectId,id));},
+    /** Stream the body to a temporary file, verify it, probe it, then store it as an unapproved candidate. */
+    async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null,coverage=null}){
+      requireProject(projectId);
+      const target=parseMediaTarget(targetText)??fail(400,'Choose a valid target for this media.');
+      const kind=mediaKinds[contentType];
+      if(!kind)fail(415,'Use a PNG, JPEG, WebP, MP4 or WebM file.');
+      if(!Number.isSafeInteger(size)||size<mediaLimits.minBytes||size>maxBytesFor(kind))
+        fail(413,kind==='image'?'Choose an image from 16 bytes to 32 MB.':'Choose a video from 16 bytes to 128 MB.');
+      if(typeof name!=='string'||!name.trim()||name.length>200)fail(400,'Use a file name of 1 to 200 characters.');
+      // An opening frame takes video only (its picture uses Upload image). The coverage must be chosen and resolved from the plan.
+      let resolved=null;
+      if(target.kind==='opening'||target.kind==='keyframe'){
+        if(kind!=='video')fail(415,target.kind==='opening'?'Upload an opening picture with Upload image. This route takes video.':'Upload a keyframe picture with Upload image. This route takes video.');
+        if(!resolveCoverage)fail(500,'Coverage is not available.');
+        // A keyframe clip always covers its keyframe interval; an opening clip chooses its coverage.
+        const useCoverage=target.kind==='keyframe'?'keyframe':coverage;
+        if(target.kind==='opening'&&!['opening','shot'].includes(useCoverage))fail(400,'Choose the opening interval or the entire shot.');
+        resolved=resolveCoverage(projectId,target.key,useCoverage);
+      }
+      if(uploading.has(projectId))fail(409,'A media upload is already in progress for this project.');
+      uploading.add(projectId);
+      const id=randomUUID(),saved=join(media,id),temp=saved+'.part';
+      const digest=createHash('sha256');
+      let handle=null,count=0,head=Buffer.alloc(0),committed=false;
+      try{
+        handle=await open(temp,'wx',0o600);
+        for await(const chunk of stream){
+          count+=chunk.length;
+          if(count>size)fail(400,'The upload is larger than announced.');
+          if(head.length<32)head=Buffer.concat([head,chunk.subarray(0,32-head.length)]);
+          digest.update(chunk);
+          await handle.write(chunk);
+        }
+        await handle.close();handle=null;
+        if(count!==size)fail(400,'The upload was incomplete.');
+        const sniffed=sniffMedia(head);
+        if(sniffed!==contentType)fail(415,'The file does not match the selected media type.');
+        let info;
+        try{info=await probeFile(temp);}catch{fail(422,'The file could not be read. Check that it is complete and not damaged.');}
+        const {containerOk,info:facts}=summarizeProbe(info,contentType,count);
+        if(!containerOk)fail(415,'The file’s container does not match its type.');
+        const problem=mediaProblem(facts);
+        if(problem)fail(problem.status,problem.message);
+        const warnings=mediaWarnings(facts);
+        const coverageRecord=resolved?{...resolved,clipSeconds:facts.duration,fit:fitOf(facts.duration,resolved.requiredSeconds),audio:'muted'}:null;
+        await rename(temp,saved);
+        const sha256=digest.digest('hex');
+        const at=now();
+        tx(()=>{
+          run(`INSERT INTO media_candidates (id,project_id,target_kind,target_key,kind,name,mime,bytes,sha256,width,height,duration,fps,codec,
+            variable_frame_rate,has_audio,rotation,state,approved,provenance,created,updated,coverage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            id,projectId,target.kind,target.key,kind,name.trim(),contentType,count,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,
+            facts.variableFrameRate?1:0,facts.hasAudio?1:0,facts.rotation,'candidate',0,
+            JSON.stringify({source,externalProvider:null,actualPrompt:null,intendedStyle:null,note,warnings,uploadedAt:at,
+              generation:null,seed:null,checkpoint:null}),at,at,coverageRecord?JSON.stringify(coverageRecord):null);
+        });
+        committed=true;
+        return view(rowFor(projectId,id));
+      }finally{
+        if(handle)await handle.close().catch(()=>{});
+        if(!committed){await rm(temp,{force:true});await rm(saved,{force:true});}
+        uploading.delete(projectId);
+      }
+    },
+    /** Marks one candidate as the approved version of its target. The earlier approved version stays in history. */
+    approve(projectId,id){
+      requireProject(projectId);
+      const row=rowFor(projectId,id);
+      if(row.state!=='candidate')fail(409,'Only a candidate can be approved.');
+      const at=now();
+      let receipt=null;
+      if(row.coverage){
+        const c=JSON.parse(row.coverage);
+        const clip=c.clipSeconds.toFixed(2),need=c.requiredSeconds.toFixed(2);
+        if(c.fit==='short')fail(409,`This clip is ${clip} s, shorter than the ${need} s it must cover. Upload a clip of the right length.`);
+        if(c.fit==='long')fail(409,`This clip is ${clip} s, longer than the ${need} s it must cover. Trimming comes in a later phase; upload a clip of the exact length.`);
+        if(!sameCoverage(c,liveCoverage(row)))fail(409,'The opening frame or shot changed after this clip was uploaded. Upload it again for the current plan.');
+        // The receipt records what was approved. Approval does not change production: nothing is activated here.
+        receipt={approvedAt:at,sha256:row.sha256,mime:row.mime,bytes:row.bytes,targetKind:row.target_kind,targetKey:row.target_key,
+          coverage:c.coverage,startSeconds:c.startSeconds,endSeconds:c.endSeconds,requiredSeconds:c.requiredSeconds,clipSeconds:c.clipSeconds,fit:c.fit,audio:c.audio,
+          activated:false};
+      }
+      tx(()=>{
+        run('UPDATE media_candidates SET approved=0,updated=? WHERE project_id=? AND target_kind=? AND target_key=? AND approved=1',at,projectId,row.target_kind,row.target_key);
+        run('UPDATE media_candidates SET approved=1,updated=?,receipt=? WHERE id=?',at,receipt?JSON.stringify(receipt):null,id);
+      });
+      return view(rowFor(projectId,id));
+    },
+    /** Hides a candidate from review. Its file is kept so history and restoration stay possible. */
+    discard(projectId,id){
+      requireProject(projectId);
+      const row=rowFor(projectId,id);
+      if(row.approved)fail(409,'Approve another version before discarding the approved one.');
+      run("UPDATE media_candidates SET state='discarded',updated=? WHERE id=?",now(),id);
+      return view(rowFor(projectId,id));
+    },
+    file(projectId,id){
+      requireProject(projectId);
+      const row=rowFor(projectId,id);
+      return {path:join(media,row.id),mime:row.mime,name:row.name};
+    },
+    /** A still picture for review. Images are shown from their original file; videos get one frame on demand, cached beside the original. */
+    async thumbnail(projectId,id,{seconds=0,signal}={}){
+      requireProject(projectId);
+      const row=rowFor(projectId,id);
+      if(row.kind==='image')return {path:join(media,row.id),mime:row.mime};
+      const out=thumbnailPath(row.id);
+      const at=Math.min(Math.max(0,Number.isFinite(seconds)?seconds:0),Math.max(0,(row.duration??0)-0.04));
+      try{await access(out);}catch{
+        const temp=out+'.part';
+        try{
+          await runFfmpeg(['-nostdin','-v','error','-ss',at.toFixed(3),'-i',join(media,row.id),'-frames:v','1','-vf','scale=480:-2','-c:v','png','-f','image2','-y',temp],signal);
+          await rename(temp,out);
+        }catch(error){
+          await rm(temp,{force:true});
+          fail(422,'A preview frame could not be made from this clip.');
+        }
+      }
+      return {path:out,mime:'image/png'};
+    },
+    /** Ids and file ids a project owns, read before deletion so files can be removed afterwards. */
+    fileIdsFor(projectId){return all('SELECT id FROM media_candidates WHERE project_id=?',projectId).map(row=>row.id);},
+    async removeFiles(ids){await removeFiles(ids);},
+    /** Used by the startup sweep: a candidate file or its thumbnail is kept while its row exists. */
+    isKnownFile(name){
+      const id=name.endsWith('.thumb.png')?name.slice(0,-'.thumb.png'.length):name;
+      return !!get('SELECT id FROM media_candidates WHERE id=?',id);
+    },
+  };
+}

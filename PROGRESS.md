@@ -2010,3 +2010,88 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - The scene artwork review action labels its count as unreviewed artwork. The count covers generated scene images awaiting AI review across the scene's shots.
 - Removed Sequence and Image Model filters from Motion & Animation, Audio & Effects, and Scene Preview & Approval. Artwork workspace filters remain available.
 - Typecheck and production build passed. Five targeted browser checks passed, including each workspace's filter visibility. No AI review or image generation was run.
+
+## Hybrid Media Production V1, Phase 1A feasibility — December 12, 2026
+
+- Branch `feature/hybrid-media-production-v1` from `origin/main`. Phase 1A only: no application code changed, no live AI generation, no live project data touched, no merge into main.
+- Native HyperFrames export of the existing whole-scene video branch was verified with four fixture exports (24 and 30 fps, constant and variable frame rate, non-aligned trim starts, video-to-image, image-to-video and video-to-video boundaries, a separate voice track). Every output frame was decoded and matched against its expected source frame: 0 mismatches. Source audio is muted; the voice track starts at 0.5000 s. Details are in `docs/HYBRID-MEDIA-V1-PHASE1A.md`.
+- Not supported by the branch and recorded as gaps: playback speed, keeping source audio, per-interval coverage, coexistence with native motion and layers, and clip-level trim end.
+- Timing: the displayed source frame is the last source frame with timestamp at or before the output time. A state at 1.10 s at 24 fps is labelled 1.0833 s (frame 26) but starts at frame 27. No rounding change made.
+- Approach A (direct playback of the original file) chosen. Intra-frame derivatives matched frame for frame at twice the file size, so they are not used by default.
+- Existing tests `sequence-production`, `export`, `export-12s`: 19 tests, 18 passed, 1 skipped, 0 failed.
+- Not verified: WebM, HEVC, rotation, HDR, 60 fps, Dip to black, captions, browser preview equivalence, overlapping video elements, heavy-job concurrency, and the Mac mini M1 performance.
+- Stop at the Phase 1A review gate. Phase 1B not started.
+
+## Hybrid Media Production V1, Phase 1B shared media infrastructure — December 12, 2026
+
+- Added `app/shared/media-validation.ts` (shared limits, codec allow-lists, refusal messages, warnings, target keys) and `app/server/media-candidates.mjs` (streamed ingest, content sniffing, ffprobe validation, SHA-256, provenance, candidate lifecycle, on-demand video thumbnails).
+- Added the additive `media_candidates` table and the `/api/projects/:id/media-candidates` routes (list, upload, record, file, thumbnail, approve, discard). Approval is explicit, one approved version per target, and history is kept. Nothing is activated in production yet.
+- Startup sweep keeps candidate files while their rows exist; project deletion removes them. The existing frame import route is unchanged and still PNG only.
+- Verified: `tests/media-candidates.test.mjs` 10 of 10 pass, covering formats, refusals with reasons, no leftover files, approval and history, cross-project isolation, thumbnails, and restart persistence with byte-exact originals. Full unit suite: 891 pass, 2 skipped, 1 timeout under load in `choosing a macOS narrator…` that passes alone. Typecheck clean. `npm run build` passes.
+- Not done: stale-target prevention (Phases 2–4), universal job progress (the job table requires a scene), heavy-job lock for probe and thumbnail frame grabs, cancel of an in-flight upload, restoring discarded versions, review UI, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE1B.md`.
+- Stop at the Phase 1B review gate. Phase 2 not started.
+
+## Hybrid Media Production V1, Phase 2 reference artwork — December 12, 2026
+
+- Upload Image on every reference card (not on cards that share another card's identity). Uploads become candidates of the asset in the existing reference workflow: review, approval, version history, restoration and conditioning are unchanged. Nothing is approved automatically. PNG, JPEG and WebP up to 16 MB; the limit matches what reference conditioning can read.
+- Copy Prompt on every reference card: `GET /api/asset-list/:id/external-prompt`, deterministic, no AI, no ComfyUI, no word budget. The clipboard fallback shows a selectable text box; success is shown only after a real copy.
+- Native prompts unchanged: one shared plan function for native and external prompts; a 324-case snapshot taken before the refactor shows 0 differences. The native compiler record keeps its exact shape.
+- Verified: `tests/reference-upload.test.mjs` 7/7, `tests/reference-prompt-profiles.test.mjs` 5/5, `tests/browser-reference-upload.mjs` 2/2 (1280 px and 390 px, built client, no ComfyUI). Full unit suite 906 tests, 904 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: the new-candidate indicator, upload progress in the job queue, a separate "uploaded from file" source line, heavy-job lock for the probe and inspection decode, upload cancel, restoring discarded versions, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE2.md`.
+- Stop at the Phase 2 review gate. Phase 3 not started.
+
+## Hybrid Media Production V1, Phase 3A opening frame — December 12, 2026
+
+- Opening frame accepts PNG, JPEG and WebP through the existing frame import route. JPEG and WebP become a PNG of the same size (no crop, scale or rotation); the original is kept as its own asset and recorded with the conversion. Nothing is approved automatically.
+- Copy Prompt on the opening frame copies the authored prompt and negative prompt unchanged (`GET /api/projects/:id/sequences/prompt/:key`), with no word budget and no AI request. It is not the Phase 5 compiled external prompt.
+- Verified: `tests/opening-upload-copy.test.mjs` 3/3, `tests/browser-opening-frame.mjs` 1/1. Full unit suite 909 tests, 907 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: approval of an uploaded opening picture end to end, visual fidelity of the conversion, Mac mini timing.
+- Not started: Phase 3B (full-shot and opening-interval video candidates), Phase 3C (full-shot video activation in export), video prompts, Phase 5 compiled opening prompt, heavy-job lock for the conversion, upload progress in the job queue. Details in `docs/HYBRID-MEDIA-V1-PHASE3.md`.
+- Stop at the Phase 3A review gate.
+
+## Hybrid Media Production V1, Phase 3B opening video candidates — December 12, 2026
+
+- Opening video upload (MP4, WebM) with a coverage choice resolved from the approved plan: Entire shot (shot length) or Opening interval (up to the schedule's next state boundary; refused when the schedule cannot define it). Candidates are kept in the media candidate table with coverage and fit.
+- A clip fits when its length is within one frame at 24 fps. Short and long clips are recorded; long clips cannot be approved until trimming exists (Phase 6).
+- Approval writes a receipt with `activated: false`, one approved video per opening frame. A clip is marked outdated when the plan's coverage changes, and then it cannot be approved. Nothing is activated in production.
+- Verified: `tests/opening-video-coverage.test.mjs` 6/6; `tests/browser-opening-frame.mjs` 1/1 with the video control. Full unit suite 915 tests, 914 pass, 0 fail, 1 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: export or playback of an approved clip, Mac mini timing. Not started: Phase 3C (activation in export, after Phase 8), trimming (Phase 6), video prompts (Phase 5). Details in `docs/HYBRID-MEDIA-V1-PHASE3B.md`.
+- Stop at the Phase 3B review gate.
+
+## Hybrid Media Production V1, Phase 3C activation (server side) — December 12, 2026
+
+- An approved entire-shot opening video can be activated for its shot through the API (`/api/projects/:id/shots/:shotId/source-video`). Activation refuses unapproved, short, long, other-shot and outdated clips. Removal returns the shot to its native picture.
+- Export shows an activated shot as its clip; its dialogue, sound effects and captions are kept. Shot and composition approvals change when a clip is activated or removed, so they must be approved again.
+- Native export fix: a clip is drawn by its file type, so a sequence shot with a clip renders instead of failing.
+- Verified: `tests/shot-video-export.test.mjs` 1/1 (native render, 72 of 72 frames match, dialogue at 0.5 s); `tests/shot-video-activation.test.mjs` 3/3. Full unit suite 919 tests, 917 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: activation control in the UI (waits for Phase 8 preview), preview of the clip, readiness counts for covered keyframes, captions drawn over the clip, end-to-end approval staleness, full-project export with a clip, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.
+- Stop at the 3C review gate.
+
+## Hybrid Media Production V1, Phase 4 individual keyframes — December 12, 2026
+
+- Keyframe rows offer Upload image (PNG, JPEG, WebP; original kept for JPEG and WebP), Copy prompt (authored prompt, unchanged) and Upload video. A keyframe clip covers that keyframe's own interval, resolved from the schedule (its time to the next keyframe, or the sequence end). Fit, approval, receipt and outdated rules follow Phase 3B. Keyframe clips cannot be activated.
+- Verified: `tests/keyframe-media.test.mjs` 3/3; earlier opening and activation tests still pass (12/12); `tests/browser-opening-frame.mjs` 1/1 with keyframe controls. Full unit suite 922 tests, 920 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: combining keyframe clips with native animation in the same shot, switching a keyframe between image and video, keyframe readiness counts, overlapping-movement checks, preview. These need Phase 8. Details in `docs/HYBRID-MEDIA-V1-PHASE4.md`.
+- Stop at the Phase 4 review gate.
+
+## Phase 3C follow-up: captions over clip shots and covered keyframe counts — December 12, 2026
+
+- Captions are drawn over an activated shot's clip while the cue is on; verified by native render pixel check (2/2 in `tests/shot-video-export.test.mjs`).
+- Keyframes of a shot with an active clip no longer count as missing pictures; verified in `tests/shot-video-activation.test.mjs`.
+- Full unit suite 923 tests, 921 pass, 0 fail, 2 skipped. Typecheck and build pass. Browser export parity suite not rerun for the caption refactor (sequence captions share the same routine).
+- Phase 8 not started; awaiting approval. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.
+
+## Hybrid Media Production V1, Phase 8 preview parity and activation control (partly) — December 12, 2026
+
+- One rule for a shot's picture (`app/shared/shot-source.ts`): an active approved clip at the shot's own time, otherwise the native picture. Preview and export both use it.
+- The preview draws an activated shot's clip and carries its file address. A clip shot does not need native artwork to preview; removing the clip requires native artwork again.
+- The opening panel has Use for this shot and Stop using this clip for approved entire-shot clips.
+- Verified: `tests/shot-preview-clip.test.mjs` 2/2; `tests/browser-shot-source.mjs` 1/1 (use and stop from the panel, no page errors); earlier export and activation tests still pass. Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: browser playback of the preview's clip, mixed-shot boundaries, scrubbing accuracy, preview-to-export pixel comparison. Not done: keyframe clips in the shot, continuity guidance, overlap checks, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+- Stop at the Phase 8 review gate.
+
+## Phase 8 gap closed: browser playback of an activated clip — December 12, 2026
+
+- `tests/browser-preview-clip.mjs` 1/1: the scene preview of an activated shot plays in the browser; eight canvas reads match the clip frame for their displayed time within one frame. No page errors.
+- Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean.
+- Not verified: clip-to-native and clip-to-clip boundaries in one preview, scrubbing accuracy, a preview-to-export pixel comparison in one run. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
