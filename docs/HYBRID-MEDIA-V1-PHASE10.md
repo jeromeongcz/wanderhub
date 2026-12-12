@@ -27,4 +27,4 @@ No live AI, ComfyUI request, paid API, model download, sample benchmark or exter
 - Full-project preview-to-export comparison for every source combination (full-shot video, consecutive intervals, image-only and multiple hybrid shots). Existing targeted tests cover individual cases, but not all in one project.
 - Mac mini M1 performance, and visual continuity quality beyond frame-source/timing checks.
 
-The earlier six baseline CI failures were unchanged on PR #142 and are recorded in the continuation brief. No Phase 10 CI result is available until this branch opens a PR.
+PR #143's first CI run on commit `ea5e68a` showed the six documented baseline failures plus the new interval-preview check timing out after its two-second frame wait. The browser check now allows up to ten seconds for a paused clip seek to decode; it passes locally. CI for the current PR head (`8880c99`) is queued, so the CI result for that adjustment is not yet verified.
