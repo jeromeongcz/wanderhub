@@ -22,6 +22,7 @@ import {CreativeError} from '../creative/providers.mjs';
 import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
+import {keyframeSeconds} from '../../shared/keyframe-time.ts';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
@@ -561,6 +562,25 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {fingerprint,name:asset.name,profile:'authored',positive,negative,omitted:[],
       words:positive.split(/\s+/).filter(Boolean).length,
       note:'The authored prompt for this picture, copied unchanged. Native generation may add style guidance that is not included here.'};
+  }
+  /** Phase 3B: where a video for an opening frame must play. 'opening' ends at the next state boundary from the schedule;
+   * 'shot' covers the whole shot. An opening interval that the schedule cannot define is refused rather than guessed. */
+  function openingCoverage(id,fingerprint,coverage){
+    const {plan,shots}=load(id);
+    const sequence=openingSequences(plan).find(s=>s.assets[0]===fingerprint);
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!sequence||!asset)throw err(404,'This picture is not an opening frame in the approved plan.');
+    const shot=shots.find(q=>q.id===asset.uses[0]?.shotId);
+    if(!(shot?.seconds>0))throw err(409,'The shot length is not available for this opening frame.');
+    const shotSeconds=shot.seconds,start=0;
+    if(coverage==='shot')return {coverage:'shot',startSeconds:start,endSeconds:shotSeconds,requiredSeconds:shotSeconds,shotSeconds};
+    if(coverage!=='opening')throw err(400,'Choose the opening interval or the entire shot.');
+    // The states come from the shot's own sequence (the plan entry does not carry them).
+    const draft=shot.sequences?.find(x=>x.id===sequence.sequenceId);
+    const poses=draft?.poses??[],timing={start:draft?.start??0,end:draft?.end??shotSeconds};
+    const boundary=poses.length>1?keyframeSeconds({...timing,poses,fullFrame:true},poses.length,1,30,false):null;
+    if(!(boundary>timing.start)||boundary>=shotSeconds)throw err(409,'The opening interval cannot be read from the schedule. Upload the video for the entire shot instead.','coverage_unresolved');
+    return {coverage:'opening',startSeconds:timing.start,endSeconds:boundary,requiredSeconds:boundary-timing.start,shotSeconds};
   }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
@@ -1501,7 +1521,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {openingCoverage,externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

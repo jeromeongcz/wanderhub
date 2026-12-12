@@ -2048,3 +2048,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Not verified: approval of an uploaded opening picture end to end, visual fidelity of the conversion, Mac mini timing.
 - Not started: Phase 3B (full-shot and opening-interval video candidates), Phase 3C (full-shot video activation in export), video prompts, Phase 5 compiled opening prompt, heavy-job lock for the conversion, upload progress in the job queue. Details in `docs/HYBRID-MEDIA-V1-PHASE3.md`.
 - Stop at the Phase 3A review gate.
+
+## Hybrid Media Production V1, Phase 3B opening video candidates — December 12, 2026
+
+- Opening video upload (MP4, WebM) with a coverage choice resolved from the approved plan: Entire shot (shot length) or Opening interval (up to the schedule's next state boundary; refused when the schedule cannot define it). Candidates are kept in the media candidate table with coverage and fit.
+- A clip fits when its length is within one frame at 24 fps. Short and long clips are recorded; long clips cannot be approved until trimming exists (Phase 6).
+- Approval writes a receipt with `activated: false`, one approved video per opening frame. A clip is marked outdated when the plan's coverage changes, and then it cannot be approved. Nothing is activated in production.
+- Verified: `tests/opening-video-coverage.test.mjs` 6/6; `tests/browser-opening-frame.mjs` 1/1 with the video control. Full unit suite 915 tests, 914 pass, 0 fail, 1 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: export or playback of an approved clip, Mac mini timing. Not started: Phase 3C (activation in export, after Phase 8), trimming (Phase 6), video prompts (Phase 5). Details in `docs/HYBRID-MEDIA-V1-PHASE3B.md`.
+- Stop at the Phase 3B review gate.

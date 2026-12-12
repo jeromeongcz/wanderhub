@@ -61,7 +61,7 @@ function runFfmpeg(args,signal){
   });
 }
 
-export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.now()}){
+export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.now(),resolveCoverage=null}){
   const {get,all,run,tx,exec}=store;
   exec(`CREATE TABLE IF NOT EXISTS media_candidates(
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
@@ -71,15 +71,35 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
     variable_frame_rate INTEGER NOT NULL DEFAULT 0, has_audio INTEGER NOT NULL DEFAULT 0, rotation INTEGER NOT NULL DEFAULT 0,
     state TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, provenance TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS media_candidates_target ON media_candidates(project_id,target_kind,target_key,created);`);
+  // Phase 3B, additive: where a video must play (coverage) and the record made when it was approved (receipt).
+  if(!all('PRAGMA table_info(media_candidates)').some(c=>c.name==='coverage'))exec('ALTER TABLE media_candidates ADD COLUMN coverage TEXT');
+  if(!all('PRAGMA table_info(media_candidates)').some(c=>c.name==='receipt'))exec('ALTER TABLE media_candidates ADD COLUMN receipt TEXT');
   const uploading=new Set();
   const requireProject=id=>{if(!get('SELECT id FROM projects WHERE id=?',id))fail(404,'Project not found.');};
   const rowFor=(projectId,id)=>get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',projectId,id)??fail(404,'Media candidate not found.');
-  const view=row=>({
-    id:row.id,targetKind:row.target_kind,targetKey:row.target_key,kind:row.kind,name:row.name,mime:row.mime,bytes:row.bytes,
-    sha256:row.sha256,width:row.width,height:row.height,duration:row.duration,fps:row.fps,codec:row.codec,
-    variableFrameRate:!!row.variable_frame_rate,hasAudio:!!row.has_audio,rotation:row.rotation,
-    state:row.state,approved:!!row.approved,provenance:JSON.parse(row.provenance),created:row.created,updated:row.updated,
-  });
+  // The coverage the plan requires now, or null when no coverage applies or it can no longer be resolved.
+  const liveCoverage=row=>{
+    if(!resolveCoverage||!row.coverage)return null;
+    try{return resolveCoverage(row.project_id,row.target_key,JSON.parse(row.coverage).coverage);}catch{return null;}
+  };
+  const sameCoverage=(a,b)=>!!b&&a.coverage===b.coverage&&a.startSeconds===b.startSeconds&&Math.abs(a.endSeconds-b.endSeconds)<1e-6;
+  // A clip fits when its length matches the required length within one frame at 24 fps (the slowest export rate).
+  const fitOf=(clipSeconds,requiredSeconds)=>{
+    const diff=clipSeconds-requiredSeconds,tolerance=1/24;
+    return Math.abs(diff)<=tolerance?'fits':diff<0?'short':'long';
+  };
+  const view=row=>{
+    const coverage=row.coverage?JSON.parse(row.coverage):null;
+    return {
+      id:row.id,targetKind:row.target_kind,targetKey:row.target_key,kind:row.kind,name:row.name,mime:row.mime,bytes:row.bytes,
+      sha256:row.sha256,width:row.width,height:row.height,duration:row.duration,fps:row.fps,codec:row.codec,
+      variableFrameRate:!!row.variable_frame_rate,hasAudio:!!row.has_audio,rotation:row.rotation,
+      state:row.state,approved:!!row.approved,provenance:JSON.parse(row.provenance),created:row.created,updated:row.updated,
+      coverage,receipt:row.receipt?JSON.parse(row.receipt):null,
+      // Outdated: the opening frame or shot changed after this clip was uploaded, so it must be uploaded again.
+      outdated:!!coverage&&!sameCoverage(coverage,liveCoverage(row)),
+    };
+  };
   const removeFiles=async ids=>{for(const id of ids){await rm(join(media,id),{force:true});await rm(join(media,id+'.thumb.png'),{force:true});}};
   const thumbnailPath=id=>join(media,id+'.thumb.png');
 
@@ -91,7 +111,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
     },
     get(projectId,id){requireProject(projectId);return view(rowFor(projectId,id));},
     /** Stream the body to a temporary file, verify it, probe it, then store it as an unapproved candidate. */
-    async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null}){
+    async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null,coverage=null}){
       requireProject(projectId);
       const target=parseMediaTarget(targetText)??fail(400,'Choose a valid target for this media.');
       const kind=mediaKinds[contentType];
@@ -99,6 +119,13 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       if(!Number.isSafeInteger(size)||size<mediaLimits.minBytes||size>maxBytesFor(kind))
         fail(413,kind==='image'?'Choose an image from 16 bytes to 32 MB.':'Choose a video from 16 bytes to 128 MB.');
       if(typeof name!=='string'||!name.trim()||name.length>200)fail(400,'Use a file name of 1 to 200 characters.');
+      // An opening frame takes video only (its picture uses Upload image). The coverage must be chosen and resolved from the plan.
+      let resolved=null;
+      if(target.kind==='opening'){
+        if(kind!=='video')fail(415,'Upload an opening picture with Upload image. This route takes video.');
+        if(!resolveCoverage)fail(500,'Coverage is not available.');
+        resolved=resolveCoverage(projectId,target.key,coverage);
+      }
       if(uploading.has(projectId))fail(409,'A media upload is already in progress for this project.');
       uploading.add(projectId);
       const id=randomUUID(),saved=join(media,id),temp=saved+'.part';
@@ -124,16 +151,17 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         const problem=mediaProblem(facts);
         if(problem)fail(problem.status,problem.message);
         const warnings=mediaWarnings(facts);
+        const coverageRecord=resolved?{...resolved,clipSeconds:facts.duration,fit:fitOf(facts.duration,resolved.requiredSeconds),audio:'muted'}:null;
         await rename(temp,saved);
         const sha256=digest.digest('hex');
         const at=now();
         tx(()=>{
           run(`INSERT INTO media_candidates (id,project_id,target_kind,target_key,kind,name,mime,bytes,sha256,width,height,duration,fps,codec,
-            variable_frame_rate,has_audio,rotation,state,approved,provenance,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            variable_frame_rate,has_audio,rotation,state,approved,provenance,created,updated,coverage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
             id,projectId,target.kind,target.key,kind,name.trim(),contentType,count,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,
             facts.variableFrameRate?1:0,facts.hasAudio?1:0,facts.rotation,'candidate',0,
             JSON.stringify({source,externalProvider:null,actualPrompt:null,intendedStyle:null,note,warnings,uploadedAt:at,
-              generation:null,seed:null,checkpoint:null}),at,at);
+              generation:null,seed:null,checkpoint:null}),at,at,coverageRecord?JSON.stringify(coverageRecord):null);
         });
         committed=true;
         return view(rowFor(projectId,id));
@@ -149,9 +177,21 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       const row=rowFor(projectId,id);
       if(row.state!=='candidate')fail(409,'Only a candidate can be approved.');
       const at=now();
+      let receipt=null;
+      if(row.coverage){
+        const c=JSON.parse(row.coverage);
+        const clip=c.clipSeconds.toFixed(2),need=c.requiredSeconds.toFixed(2);
+        if(c.fit==='short')fail(409,`This clip is ${clip} s, shorter than the ${need} s it must cover. Upload a clip of the right length.`);
+        if(c.fit==='long')fail(409,`This clip is ${clip} s, longer than the ${need} s it must cover. Trimming comes in a later phase; upload a clip of the exact length.`);
+        if(!sameCoverage(c,liveCoverage(row)))fail(409,'The opening frame or shot changed after this clip was uploaded. Upload it again for the current plan.');
+        // The receipt records what was approved. Approval does not change production: nothing is activated here.
+        receipt={approvedAt:at,sha256:row.sha256,mime:row.mime,bytes:row.bytes,targetKind:row.target_kind,targetKey:row.target_key,
+          coverage:c.coverage,startSeconds:c.startSeconds,endSeconds:c.endSeconds,requiredSeconds:c.requiredSeconds,clipSeconds:c.clipSeconds,fit:c.fit,audio:c.audio,
+          activated:false};
+      }
       tx(()=>{
         run('UPDATE media_candidates SET approved=0,updated=? WHERE project_id=? AND target_kind=? AND target_key=? AND approved=1',at,projectId,row.target_kind,row.target_key);
-        run('UPDATE media_candidates SET approved=1,updated=? WHERE id=?',at,id);
+        run('UPDATE media_candidates SET approved=1,updated=?,receipt=? WHERE id=?',at,receipt?JSON.stringify(receipt):null,id);
       });
       return view(rowFor(projectId,id));
     },

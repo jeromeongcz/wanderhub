@@ -28,7 +28,8 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadOpeningVideo,openingVideos,approveOpeningVideo} from './api.ts';
+import type {OpeningVideo} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -58,6 +59,37 @@ const frameVersions=(row:Frame,earlier:Candidate[]=[])=>[...new Map([...row.cand
 const isApprovedVersion=(row:Frame,c:Candidate)=>row.lifecycle.approved&&candidateApproved(row.binding,c);
 const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually accepted':c.visualReview?.status==='needs-correction'?(c.visualReview.override?'Issue acknowledged':'Visual correction needed'):'Visual review pending';
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
+
+/** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
+function OpeningVideos({project,fingerprint,busy,onChanged}:{project:string;fingerprint:string;busy:boolean;onChanged:()=>void}){
+  const [items,setItems]=useState<OpeningVideo[]|null>(null);
+  const [coverage,setCoverage]=useState<'shot'|'opening'>('shot');
+  const [message,setMessage]=useState('');
+  const [working,setWorking]=useState(false);
+  const load=()=>{void openingVideos(project,fingerprint).then(setItems).catch(e=>setMessage((e as Error).message));};
+  useEffect(load,[project,fingerprint]);
+  return <div className="opening-videos">
+    <label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>
+    <label>Upload video<input type="file" accept="video/mp4,video/webm" disabled={busy||working} onChange={async e=>{
+      const file=e.target.files?.[0];e.target.value='';if(!file)return;
+      setWorking(true);setMessage('');
+      try{await uploadOpeningVideo(project,fingerprint,coverage,file,()=>{});load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
+      catch(err){setMessage((err as Error).message);}
+      finally{setWorking(false);}
+    }}/></label>
+    {message&&<p role="status">{message}</p>}
+    {items?.map(c=><div key={c.id} className="opening-video-row">
+      <strong>{c.name}</strong>
+      {c.coverage&&<small>{c.coverage.coverage==='shot'?'Entire shot':'Opening interval'} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long, trimming comes later'}</small>}
+      {c.outdated&&<small className="warn-text">Outdated: the shot or opening changed. Upload it again.</small>}
+      {c.approved?<span className="pill good">Approved</span>:(c.coverage?.fit==='fits'&&!c.outdated)&&<button type="button" disabled={busy||working} onClick={async()=>{
+        setWorking(true);setMessage('');
+        try{await approveOpeningVideo(project,c.id);load();onChanged();}catch(err){setMessage((err as Error).message);}
+        finally{setWorking(false);}
+      }}>Approve video</button>}
+    </div>)}
+  </div>;
+}
 
 function CompareArtworkVersions({row,candidates}:{row:Frame;candidates:Candidate[]}){
   const [left,setLeft]=useState(''),[right,setRight]=useState('');
@@ -1255,6 +1287,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   }catch(e){setError((e as Error).message);}
                 }}>Copy prompt</button>
               </div>}
+              {isOpeningRow&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               {isOpeningRow&&openingPromptText?.key===row.fingerprint&&!openingPromptText.copied&&<label>Prompt to copy (select it, then copy by hand)<textarea readOnly rows={8} value={openingPromptText.text} onFocus={e=>e.currentTarget.select()}/></label>}
               <label>{isOpeningRow?'Upload image':'Import prepared PNG'}<input id={'opening-upload-'+row.fingerprint} type="file" accept={isOpeningRow?'image/png,image/jpeg,image/webp':'image/png,.png'} disabled={busy||!!upload} onChange={async e=>{
                 const file=e.target.files?.[0];e.target.value='';if(!file)return;

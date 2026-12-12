@@ -43,4 +43,9 @@ test('the opening frame offers Upload image and Copy prompt',async t=>{
   if(await box.count()) assert.ok((await box.inputValue()).length>20,'the authored prompt is shown');
   const input=page.locator('input[type=file][accept*="image/jpeg"]');
   assert.ok(await input.count()>=1,'the opening upload accepts JPEG and WebP');
+  // Phase 3B: the opening video control offers the two coverage choices and accepts MP4 or WebM.
+  const coverage=page.locator('.opening-videos select').first();
+  assert.ok(await coverage.count()>=1,'the opening video coverage choice is shown');
+  assert.deepEqual(await coverage.locator('option').allTextContents(),['Entire shot','Opening interval']);
+  assert.ok(await page.locator('.opening-videos input[type=file][accept*="video/mp4"]').count()>=1,'the opening video upload accepts MP4 and WebM');
 });
