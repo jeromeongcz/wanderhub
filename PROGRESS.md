@@ -2057,3 +2057,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/opening-video-coverage.test.mjs` 6/6; `tests/browser-opening-frame.mjs` 1/1 with the video control. Full unit suite 915 tests, 914 pass, 0 fail, 1 skipped. Typecheck clean. `npm run build` passes.
 - Not verified: export or playback of an approved clip, Mac mini timing. Not started: Phase 3C (activation in export, after Phase 8), trimming (Phase 6), video prompts (Phase 5). Details in `docs/HYBRID-MEDIA-V1-PHASE3B.md`.
 - Stop at the Phase 3B review gate.
+
+## Hybrid Media Production V1, Phase 3C activation (server side) — December 12, 2026
+
+- An approved entire-shot opening video can be activated for its shot through the API (`/api/projects/:id/shots/:shotId/source-video`). Activation refuses unapproved, short, long, other-shot and outdated clips. Removal returns the shot to its native picture.
+- Export shows an activated shot as its clip; its dialogue, sound effects and captions are kept. Shot and composition approvals change when a clip is activated or removed, so they must be approved again.
+- Native export fix: a clip is drawn by its file type, so a sequence shot with a clip renders instead of failing.
+- Verified: `tests/shot-video-export.test.mjs` 1/1 (native render, 72 of 72 frames match, dialogue at 0.5 s); `tests/shot-video-activation.test.mjs` 3/3. Full unit suite 919 tests, 917 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: activation control in the UI (waits for Phase 8 preview), preview of the clip, readiness counts for covered keyframes, captions drawn over the clip, end-to-end approval staleness, full-project export with a clip, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.
+- Stop at the 3C review gate.

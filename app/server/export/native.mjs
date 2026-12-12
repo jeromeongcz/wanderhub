@@ -135,7 +135,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const shot={sceneId:s.sceneId,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
       mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.seconds},sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
-      shot.kind='sequence';shot.sequence=structuredClone(s.sequence);
+      // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
+      shot.kind=s.asset?.mime.startsWith('video/')?'video':'sequence';shot.sequence=structuredClone(s.sequence);
       for(const [j,l] of shot.sequence.layers.entries())for(const [k,f] of sequenceLayerFrames(l).entries()){
         f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
       }
@@ -145,7 +146,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
     if(s.asset){
       const src=await stage(s.asset,prefix+'-main');
-      if(shot.kind==='video'){
+      // A clip is decided by its file, not by the shot kind: a sequence shot that carries an approved clip has kind 'sequence'.
+      if(s.asset.mime.startsWith('video/')){
         const meta=await probe(join(dir,src),signal);
         const pic=meta.streams?.find(x=>x.codec_type==='video');
         const duration=Number(pic?.duration??meta.format?.duration);

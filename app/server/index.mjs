@@ -539,6 +539,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
+    // Phase 3C: a shot's picture is an approved full-shot video (server side; the activation control waits for Phase 8 preview).
+    const shotVideo=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-video(/remove)?$`).exec(p);
+    if(shotVideo){
+      const [,projectId,shotId,remove]=shotVideo;
+      if(method==='GET'&&!remove)return reply(res,200,sequences.shotVideo(projectId,shotId));
+      if(method==='POST'&&remove){const removed=sequences.deactivateShotVideo(projectId,shotId);publish();return reply(res,200,removed);}
+      if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,active);}
+    }
     const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
     if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
