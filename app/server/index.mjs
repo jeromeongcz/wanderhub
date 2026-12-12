@@ -540,6 +540,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
     // Phase 3C: a shot's picture is an approved full-shot video (server side; the activation control waits for Phase 8 preview).
+    // Phase 8 continuity: the boundaries of a shot's media, with review notes from the plan.
+    const shotContinuity=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/continuity$`).exec(p);
+    if(shotContinuity&&method==='GET')return reply(res,200,sequences.continuityNotes(shotContinuity[1],shotContinuity[2]));
     // Phase 8 intervals: approved clips that own a keyframe's or the opening's interval of a shot.
     const shotIntervals=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-intervals(/remove)?$`).exec(p);
     if(shotIntervals){

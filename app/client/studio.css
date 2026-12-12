@@ -2329,3 +2329,9 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .source-line{display:grid;gap:2px;margin:0 0 8px}
 .source-line small{color:var(--muted,inherit)}
 .dialog-actions{display:flex;gap:8px;justify-content:flex-end}
+
+/* Phase 8 continuity: the media boundaries of a shot, with plan-based notes and the first and last frame of each clip. */
+.continuity-notes{display:grid;gap:4px;margin:0 0 8px;padding:8px;border:1px solid var(--border);border-radius:8px}
+.continuity-notes>small{color:var(--muted,inherit)}
+.continuity-frames{display:flex;gap:6px}
+.continuity-frames img{width:96px;height:auto;border-radius:4px;border:1px solid var(--border)}

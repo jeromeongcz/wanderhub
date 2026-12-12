@@ -29,7 +29,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,type ShotInterval} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -91,7 +91,10 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   const [starts,setStarts]=useState<Record<string,number>>({});
   // Phase 8 intervals: the clips that own part of this shot now.
   const [intervals,setIntervals]=useState<ShotInterval[]>([]);
+  // Phase 8 continuity: where the shot’s media changes, from the plan.
+  const [continuity,setContinuity]=useState<ContinuityNotes|null>(null);
   const load=()=>{
+    if(kind==='opening'&&shotId)void shotContinuity(project,shotId).then(setContinuity).catch(()=>setContinuity(null));
     void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
     if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
     if(shotId)void shotIntervals(project,shotId).then(r=>setIntervals(r.intervals)).catch(()=>setIntervals([]));
@@ -104,6 +107,16 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
       <small>Active production source</small>
       <strong>{shotSource({fullShotVideo:fullShot,videoKeyframes:0,animated,picture:'Generated Image'})}</strong>
       {fullShot&&<small>Full-Shot Video Active. This approved video covers the entire shot. Existing keyframes are preserved.</small>}
+    </div>}
+    {kind==='opening'&&continuity&&(continuity.boundaries.length>0||continuity.intervals.length>0)&&<div className="continuity-notes" aria-label="Media boundaries">
+      <strong>Media boundaries</strong>
+      {continuity.movement&&<small>{continuity.movement}</small>}
+      {continuity.boundaries.map((b,i)=><div key={'b'+i}><strong>{b.label}</strong><small> at {b.at.toFixed(2)} s. {b.guidance}</small></div>)}
+      {continuity.intervals.map(v=>v.changes.length>0&&<small key={'c'+v.candidateId}>Video {v.startSeconds.toFixed(2)}–{v.endSeconds.toFixed(2)} s: {v.changes.join(' ')}</small>)}
+      {continuity.intervals.map(v=><div key={'f'+v.candidateId} className="continuity-frames">
+        <img alt={`First frame of the video from ${v.startSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=${v.startSeconds}`}/>
+        <img alt={`Last frame of the video to ${v.endSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=${Math.max(0,v.endSeconds-1/24)}`}/>
+      </div>)}
     </div>}
     {kind==='opening'&&<label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
     {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}

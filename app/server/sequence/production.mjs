@@ -24,7 +24,8 @@ import {generationScope,planAssets,historicalPoseVariants,historicalStatePositio
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
 import {keyframeSeconds} from '../../shared/keyframe-time.ts';
 import {activeSourceVideo,sourceVideoScene,hybridScenes} from './source-video.mjs';
-import {validateTimeline} from '../../shared/source-timeline.ts';
+import {validateTimeline,boundaries} from '../../shared/source-timeline.ts';
+import {pictureChanges,boundaryLabel,continuityGuidance,clipMovementNote} from '../../shared/continuity.ts';
 import {validateVisualReview,visualReviewCriteria} from '../../shared/visual-review.ts';
 import {resolveArtworkLifecycle,currentCandidate} from '../../shared/artwork-lifecycle.ts';
 import {recoverArtwork} from './artwork-recovery.mjs';
@@ -1637,6 +1638,35 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {shotId,candidateId,intervals:intervalsOf(id,shotId)};
   }
   function shotIntervals(id,shotId){return intervalsOf(id,shotId);}
+  /** Phase 8 continuity review: where the shot's media changes, and what the plan says changes across each interval clip.
+   * These notes come from the plan. They do not compare images, and they never say that two sides match. */
+  function continuityNotes(id,shotId){
+    const {plan,shots}=load(id);
+    const shot=shots.find(q=>q.id===shotId);
+    if(!shot)throw err(404,'Shot not found.');
+    const side=asset=>({identities:(asset?.visualContext?.identities??[]).map(x=>x.name),framing:asset?.visualContext?.framing??''});
+    const shotPictures=plan.assets.filter(a=>a.uses.some(u=>u.shotId===shotId));
+    const full=activeVideoRow(id,shotId);
+    if(full){
+      const opening=openingSequences(plan).find(s=>s.assets.some(f=>shotPictures.some(a=>a.fingerprint===f)))?.assets[0];
+      const last=shotPictures[shotPictures.length-1];
+      return {shotId,boundaries:[{at:0,label:boundaryLabel('native','clip',true,true),guidance:continuityGuidance}],
+        intervals:[{candidateId:full.candidate_id,startSeconds:0,endSeconds:shot.seconds,changes:pictureChanges(side(plan.assets.find(a=>a.fingerprint===opening)),side(last))}],
+        guidance:continuityGuidance,movement:clipMovementNote};
+    }
+    const rows=intervalRows(id,shotId);
+    const intervals=rows.map(r=>{
+      const seq=openingSequences(plan).find(s=>s.assets.includes(r.fingerprint));
+      const index=seq?seq.assets.indexOf(r.fingerprint):-1;
+      const next=seq&&index+1<seq.assets.length?plan.assets.find(a=>a.fingerprint===seq.assets[index+1]):undefined;
+      return {candidateId:r.candidate_id,startSeconds:r.start_seconds,endSeconds:r.end_seconds,opening:r.start_seconds===0,
+        changes:pictureChanges(side(plan.assets.find(a=>a.fingerprint===r.fingerprint)),side(next))};
+    });
+    const timeline={seconds:shot.seconds,fps:30,segments:rows.map(r=>({candidateId:r.candidate_id,start:r.start_seconds,end:r.end_seconds,trimStart:r.trim_start}))};
+    // A clip that starts the shot replaces the opening image; the timeline model calls that boundary a clip-to-clip change.
+    const found=boundaries(timeline).map(b=>({at:b.at,from:b.from,to:b.to,label:b.at<=1e-6?'Opening image to video':boundaryLabel(b.from,b.to,false,false),guidance:continuityGuidance}));
+    return {shotId,boundaries:found,intervals,guidance:continuityGuidance,movement:rows.length?clipMovementNote:null};
+  }
   function deactivateShotVideo(id,shotId){
     load(id);
     run('DELETE FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
@@ -1686,7 +1716,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

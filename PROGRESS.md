@@ -2144,3 +2144,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - An approved keyframe or opening-interval clip owns its interval of a shot (activation, removal, export windows, preview). Verified by `tests/shot-intervals.test.mjs` (3, including a mixed-shot native render frame by frame), `tests/browser-interval-preview.mjs` (1) and the full unit suite. Continuity guidance (8.5) and simultaneous-movement handling (8.4) are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
 
+## Hybrid Media Production V1 — Phase 8, continuity and simultaneous movement
+
+- Media boundaries of a shot are named by what sits on each side, with plan-based change notes and the first and last frame of each interval clip. The panel states that the native camera is off during a clip. Verified: `tests/continuity.test.mjs` (2), `tests/continuity-notes.test.mjs` (1), full unit suite (956 pass, 0 fail, 2 skipped). Native-side boundary previews are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+
