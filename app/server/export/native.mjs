@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { CreativeError } from '../creative/providers.mjs';
 import { qcArgs, qualityReport } from './quality.mjs';
-import { nativeAudio } from '../audio/native-track.mjs';
+import { nativeAudio, nativeAudioWindow } from '../audio/native-track.mjs';
 import { windowTrack, windowCue } from '../../shared/shot-window.ts';
 import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
 import { captionLayout, defaultCaptionStyle, drawTitleCard, emptyTitle, titleAlpha, titleSeconds } from '../../shared/export-look.ts';
@@ -97,9 +97,15 @@ export function subtitleFile(timeline){
     const snd=s.sound,voice=snd?.tracks.find(t=>t.slot==='voice');
     if(!snd?.spec.captions||!voice)continue;
     for(const c of voice.captions){
+      const text=c.text.replace(/[<>\r\n]/g,' ').trim();
+      if(isWindow(s)){
+        // A window shows the caption only while it is inside the window, in window time.
+        const part=windowCue({start:c.start+snd.spec.voiceOffset,end:c.end+snd.spec.voiceOffset},s.animationOffset??0,s.seconds);
+        if(text&&part&&part.end-part.start>.025)cues.push({start:s.start+part.start,end:s.start+part.end,text});
+        continue;
+      }
       const start=Math.min(s.seconds,Math.max(0,c.start+snd.spec.voiceOffset));
       const end=Math.min(s.seconds,Math.max(start,c.end+snd.spec.voiceOffset));
-      const text=c.text.replace(/[<>\r\n]/g,' ').trim();
       if(text&&end-start>.025)cues.push({start:s.start+start,end:s.start+end,text});
     }
   }
@@ -289,7 +295,9 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
     if(s.sound){
       const voice=s.sound.tracks.find(t=>t.slot==='voice');
-      for(const t of s.sound.tracks)mediaMarkup+=nativeAudio({...t,voiceDuration:voice?.duration},s.sound.spec,s.seconds,s.start,'s'+i);
+      // Phase 8 step 3: a windowed scene plays the parts of its scene sound inside the window, at window time.
+      if(isWindow(s))for(const t of s.sound.tracks)mediaMarkup+=nativeAudioWindow({...t,voiceDuration:voice?.duration},s.sound.spec,s.animationSeconds??s.seconds,s.animationOffset??0,s.seconds,s.start,'s'+i);
+      else for(const t of s.sound.tracks)mediaMarkup+=nativeAudio({...t,voiceDuration:voice?.duration},s.sound.spec,s.seconds,s.start,'s'+i);
     }
   }
   mediaMarkup+=masterAudio;

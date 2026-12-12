@@ -2136,3 +2136,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - A windowed scene keeps the sequence audio inside its window, at window time, and shows its subtitles inside the window. Verified by `tests/window-audio.test.mjs` (3) and the full unit suite (944 pass, 0 fail, 2 skipped). Scene sound of raster shots, SRT checks and preview follow later.
 
+## Hybrid Media Production V1 — Phase 8, step 3 (scene sound and captions of a window)
+
+- A raster window plays its voice, bed and effects inside the window at window time, and its voice captions (SRT included) inside the window. Non-window output unchanged (864 combinations checked). Verified: `tests/window-scene-sound.test.mjs` (2) and the full unit suite (946 pass, 0 fail, 2 skipped). Preview follows in step 4.
+

@@ -67,3 +67,11 @@ In a windowed scene (Step 1), a sequence audio track keeps only the part inside 
 Verified: `tests/window-audio.test.mjs` (3). The full shot plays a one-second beep at three seconds; a window from two seconds plays it at one second; a window of the first two seconds plays nothing. Full unit suite: 944 pass, 0 fail, 2 skipped.
 
 Not yet: scene sound (voice and effects tracks of raster shots) is not windowed, and SRT subtitles of a window are not covered by a test; preview is unchanged (step 4).
+
+## Step 3: scene sound and captions of a raster window
+
+A window of a raster shot plays the parts of its scene sound (voice, bed and effects) that fall inside the window, at window time. Each part is cut with the same rule as sequence audio, so a voice that starts before the window plays its later part at the start of the window. Voice captions show only while they are inside the window (SRT output included). The track placement was split into pieces and a window renderer; for scenes that are not windowed the output is unchanged (checked against the previous code for 864 combinations of track, ducking, offset, duration and length).
+
+Verified: `tests/window-scene-sound.test.mjs` (2): a voice at three seconds plays at one second of a window from two seconds, a window that does not cover it is silent, and an SRT caption inside the window appears at window time while one outside does not. Full unit suite: 946 pass, 0 fail, 2 skipped.
+
+Not yet: preview is unchanged (step 4).
