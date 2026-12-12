@@ -50,6 +50,13 @@ export function shotIntervals(project:string,shotId:string){
 export function useShotInterval(project:string,shotId:string,candidateId:string){
   return request<{shotId:string;candidateId:string;intervals:ShotInterval[]}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-intervals',{candidateId});
 }
+/** Phase 8 continuity: where the shot's media changes, with notes from the plan (not a visual comparison). */
+export type ContinuityNotes={shotId:string;guidance:string;movement:string|null;
+  boundaries:{at:number;from:string;to:string;label:string;guidance:string}[];
+  intervals:{candidateId:string;startSeconds:number;endSeconds:number;changes:string[]}[]};
+export function shotContinuity(project:string,shotId:string){
+  return request<ContinuityNotes>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/continuity');
+}
 export function removeShotInterval(project:string,shotId:string,candidateId:string){
   return request<{shotId:string;candidateId:string;intervals:ShotInterval[]}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-intervals/remove',{candidateId});
 }

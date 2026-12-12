@@ -99,3 +99,13 @@ Not done:
 - Suppressing native motion that the clip already contains (8.4).
 - Interval overlap refusal has no test; readiness counts still require every keyframe picture (Phase 9 owns that decision).
 - SRT subtitles of interval shots are not tested.
+
+## Continuity review and simultaneous movement (8.4, 8.5)
+
+At each media boundary of a shot, the panel names the boundary by what sits on each side: **Opening image to video**, **Keyframe image to video**, **Video to keyframe image**, or **Video to video**. Each boundary carries the guidance to check identity, pose, framing and environment, and states that no visual comparison was run. Each interval clip shows the first and last frame it plays, and the plan’s changes across it: visible subjects and framing, when the plan states them. The notes come from the plan, so they can say what to look at but never that two sides match.
+
+Simultaneous movement (8.4): an interval clip carries its own motion, so the native camera is off while it plays. The mixed-shot export test shows each clip frame exactly, which means no native transform is added to the clip window. The panel states this for each shot with a clip.
+
+Verified: `tests/continuity.test.mjs` (2) for the rules, `tests/continuity-notes.test.mjs` (1) for a shot with an interval clip (labels, the boundary time, the guidance wording, the movement note), and the full unit suite (956 pass, 0 fail, 2 skipped).
+
+Not done: boundary-frame previews of the native side (the panel shows the clip’s frames only), and comparisons of the images themselves. Those would need a visual review, which the plan does not require.
