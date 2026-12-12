@@ -75,3 +75,7 @@ A window of a raster shot plays the parts of its scene sound (voice, bed and eff
 Verified: `tests/window-scene-sound.test.mjs` (2): a voice at three seconds plays at one second of a window from two seconds, a window that does not cover it is silent, and an SRT caption inside the window appears at window time while one outside does not. Full unit suite: 946 pass, 0 fail, 2 skipped.
 
 Not yet: preview is unchanged (step 4).
+
+## Foundation: source timeline model
+
+`app/shared/source-timeline.ts` (pure): the source at each shot time (`sourceAt`), validation of clip segments (overlap, range, frame alignment, trim) (`validateTimeline`), and the review notes at each media boundary (`boundaries`). The notes describe what to check and do not claim that the two sides match. Verified by `tests/source-timeline.test.mjs` (4).
