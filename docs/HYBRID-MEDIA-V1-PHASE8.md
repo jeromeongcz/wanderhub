@@ -51,3 +51,11 @@ Export of the same clip is checked frame by frame against the clip (72 of 72 fra
 - `docs/HYBRID-MEDIA-V1-PHASE8.md` (this report), `PROGRESS.md`
 
 Stop at the Phase 8 review gate.
+
+## Step 1: a window of a shot's animation (export)
+
+A native scene can now play a window of its shot's animation. `animationOffset` is the shot time the window starts at, and `animationSeconds` is the shot's full animation length, so the camera moves as it does in the full shot. Animation, effects and captions use the shot's time. Scenes without these fields render exactly as before.
+
+Verified: `tests/window-animation.test.mjs` (1). A two-second window starting at two seconds matches frames 48 to 95 of the full four-second shot within a grey difference of 1, and its first frame differs from the shot's first frame. Full unit suite: 942 pass, 0 fail, 2 skipped.
+
+Not yet: audio and captions are not windowed (steps 2 and 3); preview is unchanged (step 4).

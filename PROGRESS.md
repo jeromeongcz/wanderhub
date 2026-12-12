@@ -2128,3 +2128,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Phase 9 partly: Generate Missing skips keyframes covered by an active approved video; the gallery shows covered keyframes separately. Verified: `tests/generation-covered.test.mjs` (1), full unit suite (941 pass, 0 fail, 2 skipped), browser shot-source, opening-frame and preview tests.
 - Phase 8 gate not met: interval (keyframe) video activation, hybrid playback, timeline validation, continuity guidance and simultaneous-movement handling are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
 
+## Hybrid Media Production V1 — Phase 8, step 1 (animation window)
+
+- A native scene can play a window of its shot's animation (`animationOffset`, `animationSeconds`). Verified by `tests/window-animation.test.mjs` (window frames match the full shot's frames) and the full unit suite (942 pass, 0 fail, 2 skipped). Audio, captions and preview follow in later steps. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+
