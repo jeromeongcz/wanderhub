@@ -2089,3 +2089,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/shot-preview-clip.test.mjs` 2/2; `tests/browser-shot-source.mjs` 1/1 (use and stop from the panel, no page errors); earlier export and activation tests still pass. Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
 - Not verified: browser playback of the preview's clip, mixed-shot boundaries, scrubbing accuracy, preview-to-export pixel comparison. Not done: keyframe clips in the shot, continuity guidance, overlap checks, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
 - Stop at the Phase 8 review gate.
+
+## Phase 8 gap closed: browser playback of an activated clip — December 12, 2026
+
+- `tests/browser-preview-clip.mjs` 1/1: the scene preview of an activated shot plays in the browser; eight canvas reads match the clip frame for their displayed time within one frame. No page errors.
+- Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean.
+- Not verified: clip-to-native and clip-to-clip boundaries in one preview, scrubbing accuracy, a preview-to-export pixel comparison in one run. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.

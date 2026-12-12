@@ -1,6 +1,6 @@
 # Hybrid Media Production V1 — Phase 8 preview parity and activation control
 
-Status: **Phase 8 partly implemented**. The activation control is in the opening panel, and the preview draws an activated shot's clip. Browser playback of the preview's clip is **not verified**, and mixed-shot playback at every boundary is not verified. Stop at the Phase 8 review gate.
+Status: **Phase 8 partly implemented**. The activation control is in the opening panel, and the preview draws an activated shot's clip; browser playback of the clip is verified for a single shot. Mixed-shot boundaries and scrubbing are not verified. Stop at the Phase 8 review gate.
 
 ## What Phase 8 does
 
@@ -20,12 +20,17 @@ Status: **Phase 8 partly implemented**. The activation control is in the opening
 - Earlier tests still pass, including the native export frame check (72 of 72) and the caption check.
 - Full unit suite: 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
 
+## Browser playback check (closed gap)
+
+`tests/browser-preview-clip.mjs` (1 of 1 passes) opens the scene preview of a single activated shot, presses Play, and reads the preview canvas eight times while it plays. Each read decodes the clip's own frame index from the canvas and compares it with the time the player shows. Eight reads between 0.37 s and 3.2 s each matched the clip frame for their displayed time within one frame. The page reports no errors.
+
+Export of the same clip is checked frame by frame against the clip (72 of 72 frames, `tests/shot-video-export.test.mjs`). Both match the clip at the same times, so preview and export agree on the picture; they are checked separately, not in the same run.
+
 ## Not verified
 
-1. **Browser playback of the preview's clip.** The player's clip path runs in the browser code but was not driven through the preview in a test. Frame alignment between preview and export is not measured in a browser.
-2. **Mixed shots at every source boundary** (clip to native to clip, between shots, and scene boundaries): not tested.
-3. **Scrubbing and seeking accuracy** of the preview's clip: not measured.
-4. **Preview and export pixel comparison** at equal timestamps: not measured (export frames are verified separately against the clip).
+1. **Clip-to-native and clip-to-clip boundaries** in one preview: the check uses a single-shot scene, because a second shot needs approved artwork that this fixture does not have.
+2. **Scrubbing and seeking accuracy** of the preview's clip: not measured (the scene player has no timeline control; the shot-card timeline is for native shots).
+3. **Preview-to-export pixel comparison in one run**: not measured.
 
 ## Not done
 
