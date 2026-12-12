@@ -549,6 +549,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
     if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
+    const seqVideoPrompt=idRoute('projects','/sequences/video-prompt/([0-9a-f]{32})').exec(p);
+    if(method==='GET'&&seqVideoPrompt)return reply(res,200,sequences.videoPrompt(seqVideoPrompt[1],seqVideoPrompt[2],url.searchParams.get('coverage')));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
     if(method==='POST'&&seqImport)return receive(req,res,sequences.frameDestination(seqImport[1],seqImport[2]),url,null,seqImport[2]);
     const seqHistory=idRoute('projects','/sequences/history/([0-9a-f]{32})').exec(p);

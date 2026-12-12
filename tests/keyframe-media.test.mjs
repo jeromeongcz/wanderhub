@@ -66,7 +66,7 @@ test('a keyframe’s authored prompt can be copied, and a keyframe picture takes
   const key=keyframes[0].fingerprint;
   const prompt=await f.get(base+'/sequences/prompt/'+key);
   assert.equal(prompt.status,200,JSON.stringify(prompt.body).slice(0,200));
-  assert.equal(prompt.body.profile,'authored');
+  assert.equal(prompt.body.profile,'external');// Phase 5: full-frame pictures copy their complete external prompt
   const jpeg=join(dir,'k.jpg');
   execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=c=purple:s=320x180','-frames:v','1',jpeg]);
   const sent=await fetch(f.url()+'/api'+base+'/sequences/import/'+key,{method:'POST',headers:{'Content-Type':'image/jpeg','X-Wanderer':'1','X-File-Name':'key.jpg'},body:await readFile(jpeg)});

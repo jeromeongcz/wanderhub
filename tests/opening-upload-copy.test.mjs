@@ -66,14 +66,14 @@ test('a WebP opening image is accepted; video and other types are refused for pr
   assert.ok(video.status>=400&&video.status<500,'video is refused for a production frame');
 });
 
-test('an opening frame’s authored prompt is copied unchanged, with no word budget and no AI request',async t=>{
+test('an opening frame’s prompt is copied with no word budget and no AI request',async t=>{
   const f=await app(t);const base=await project(f);
   const key=await openingKey(f,base);
   const a=await f.get(base+'/sequences/prompt/'+key);
   const b=await f.get(base+'/sequences/prompt/'+key);
   assert.equal(a.status,200,JSON.stringify(a.body).slice(0,200));
   assert.deepEqual(a.body,b.body,'the same text every time');
-  assert.equal(a.body.profile,'authored');
+  assert.equal(a.body.profile,'external');// Phase 5: the complete external prompt of a full-frame picture
   assert.deepEqual(a.body.omitted,[]);
   assert.ok(a.body.positive.length>0);
   assert.equal((await f.get(base+'/sequences/prompt/'+'0'.repeat(32))).status,404);

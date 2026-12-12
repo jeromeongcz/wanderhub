@@ -565,10 +565,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return scene;
   }
   /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
+  /** Phase 5: the complete external prompt of a picture: the same identity, style and composition as generation, with no word budget.
+   * A picture without the compiled record (not a full-frame picture) falls back to the authored prompt, copied unchanged. */
   function externalFramePrompt(id,fingerprint){
     const {plan}=load(id);
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
+    const external=plan.externalPrompts?.get(fingerprint);
+    if(external){
+      const positive=String(external.positive??'').trim();
+      if(!positive)throw err(409,'This picture has no written prompt yet.');
+      const negative=String(external.negative??'').trim();
+      return {fingerprint,name:asset.name,profile:'external',positive,negative,omitted:external.omissions.map(o=>o.field),
+        words:positive.split(/\s+/).filter(Boolean).length,
+        note:'The complete prompt for this picture: the same identity, style and composition as generation, with no word budget. Copy it into an external image tool.'};
+    }
     const positive=String(asset.prompt??'').trim();
     if(!positive)throw err(409,'This picture has no written prompt yet.');
     const negative=String(asset.negative??'').trim();
@@ -614,6 +625,31 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const start=at(index),end=index+1<count?at(index+1):timing.end;
     if(!(start>=timing.start)||!(end>start)||end>shot.seconds+1e-9)throw err(409,'The schedule cannot define this keyframe interval. Upload its picture instead.','coverage_unresolved');
     return {coverage:'keyframe',startSeconds:start,endSeconds:end,requiredSeconds:end-start,shotSeconds:shot.seconds};
+  }
+  /** Phase 5 video profile: the text for an opening or keyframe video. It starts from this picture's external prompt, moves from its
+   * state to the state of the next picture (or the shot's last picture for the entire shot), keeps what the plan says to keep, and
+   * uses the same interval as the upload check, so the copied length matches what the upload needs. */
+  function videoPrompt(id,fingerprint,coverage){
+    const {plan}=load(id);
+    const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!sequence||!asset)throw err(404,'This picture is not an opening frame or a keyframe in the approved plan.');
+    const opening=sequence.assets[0]===fingerprint;
+    if(opening&&coverage!=='opening'&&coverage!=='shot')throw err(400,'Choose the opening interval or the entire shot.');
+    if(!opening&&coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
+    const interval=opening?openingCoverage(id,fingerprint,coverage):keyframeCoverage(id,fingerprint,coverage);
+    const start=externalFramePrompt(id,fingerprint);
+    const index=sequence.assets.indexOf(fingerprint);
+    const endFingerprint=coverage==='shot'?sequence.assets[sequence.assets.length-1]:(sequence.assets[index+1]??fingerprint);
+    const from=asset.visualContext?.state?.trim()??'',to=plan.assets.find(x=>x.fingerprint===endFingerprint)?.visualContext?.state?.trim()??'';
+    const motion=from&&to&&from!==to?`moves from "${from}" to "${to}"`:'stays in this pose with natural, subtle motion';
+    const preserve=asset.visualContext?.preserve?.trim(),framing=asset.visualContext?.framing?.trim();
+    const seconds=Math.round(interval.requiredSeconds*100)/100;
+    const positive=[`Starting picture: ${start.positive}`,`Over ${seconds} seconds, the picture ${motion}.`,
+      preserve?`Keep unchanged: ${preserve}.`:'',framing?`Framing: ${framing}.`:'','One continuous shot. No cuts.'].filter(Boolean).join(' ');
+    return {fingerprint,name:asset.name,profile:'video',coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
+      positive,negative:start.negative,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,
+      note:'The prompt for the video of this interval. Its length must be the required seconds shown; upload the video to the same picture.'};
   }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
@@ -1592,7 +1628,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,keyframeCoverage,externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

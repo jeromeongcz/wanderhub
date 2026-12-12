@@ -52,6 +52,10 @@ export function approveOpeningVideo(project:string,id:string){
 export function openingPrompt(project:string,key:string){
   return request<{positive:string;negative:string;note:string}>('/projects/'+project+'/sequences/prompt/'+key);
 }
+/** Phase 5: the prompt for the video of one interval of a picture, with the length it must be. Deterministic: no AI request. */
+export function videoPrompt(project:string,key:string,coverage:'shot'|'opening'|'keyframe'){
+  return request<{positive:string;negative:string;requiredSeconds:number;note:string}>('/projects/'+project+'/sequences/video-prompt/'+key+'?coverage='+coverage);
+}
 export function uploadSequenceFrame(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void,textLayer?:TextLayer){
   if(file.size>32*1024*1024)return Promise.reject(new Error('Choose a PNG under 32 MB.'));
   return transfer('/projects/'+project+'/sequences/import/'+key,file,'image/png',['image/png'],'Choose a prepared PNG.',onProgress,

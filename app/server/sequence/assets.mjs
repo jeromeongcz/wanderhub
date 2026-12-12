@@ -57,7 +57,7 @@ export function historicalStatePositions(snapshots){
 
 export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSeconds,format='16:9',fps=30,approvedAssets=[],layered=false,rig=false,config=null,preservedFingerprints=new Set(),identityDependencies=new Map(),libraryRevisions=null,attachments=new Map(),historicalPoses=new Map(),historicalPositions=new Map(),resolveReference=null,savedReferenceEvidence=[]}={}){
   const identities=new Map([...draft.characters,...draft.environments,...(draft.props??[])].map(x=>[(x.identity??x).id,x]));
-  const assets=new Map(), sequences=[],combinedRequirements=[];
+  const assets=new Map(), sequences=[],combinedRequirements=[],externalPrompts=new Map();
   const approved=new Map(approvedAssets.filter(x=>x.approved&&x.assetId&&x.fingerprint).map(x=>[x.fingerprint,x.assetId]));
   for(const scene of draft.scenes){
     const sceneId=scene.production?.id;
@@ -129,7 +129,10 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
           const compiled=compileImagePrompt({subject:fullFrameContext||subject?.description||subject?.name||s.name,fields:{...spec?.fields,...style},identityCues:characterIdentityCues,environment:subject?.description||s.description,fullFrame:s.fullFrame===true,
             pose:timedPose(pose,i,count,s.start,s.end).pose,perspective:s.perspective,positive:compact(fullFrameContext,s.description,s.positive,spec?.fields?.['Positive prompt'],style['Positive prompt'],s.alpha?'isolated complete subject on plain background':''),
             negative:compact(spec?.fields?.['Negative prompt'],style['Negative prompt'],s.negative),theme:visual.visualTheme,style:visual.renderingStyle,kind,role:s.kind,tags:visual.renderingStyle==='Anime'});
-          const fullCompiled=config&&s.fullFrame?compileFullFrameVisual({shot,sequence:s,scene,style,visual,state:visualContext.state,stateDirection,draft,subjects:visibleSubjects.map((subject,index)=>({subject,kind:visualContext.identities[index].kind}))}):null;
+          const fullInput=config&&s.fullFrame?{shot,sequence:s,scene,style,visual,state:visualContext.state,stateDirection,draft,subjects:visibleSubjects.map((subject,index)=>({subject,kind:visualContext.identities[index].kind}))}:null;
+          const fullCompiled=fullInput?compileFullFrameVisual(fullInput):null;
+          // Phase 5: the complete external copy of this picture (same identity, style and composition, no budget). Not used for generation.
+          const externalFull=fullInput?compileFullFrameVisual({...fullInput,budget:'unlimited'}):null;
           // Weak points of the authored plan, shown with the frame they belong to.
           if(fullCompiled)fullCompiled.compiler.reviewWarnings=[...fullCompiled.compiler.reviewWarnings,...checkVisualStates(s,{framing:compact(shot.shot,shot.composition,shot.fields?.Framing),
             subjects:fullFrameSubjects.map(x=>({id:(x.identity??x).id,name:x.name}))}).filter(x=>x.index===(s.method==='frames'?Math.floor(i*states.length/count):0)).map(x=>x.message)];
@@ -180,7 +183,8 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
           const fingerprint=exactPrior?.key??adopted?.version??baseFingerprint;
           const existing=assets.get(fingerprint);
           if(existing)existing.uses.push({...use,frame:i});
-          else assets.set(fingerprint,{visualContext,...(s.fullFrame?{visualStateId:visualStateId(s,i),guidedReview:guided,conditioningIdentity:conditioningIdentity??null}:{}),fingerprint,baseFingerprint:exactPrior?.base??adopted?.base??baseFingerprint,referenceOutdated,referenceDependencies,identityRevision:referenceRevision,styleRevision:libraryRevisions?id(libraries.filter(([key])=>styleRefs.includes(key))):null,role:s.fullFrame?'full-frame':s.kind,fullFrame:s.fullFrame===true,alpha:s.alpha,prompt,negative,refs,identityRefs,styleRefs,subjectId:s.subjectId,subjectName:subject?.name??'',frame:i,change:compact(s.action,pose),sequenceId:s.id,duration:durations?.[i]??null,compiler:config?(fullCompiled??compiled).compiler:null,assetId:approved.get(fingerprint)??null,uses:[{...use,frame:i}]});
+          if(externalFull)externalPrompts.set(fingerprint,{positive:externalFull.positive,negative:externalFull.negative,omissions:externalFull.compiler.omissions});
+          if(!existing)assets.set(fingerprint,{visualContext,...(s.fullFrame?{visualStateId:visualStateId(s,i),guidedReview:guided,conditioningIdentity:conditioningIdentity??null}:{}),fingerprint,baseFingerprint:exactPrior?.base??adopted?.base??baseFingerprint,referenceOutdated,referenceDependencies,identityRevision:referenceRevision,styleRevision:libraryRevisions?id(libraries.filter(([key])=>styleRefs.includes(key))):null,role:s.fullFrame?'full-frame':s.kind,fullFrame:s.fullFrame===true,alpha:s.alpha,prompt,negative,refs,identityRefs,styleRefs,subjectId:s.subjectId,subjectName:subject?.name??'',frame:i,change:compact(s.action,pose),sequenceId:s.id,duration:durations?.[i]??null,compiler:config?(fullCompiled??compiled).compiler:null,assetId:approved.get(fingerprint)??null,uses:[{...use,frame:i}]});
           row.assets.push(fingerprint);
         }
         }
@@ -285,9 +289,12 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
   const unique=[...assets.values()];
   const missing=unique.filter(x=>!x.assetId).length;
   const secondsPerImage=Number.isFinite(measuredSeconds)&&measuredSeconds>0?measuredSeconds:180;
-  return {sequences,assets:unique,combinedRequirements,summary:{missing,reusable:unique.length-missing,unsupported:sequences.filter(x=>x.method==='unsupported').length,
+  const result={sequences,assets:unique,combinedRequirements,summary:{missing,reusable:unique.length-missing,unsupported:sequences.filter(x=>x.method==='unsupported').length,
     estimatedSeconds:missing*secondsPerImage,estimatedBytes:missing*2*1024*1024,estimate:secondsPerImage===measuredSeconds?'measured generation average':'planning fallback',
     exceedsBudget:missing>budget}};
+  // Kept out of the sequence report (it is large); read by the external prompt routes only.
+  Object.defineProperty(result,'externalPrompts',{value:externalPrompts});
+  return result;
 }
 
 export function generationScope(plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly=true,failedFingerprints}={}){

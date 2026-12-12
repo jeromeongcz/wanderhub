@@ -92,6 +92,8 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
  * and the existing budget produces the same conditioning for unchanged specs. */
 export function compileFullFrameVisual(input){
  const {legacyBudget=false,previousBudget=false}=input;
+ // budget 'unlimited' is the external copy profile: every complete fragment is kept. The native picture keeps its limits.
+ const unlimited=input.budget==='unlimited';
  const compact=!legacyBudget&&!previousBudget;
  const specification=resolveFullFrameVisual(input);
  const {fragments:original,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle,mixedLegacyInstructionsOmitted}=specification;
@@ -105,7 +107,7 @@ export function compileFullFrameVisual(input){
    const rest=original.filter(f=>!(state&&['Current visual state','Complete artwork direction'].includes(f.label)&&f.value===state)&&!(names&&f.label==='Visible subjects'&&f.value===names));
    fragments=[...head,...rest.filter(f=>framingLabels.has(f.label)),...rest.filter(f=>!framingLabels.has(f.label)&&!styleLabels.has(f.label)),...rest.filter(f=>styleLabels.has(f.label))];
  }
- const cap=3800,wordCap=300,selected=[],omissions=[],seen=new Set();let n=0,w=0;
+ const cap=unlimited?Infinity:3800,wordCap=unlimited?Infinity:300,selected=[],omissions=[],seen=new Set();let n=0,w=0;
  const keyOf=f=>legacyBudget?f.value.toLowerCase():f.label+'\0'+f.value.toLowerCase();
  const unique=fragments.filter((f,i)=>fragments.findIndex(x=>keyOf(x)===keyOf(f))===i).map(f=>legacyBudget?f:{...f,required:fragments.some(x=>keyOf(x)===keyOf(f)&&x.required)});
  const format=f=>compact?compactText(f):f.label+': '+f.value;
