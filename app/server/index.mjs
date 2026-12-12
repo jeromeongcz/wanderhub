@@ -23,6 +23,7 @@ import { createPublish } from './publish.mjs';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
+import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createImageGen } from './imagegen/engine.mjs';
 import { createRequirements } from './imagegen/requirements.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -117,6 +118,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
+  const mediaCandidates=createMediaCandidates({store,media});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
@@ -324,6 +326,30 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         throw error;
       }
     }
+    // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
+    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard))?)?$`).exec(p);
+    if(mediaRoute){
+      const [,projectId,candidateId,action]=mediaRoute;
+      try{
+        if(!candidateId&&method==='GET')return reply(res,200,mediaCandidates.list(projectId,url.searchParams.get('target')));
+        if(!candidateId&&method==='POST'){
+          let name;
+          try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
+          const saved=await mediaCandidates.upload(projectId,{targetText:url.searchParams.get('target'),name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          publish();
+          return reply(res,201,saved);
+        }
+        if(candidateId&&!action&&method==='GET')return reply(res,200,mediaCandidates.get(projectId,candidateId));
+        if(candidateId&&action==='file'&&method==='GET'){const file=mediaCandidates.file(projectId,candidateId);return rangeResponse(req,res,file.path,file.mime);}
+        if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
+        if(candidateId&&action==='approve'&&method==='POST'){const saved=mediaCandidates.approve(projectId,candidateId);publish();return reply(res,200,saved);}
+        if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
+      }catch(error){
+        req.resume();
+        if(error instanceof MediaCandidateError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     let deleteProject=idRoute('projects').exec(p);
     if(method==='DELETE'&&deleteProject){
       const id=deleteProject[1],project=expect(get('SELECT id FROM projects WHERE id=?',id),'Project');
@@ -337,6 +363,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(activeProjectJob||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       const musicIds=music.fileIdsFor(id);
+      const mediaIds=mediaCandidates.fileIdsFor(id);
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
         run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
@@ -373,6 +400,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         run('DELETE FROM projects WHERE id=?',project.id);
       });
       await music.removeFiles(musicIds);
+      await mediaCandidates.removeFiles(mediaIds);
       publish();return reply(res,200,{id});
     }
     let deleteAsset=idRoute('assets').exec(p);
@@ -708,7 +736,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     // Orphans can remain if the process died between file staging/rename and the SQLite commit.
     for (const file of await readdir(media)) {
-      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file)))
+      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file)))
+        await rm(join(media,file),{force:true});
+      else if (new RegExp(`^${uuid}\\.thumb\\.png$`).test(file) && !mediaCandidates.isKnownFile(file))
         await rm(join(media,file),{force:true});
     }
     creative.recover();

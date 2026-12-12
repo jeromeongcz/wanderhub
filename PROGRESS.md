@@ -2021,3 +2021,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Existing tests `sequence-production`, `export`, `export-12s`: 19 tests, 18 passed, 1 skipped, 0 failed.
 - Not verified: WebM, HEVC, rotation, HDR, 60 fps, Dip to black, captions, browser preview equivalence, overlapping video elements, heavy-job concurrency, and the Mac mini M1 performance.
 - Stop at the Phase 1A review gate. Phase 1B not started.
+
+## Hybrid Media Production V1, Phase 1B shared media infrastructure — December 12, 2026
+
+- Added `app/shared/media-validation.ts` (shared limits, codec allow-lists, refusal messages, warnings, target keys) and `app/server/media-candidates.mjs` (streamed ingest, content sniffing, ffprobe validation, SHA-256, provenance, candidate lifecycle, on-demand video thumbnails).
+- Added the additive `media_candidates` table and the `/api/projects/:id/media-candidates` routes (list, upload, record, file, thumbnail, approve, discard). Approval is explicit, one approved version per target, and history is kept. Nothing is activated in production yet.
+- Startup sweep keeps candidate files while their rows exist; project deletion removes them. The existing frame import route is unchanged and still PNG only.
+- Verified: `tests/media-candidates.test.mjs` 10 of 10 pass, covering formats, refusals with reasons, no leftover files, approval and history, cross-project isolation, thumbnails, and restart persistence with byte-exact originals. Full unit suite: 891 pass, 2 skipped, 1 timeout under load in `choosing a macOS narrator…` that passes alone. Typecheck clean. `npm run build` passes.
+- Not done: stale-target prevention (Phases 2–4), universal job progress (the job table requires a scene), heavy-job lock for probe and thumbnail frame grabs, cancel of an in-flight upload, restoring discarded versions, review UI, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE1B.md`.
+- Stop at the Phase 1B review gate. Phase 2 not started.
