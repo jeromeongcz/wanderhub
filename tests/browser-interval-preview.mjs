@@ -11,7 +11,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 // Phase 8 intervals, preview: an approved clip that owns the opening interval of a shot shows its own frame inside that interval,
 // at the time export uses; outside the interval the shot shows native animation. The clip carries its frame index in eight pixel
 // blocks, so each canvas read gives the clip frame on screen. ComfyUI is held and never used.
-test('the preview shows the interval clip’s frame inside its interval',async t=>{
+test('Motion & Animation preview shows the interval clip’s frame inside its interval',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-interval-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
   const f=await app(t,{mock});
@@ -48,8 +48,8 @@ test('the preview shows the interval clip’s frame inside its interval',async t
   page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Scene Preview & Approval'}).first().click();
-  await page.getByRole('button',{name:/^Preview (selected shot|all scenes)$|^Generate motion preview$/}).first().click();
+  await page.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=page.locator('section[aria-label="Sequence preview"]').first();
   await player.locator('canvas.sequence-preview').waitFor({state:'attached'});
   await page.getByRole('button',{name:'Play',exact:true}).first().click();

@@ -2172,3 +2172,8 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Added regression coverage for refusing a second approved clip that overlaps an active interval, and for preserving shot-relative SRT timing through interval windowing.
 - Focused Phase 8/9 suite: 14 passed, 0 failed, 2 skipped (native HyperFrames checks require Chrome, unavailable in this environment). The stale-clip refusal after plan timing changes remains implemented but untested; native-side boundary thumbnails are not implemented. See `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
+
+## Hybrid Media Production V1 — Phase 10 verification
+
+- Motion & Animation previews approved interval video through the existing shared player; the browser test checks clip frames against the playhead. A local two-shot fixture now goes through shot and composition approval and the full native HyperFrames export path with an approved interval clip plus native artwork. It verifies output duration/frame count, sampled clip frames and source return at the interval boundary.
+- Verified: actual 10-second fixture export (1), Motion & Animation browser playback (1), production build. Not verified: project-level kept-audio/dialogue mixing, all source combinations together, and M1 performance. Details in `docs/HYBRID-MEDIA-V1-PHASE10.md`.
