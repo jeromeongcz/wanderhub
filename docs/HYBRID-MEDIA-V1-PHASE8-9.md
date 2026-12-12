@@ -45,3 +45,15 @@ Already in place: a manual upload is only a candidate until it is approved, and 
 Not done: the count of inactive historical artwork, and dependency invalidation for contextual (non-generation) relationships (9.3).
 
 Verified: `tests/interval-coverage.test.mjs` (1), `tests/keyframe-coverage-counts.test.mjs` (1: the second of two keyframes between clips is covered, the first is not, the opening never is), the full unit suite (960 pass, 0 fail, 2 skipped), and the gallery, shot-source, opening-frame and preview browser tests.
+
+## Phase 9 (completion)
+
+**Counts.** The sequence report carries `artworkCounts`: missing, pending review, approved, outdated, covered, and inactive historical. A covered picture that still has saved artwork is inactive history; a covered picture is never counted as missing. The categories add up to every picture (`tests/artwork-counts.test.mjs`).
+
+**Clips against the plan (9.3).** Each clip is checked against the plan's interval when the shot compiles. A clip whose interval no longer matches is stale: it is not used in preview, and export refuses the shot until the clip is removed or uploaded again. Nothing is regenerated, and the stale clip’s file is kept. The report lists `staleClips`.
+
+**Approvals (9.4).** A shot's approval fingerprint includes its clips, so activating or removing a clip changes it and an earlier approval no longer applies. Testing this exposed a real bug, now fixed: the approval cache key did not include the interval table, so an approval could be served from cache after an interval changed.
+
+**Contextual relationships (9.3).** A clip's validity depends on the plan's interval only, not on the picture that suggested it, so changing an opening picture does not mark an interval clip stale.
+
+**Not tested.** The stale path (a clip whose interval the plan no longer gives; export refuses it) is implemented but has no test: this test setup cannot change a shot's timing after a clip is used. Treat it as reviewed by reading, not verified.

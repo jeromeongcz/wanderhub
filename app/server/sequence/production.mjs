@@ -557,7 +557,18 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...(a.fullFrame&&bindings.get(a.fingerprint)?.approved&&!loaded.visualReviewed.has(a.fingerprint)?[{fingerprint:a.fingerprint,severity:loaded.config.generation?.productionMode==='guided'?'blocking':'warning',code:'visual-unreviewed',detail:'Active artwork has no current visual assessment.'}]:[])
     ])};
     const continuityReviews=new Set(all('SELECT fingerprint FROM sequence_continuity_reviews WHERE project_id=?',id).map(row=>row.fingerprint));
-    return {...plan,preflight,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references,referenceNeeds,summary:{...plan.summary,missing,estimatedSeconds:timing.seconds,measured:timing.measured,estimate:timing.basis},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    const artworkCounts={missing:0,pendingReview:0,approved:0,outdated:0,covered:0,inactiveHistorical:0};
+    for(const row of artworkRows){
+      if(row.covered){artworkCounts.covered++;if(row.candidateCount>0)artworkCounts.inactiveHistorical++;continue;}
+      if(row.lifecycle.approved)artworkCounts.approved++;
+      else if(row.lifecycle.outdated)artworkCounts.outdated++;
+      else if(row.lifecycle.needsGeneration)artworkCounts.missing++;
+      else artworkCounts.pendingReview++;
+    }
+    const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
+      ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
+    const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
+    return {...plan,preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references,referenceNeeds,summary:{...plan.summary,missing,estimatedSeconds:timing.seconds,measured:timing.measured,estimate:timing.basis},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1225,7 +1236,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!poses?.some(Boolean))throw err(409,'Reanalyze the approved parent frames for '+s.name+' or switch to manual anchors.');
       attachments.set(s.id,{...attachment,poses});
     }
-    const clipShotIds=new Set(all('SELECT shot_id FROM shot_video_sources WHERE project_id=?',id).map(row=>row.shot_id));
+    const clipShotIds=new Set(all('SELECT shot_id,fingerprint,start_seconds,end_seconds FROM shot_video_sources WHERE project_id=?',id)
+      .filter(row=>clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds)).map(row=>row.shot_id));
     const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds});
     const audio=audioRows(id,loaded,scope);
     const built=shots.map(shot=>{
@@ -1248,8 +1260,17 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:x;}),cues};
     });
     // A shot with an activated full-shot video carries it; otherwise the shot is exactly as before.
-    return built.map(q=>{const video=activeSourceVideo(activeVideoRow(id,q.id));const intervals=video?[]:intervalsOf(id,q.id);
-      return {...(video?{...q,sourceVideo:video}:q),...(intervals.length?{sourceIntervals:intervals}:{})};});
+    return built.map(q=>{
+      const row=activeVideoRow(id,q.id);
+      const video=row?activeSourceVideo(row):null;
+      const videoStale=!!row&&!clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds);
+      const rows=row?[]:intervalRows(id,q.id);
+      const staleRows=rows.filter(r=>!clipCurrent(id,r.fingerprint,intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe',r.start_seconds,r.end_seconds));
+      const staleIds=new Set(staleRows.map(r=>r.candidate_id));
+      const intervals=intervalsOf(id,q.id).filter(v=>!staleIds.has(v.candidateId));
+      const staleSources=[...(videoStale?[{candidateId:row.candidate_id,kind:'full-shot'}]:[]),...staleRows.map(r=>({candidateId:r.candidate_id,kind:'interval'}))];
+      return {...q,...(video&&!videoStale?{sourceVideo:video}:{}),...(intervals.length?{sourceIntervals:intervals}:{}),...(staleSources.length?{staleSources}:{})};
+    });
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const has=id=>wantsSequences(creative.read(id).config.details?.fields);
@@ -1259,7 +1280,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const creativeState=creative.read(id);
     if(!creativeState.approved||!has(id)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
     const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
-    const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id)]);
+    const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id),all('SELECT shot_id,candidate_id,sha256,start_seconds,end_seconds,trim_start FROM shot_interval_sources WHERE project_id=? ORDER BY shot_id,start_seconds',id)]);
     const cached=approvalCache.get(id);
     if(cached?.version===creativeState.version&&cached.refs===refs&&cached.fps===fps)return cached.value;
     const loaded=load(id,{fps}),prior=new Map(all('SELECT * FROM sequence_shot_approvals WHERE project_id=?',id).map(x=>[x.shot_id,x]));
@@ -1645,6 +1666,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {shotId,candidateId,intervals:intervalsOf(id,shotId)};
   }
   function shotIntervals(id,shotId){return intervalsOf(id,shotId);}
+  /** Phase 9: a clip still matches the plan when its interval is the one the plan gives today. A clip that no longer matches is
+   * stale: it is not used in preview or export until it is replaced. Nothing is regenerated. */
+  function clipCurrent(id,fingerprint,coverage,start,end){
+    try{
+      const live=coverage==='keyframe'?keyframeCoverage(id,fingerprint,'keyframe'):openingCoverage(id,fingerprint,coverage);
+      return Math.abs(live.startSeconds-start)<1e-9&&Math.abs(live.endSeconds-end)<1e-9;
+    }catch{return false;}
+  }
+  function intervalIsOpening(loaded,fingerprint){return openingSequences(loaded.plan).some(seq=>seq.assets[0]===fingerprint);}
   /** Phase 8 continuity review: where the shot's media changes, and what the plan says changes across each interval clip.
    * These notes come from the plan. They do not compare images, and they never say that two sides match. */
   function continuityNotes(id,shotId){
@@ -1702,6 +1732,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         audio:q.audio.map(t=>({...t,asset:asset(t.src)}))}
     });
     const scenes=(sceneId?compile(id,{sceneId},loaded,fps):composed(id,loaded,fps)).flatMap(q=>{
+      if(q.staleSources?.length)throw err(409,`A clip of ${q.name??'this shot'} no longer matches the plan’s timing. Remove it or upload it again for the current plan.`);
       if(q.sourceVideo)return [sourceVideoScene(q,q.sourceVideo,asset)];
       if(!q.sourceIntervals)return [plainScene(q,q.seconds)];
       const problems=validateTimeline({seconds:q.seconds,fps,segments:q.sourceIntervals.map(v=>({candidateId:v.candidateId,start:v.startSeconds,end:v.endSeconds,trimStart:v.trimStartSeconds}))});
