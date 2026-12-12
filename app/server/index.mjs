@@ -6,6 +6,8 @@ import {createSequenceProduction} from './sequence/production.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { probe } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -35,6 +37,8 @@ const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const idRoute = (base, tail = '') => new RegExp(`^/api/${base}/(${uuid})${tail}$`);
 const MAX = 128 * 1024 * 1024;
 const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'];
+// Production frames take PNG, or JPEG and WebP that are converted to a PNG of the same size (Phase 3A).
+const frameMimes = ['image/png', 'image/jpeg', 'image/webp'];
 const mainDir = fileURLToPath(new URL('../../', import.meta.url));
 const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
 class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -153,7 +157,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   async function receive(req,res,sceneId,url,slot=null,frame=null) {
     const scene = expect(get('SELECT * FROM scenes WHERE id=?',sceneId),'Scene');
     if(slot!==null)member(slot,slots,'sound track');
-    const mime = member(req.headers['content-type'],frame?['image/png']:slot?['audio/wav','audio/mpeg']:allowed,'media type');
+    const mime = member(req.headers['content-type'],frame?frameMimes:slot?['audio/wav','audio/mpeg']:allowed,'media type');
     const size = Number(req.headers['content-length']);
     if (!Number.isSafeInteger(size) || size<16 || size>MAX) throw new Fault(413,'Choose a file from 16 bytes to 128 MB.');
     if(frame&&size>32*1024*1024)throw new Fault(413,'A prepared frame must be at most 32 MB.');
@@ -195,6 +199,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const asset = randomUUID(), saved = join(media,asset);
     const tmp = saved+'.part';
     let fh, count=0, header=Buffer.alloc(0), checkpoint=0, committed=false;
+    // A converted picture keeps its uploaded file as its own asset; the production picture is the PNG.
+    let original=null, storedMime=mime, storedBytes=size, converted=false;
     try {
       fh = await open(tmp,'wx',0o600);
       for await (const chunk of req) {
@@ -218,6 +224,22 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       await rename(tmp,saved);
       if (active.cancelled) throw new Fault(409,'Import cancelled.');
       let image=null,fullFrame=false;
+      if(frame&&mime!=='image/png'){
+        const originalId=randomUUID(), originalPath=join(media,originalId), derived=saved+'.derived.png';
+        await rename(saved,originalPath);
+        original={id:originalId,path:originalPath,mime,bytes:size};
+        converted=true;
+        await new Promise((resolve,reject)=>execFile(process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg',
+          ['-nostdin','-v','error','-i',originalPath,'-frames:v','1','-f','image2','-c:v','png','-y',derived],{timeout:60_000},
+          error=>error?reject(new Fault(422,'This picture could not be read. Export it again as a standard PNG, JPEG or WebP.')):resolve()));
+        const source=(await probe(originalPath)).streams?.find(stream=>stream.codec_type==='video');
+        await rename(derived,saved);
+        const produced=validatePng(await readFile(saved));
+        if(!source||produced.width!==source.width||produced.height!==source.height)
+          throw new Fault(422,'The picture could not be converted without changing its size. Export it as a PNG and import again.');
+        storedMime='image/png';
+        storedBytes=(await stat(saved)).size;
+      }
       if(frame){
         const bytes=await readFile(saved);
         try{image=validatePng(bytes);}catch(e){throw new Fault(415,'Invalid sequence PNG: '+e.message);}
@@ -229,10 +251,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }
       tx(() => {
         const now = Date.now();
-        run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',asset,scene.id,name,mime,size,now);
+        if(original)run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',original.id,scene.id,'Original · '+name,original.mime,original.bytes,now);
+        run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',asset,scene.id,name,storedMime,storedBytes,now);
         if(frame)run("INSERT INTO imagegen_results (id,job_id,scene_id,project_id,state,meta,created,requirement_id) VALUES (?,?,?,?,'candidate',?,?,NULL)",
           asset,job,scene.id,scene.project_id,JSON.stringify({model:'local-import',sequenceKey:frame,seconds:0,alpha:fullFrame?false:image.alpha,
             width:image.width,height:image.height,name,flags:[],rights:'Imported local production artwork. Review its license before publishing.',
+            // A converted picture records what was uploaded and how it was converted. Nothing is cropped, scaled or rotated.
+            ...(original?{original:{asset:original.id,mime:original.mime,bytes:original.bytes},normalization:{from:original.mime,to:'image/png',method:'decoded at the original size; no crop, scale or rotation',colorConversion:original.mime==='image/jpeg'?'YUV to RGB by the decoder':'none'}}:{}),
             // The picture underneath keeps its references and rights, so replacing them still marks this version outdated.
             ...(textLayer?{textLayer,source:{asset:textLayer.source},reference:textSource.reference??null,
               ...(textSource.fullFrame?{fullFrame:true,frameBaseKey:textSource.frameBaseKey}:{}),rights:textSource.rights}:{})}),now);
@@ -247,6 +272,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       reply(res,201,{id:asset,job});
     } catch (err) {
       if (committed) throw err;
+      if (converted) { await rm(saved,{force:true}).catch(()=>{}); if (original) await rm(original.path,{force:true}).catch(()=>{}); }
       const state=active.cancelled?'cancelled':req.aborted?'interrupted':'failed';
       const detail=active.cancelled?'Import cancelled. The previously saved preview was kept.'
         :req.aborted?'Connection interrupted. Select the same file to retry.':
@@ -512,6 +538,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/ai/clear-limit'){
       const b=await jsonBody(req);creative.clearLimit(b.provider);return reply(res,200,{});
     }
+    const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
+    if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
     if(method==='POST'&&seqImport)return receive(req,res,sequences.frameDestination(seqImport[1],seqImport[2]),url,null,seqImport[2]);
     const seqHistory=idRoute('projects','/sequences/history/([0-9a-f]{32})').exec(p);

@@ -20,6 +20,15 @@ export function uploadReference(asset:string,file:File,onProgress:(done:number,t
   if(file.size>16*1024*1024)return Promise.reject(new Error('Choose a reference image under 16 MB.'));
   return transfer('/asset-list/'+asset+'/upload',file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 16 MB.',onProgress);
 }
+/** Phase 3A: an opening image as PNG, JPEG or WebP. JPEG and WebP are converted on the server to a PNG of the same size; the original is kept. */
+export function uploadOpeningImage(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void){
+  if(file.size>32*1024*1024)return Promise.reject(new Error('Choose an opening image under 32 MB.'));
+  return transfer('/projects/'+project+'/sequences/import/'+key,file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 32 MB.',onProgress);
+}
+/** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request, no ComfyUI. */
+export function openingPrompt(project:string,key:string){
+  return request<{positive:string;negative:string;note:string}>('/projects/'+project+'/sequences/prompt/'+key);
+}
 export function uploadSequenceFrame(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void,textLayer?:TextLayer){
   if(file.size>32*1024*1024)return Promise.reject(new Error('Choose a PNG under 32 MB.'));
   return transfer('/projects/'+project+'/sequences/import/'+key,file,'image/png',['image/png'],'Choose a prepared PNG.',onProgress,

@@ -28,7 +28,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -298,6 +298,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   // Planning is owned by Creative Studio. Production shows read-only scene plan context and a return link.
   const productionRoot=useRef<HTMLDivElement>(null);
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
+  // Phase 3A: the copied opening prompt is shown in a selectable box when the clipboard is not available.
+  const [openingPromptText,setOpeningPromptText]=useState<{key:string;text:string;copied:boolean}|null>(null);
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   const sceneIds=new Set(scenes.map(s=>s.id));
   // Image jobs and sequence preparation or analysis, by stored kind rather than label.
@@ -1188,6 +1190,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const name=scopedShots.find(q=>q.id===use.shotId)?.sequences.find(s=>s.id===use.sequenceId)?.name??row.role;
             const older=history[row.fingerprint];
             const candidates=frameVersions(row,older?.items);
+            // Phase 3A: the opening frame of an animated shot takes PNG, JPEG or WebP and offers Copy prompt.
+            const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
             const shown=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate)??row.candidates[0],state=row.lifecycle.approved?'approved':row.candidates.length?'candidate':'missing';
             const preceding=row.visualContext&&use.frame>0?sheet.assets.find(f=>f.uses.some(u=>u.sequenceId===use.sequenceId&&u.shotId===use.shotId&&u.frame===use.frame-1)):undefined;
             const precedingCandidate=preceding?.candidates.find(c=>isApprovedVersion(preceding,c))??preceding?.candidates.find(currentCandidate);
@@ -1239,10 +1243,23 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   <summary>Prompt, import &amp; model</summary>
                   <div className="frame-prompt"><strong>Positive prompt</strong><p>{row.prompt}</p><strong>Negative prompt</strong><p>{row.negative||'None'}</p></div>
                   <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
-              <label>Import prepared PNG<input type="file" accept="image/png,.png" disabled={busy||!!upload} onChange={async e=>{
-                const file=e.target.files?.[0];if(!file)return;
+              {isOpeningRow&&<div className="reference-secondary-actions">
+                <button type="button" disabled={busy||!!upload} onClick={()=>document.getElementById('opening-upload-'+row.fingerprint)?.click()}>Upload image</button>
+                <button type="button" disabled={busy||!!upload} onClick={async()=>{
+                  setError('');
+                  try{
+                    const p=await openingPrompt(project.id,row.fingerprint);
+                    const text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');
+                    try{await navigator.clipboard.writeText(text);setOpeningPromptText({key:row.fingerprint,text,copied:true});setStatus('Opening prompt copied. Paste it into your image generator.');}
+                    catch{setOpeningPromptText({key:row.fingerprint,text,copied:false});}
+                  }catch(e){setError((e as Error).message);}
+                }}>Copy prompt</button>
+              </div>}
+              {isOpeningRow&&openingPromptText?.key===row.fingerprint&&!openingPromptText.copied&&<label>Prompt to copy (select it, then copy by hand)<textarea readOnly rows={8} value={openingPromptText.text} onFocus={e=>e.currentTarget.select()}/></label>}
+              <label>{isOpeningRow?'Upload image':'Import prepared PNG'}<input id={'opening-upload-'+row.fingerprint} type="file" accept={isOpeningRow?'image/png,image/jpeg,image/webp':'image/png,.png'} disabled={busy||!!upload} onChange={async e=>{
+                const file=e.target.files?.[0];e.target.value='';if(!file)return;
                 setWork('Importing prepared frame');setError('');
-                try{await uploadSequenceFrame(project.id,row.fingerprint,file,(done,total)=>setUpload({done,total}));await reload();refresh();setStatus('Frame imported as a candidate. Prepare and approve it before use.');}
+                try{await (isOpeningRow?uploadOpeningImage:uploadSequenceFrame)(project.id,row.fingerprint,file,(done,total)=>setUpload({done,total}));await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}
                 catch(e){setError((e as Error).message);}
                 finally{setUpload(null);setWork('');}
               }}/></label>

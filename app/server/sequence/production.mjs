@@ -550,6 +550,18 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!scene)throw err(409,'The linked production scene no longer exists.');
     return scene;
   }
+  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
+  function externalFramePrompt(id,fingerprint){
+    const {plan}=load(id);
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
+    const positive=String(asset.prompt??'').trim();
+    if(!positive)throw err(409,'This picture has no written prompt yet.');
+    const negative=String(asset.negative??'').trim();
+    return {fingerprint,name:asset.name,profile:'authored',positive,negative,omitted:[],
+      words:positive.split(/\s+/).filter(Boolean).length,
+      note:'The authored prompt for this picture, copied unchanged. Native generation may add style guidance that is not included here.'};
+  }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
   function requiredReferences(id,loaded,frames,references,candidates,missingOnly=false,includeApproved=false,conditioningOnly=false){
@@ -1489,7 +1501,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

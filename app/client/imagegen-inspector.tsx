@@ -119,7 +119,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
       <div className="reference-candidate-layout">
         <div className="reference-candidate-preview">
           <ArtworkThumbnail className={c.meta.alpha?'checker':''} frame={{key:c.id,src:media(c.id),title:r.name+' reference candidate',note:'Saved reference candidate',alpha:!!c.meta.alpha}}/>
-          <small>{c.meta.source==='upload'?'Uploaded image · not generated':'Candidate · seed '+c.meta.seed}</small>
+          <small>{(c.meta as {source?:string}).source==='upload'?'Uploaded image · not generated':'Candidate · seed '+c.meta.seed}</small>
       <StyleLine meta={c.meta} selected={current.renderingStyle}/>
       <RecordedGeneration meta={c.meta as unknown as ImageGenResult['meta']} selectedStyle={current.renderingStyle} approval={c.id===current.chosen_asset_id?'Approved reference':'Not approved'}/>
       {styleOf(c.meta.renderingStyle)==='other'?<small className="warn-text">Made in {c.meta.renderingStyle}; the project now uses {current.renderingStyle}.</small>:styleOf(c.meta.renderingStyle)==='unverified'&&<small className="muted">No recorded style; check it by eye.</small>}

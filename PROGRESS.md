@@ -2039,3 +2039,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/reference-upload.test.mjs` 7/7, `tests/reference-prompt-profiles.test.mjs` 5/5, `tests/browser-reference-upload.mjs` 2/2 (1280 px and 390 px, built client, no ComfyUI). Full unit suite 906 tests, 904 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
 - Not done: the new-candidate indicator, upload progress in the job queue, a separate "uploaded from file" source line, heavy-job lock for the probe and inspection decode, upload cancel, restoring discarded versions, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE2.md`.
 - Stop at the Phase 2 review gate. Phase 3 not started.
+
+## Hybrid Media Production V1, Phase 3A opening frame — December 12, 2026
+
+- Opening frame accepts PNG, JPEG and WebP through the existing frame import route. JPEG and WebP become a PNG of the same size (no crop, scale or rotation); the original is kept as its own asset and recorded with the conversion. Nothing is approved automatically.
+- Copy Prompt on the opening frame copies the authored prompt and negative prompt unchanged (`GET /api/projects/:id/sequences/prompt/:key`), with no word budget and no AI request. It is not the Phase 5 compiled external prompt.
+- Verified: `tests/opening-upload-copy.test.mjs` 3/3, `tests/browser-opening-frame.mjs` 1/1. Full unit suite 909 tests, 907 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: approval of an uploaded opening picture end to end, visual fidelity of the conversion, Mac mini timing.
+- Not started: Phase 3B (full-shot and opening-interval video candidates), Phase 3C (full-shot video activation in export), video prompts, Phase 5 compiled opening prompt, heavy-job lock for the conversion, upload progress in the job queue. Details in `docs/HYBRID-MEDIA-V1-PHASE3.md`.
+- Stop at the Phase 3A review gate.
