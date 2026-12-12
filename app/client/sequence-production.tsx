@@ -524,7 +524,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const chosenShot=scopedShots.find(q=>q.sequences.some(s=>s.id===sequence));
   const selectedAction=chosenShot?.sequences.find(s=>s.id===sequence)?.actions?.find(a=>a.id===actionId);
   const selectedActionStatus=sheet?.sequences.find(s=>s.sequenceId===sequence)?.actionRequirements.find(a=>a.actionId===actionId);
-  const missing=rows.filter(x=>x.lifecycle.needsGeneration).length;
+  // Phase 9: keyframes of a shot whose approved video is active are covered, so they are neither missing nor generated.
+  const openingFingerprints=new Set((sheet?.openingFrameApproval?.openings??[]).map(o=>o.fingerprint));
+  const isCovered=(x:Frame)=>!openingFingerprints.has(x.fingerprint)&&!!x.fullFrame&&x.uses.some(u=>coveredShots.has(u.shotId));
+  const covered=rows.filter(isCovered).length;
+  const missing=rows.filter(x=>x.lifecycle.needsGeneration&&!isCovered(x)).length;
   const waitingKeys=new Set((sheet?.openingFrameApproval?.waiting??[]).map(x=>x.fingerprint));
   const frameGenerationLocks=new Map(pendingImages);
   for(const item of sheet?.openingFrameApproval?.waiting??[])if(!frameGenerationLocks.has(item.fingerprint))frameGenerationLocks.set(item.fingerprint,'Approve opening frame first');
@@ -1318,7 +1322,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           <div className="frame-shelf-content">
             {view==='Visuals'&&selectionControls}
             {rows.length?<div className="frame-shelf-status" role="group" aria-label="Frame gallery status">
-              <span>{approved} approved</span><span>{prepared} to review</span><span>{unprepared} to prepare</span><span>{missing} to generate</span>{outdated>0&&<span>{outdated} outdated</span>}
+              <span>{approved} approved</span><span>{prepared} to review</span><span>{unprepared} to prepare</span><span>{missing} to generate</span>{covered>0&&<span>{covered} covered by video</span>}{outdated>0&&<span>{outdated} outdated</span>}
             </div>:<p className="frame-shelf-empty"><ImageIcon size={20} aria-hidden="true"/> No artwork frames in this selection. Choose a different scene, shot, or sequence.</p>}
           <div className="sequence-gallery frame-grid">{rows.map(row=>({row,use:row.uses.find(inScope)!})).sort(compareFrames).map(({row,use})=>{
             const name=scopedShots.find(q=>q.id===use.shotId)?.sequences.find(s=>s.id===use.sequenceId)?.name??row.role;

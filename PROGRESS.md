@@ -2123,3 +2123,8 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/media-source.test.mjs` (3), browser opening-frame, shot-source, preview-clip and reference-upload tests, typecheck, build.
 - Not done: shot-level Hybrid and Uploaded Video labels, keyframe video thumbnails, dialog reference thumbnails, covered keyframes in summary counts (Phase 9), tablet and mobile checks. Details in `docs/HYBRID-MEDIA-V1-PHASE7.md`.
 
+## Hybrid Media Production V1 — Phases 8 and 9 (status)
+
+- Phase 9 partly: Generate Missing skips keyframes covered by an active approved video; the gallery shows covered keyframes separately. Verified: `tests/generation-covered.test.mjs` (1), full unit suite (941 pass, 0 fail, 2 skipped), browser shot-source, opening-frame and preview tests.
+- Phase 8 gate not met: interval (keyframe) video activation, hybrid playback, timeline validation, continuity guidance and simultaneous-movement handling are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
+

@@ -828,7 +828,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     if(intent!=='missing'&&!inspectOnly&&!confirm)throw err(409,'Confirm before making new versions.');
     const selectable=generationScope(plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:intent==='missing'});
-    const selected=generationTargets({selectable,intent,frame,corrections,inspectOnly,lifecycle:x=>lifecycle(loaded,x)});
+    const covered=new Set(selectable.filter(x=>coveredByClip(id,loaded,x)).map(x=>x.fingerprint));
+    const selected=generationTargets({selectable,intent,frame,corrections,inspectOnly,covered,lifecycle:x=>lifecycle(loaded,x)});
     if(body?.shotArtwork!==undefined){
       const {shotArtwork,targets}=body;
       if(inspectOnly&&motionCorrection===undefined||!shotId||!['opening','existing','missing'].includes(shotArtwork)||
@@ -1639,7 +1640,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
  * Which frames a generation request covers (CR-005). 'missing': frames without artwork. 'all': every frame in scope, adding new
  * candidates while approved artwork is kept. 'regenerate': frames that already have artwork. 'another': the one named frame.
  */
-export function generationTargets({selectable,intent,frame,corrections,inspectOnly=false,lifecycle}){
+export function generationTargets({selectable,intent,frame,corrections,inspectOnly=false,lifecycle,covered=null}){
+  // Phase 9: Generate Missing does not make pictures that an active approved video already covers (the keyframes of its shot).
   return selectable.filter(x=>(!corrections||Object.hasOwn(corrections,x.fingerprint))&&(
-    inspectOnly||intent==='all'||(intent==='another'&&frame!==undefined)||(intent==='regenerate'?lifecycle(x).hasArtwork:intent==='missing'?lifecycle(x).needsGeneration:false)));
+    inspectOnly||intent==='all'||(intent==='another'&&frame!==undefined)||(intent==='regenerate'?lifecycle(x).hasArtwork:intent==='missing'?lifecycle(x).needsGeneration&&!covered?.has(x.fingerprint):false)));
 }
