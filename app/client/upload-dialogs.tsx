@@ -3,6 +3,7 @@
 // source vs. effective duration, and lets the user trim and retime before the upload is made (so what gets uploaded already
 // fits, instead of making a separate "timed copy" afterward).
 import {useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
 import {videoPrompt,timedCopy,type OpeningVideo} from './api.ts';
 
@@ -36,7 +37,7 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
     img.onerror=()=>setError('This file is not a readable image.');
     img.src=url;
   }
-  return <dialog ref={ref} aria-labelledby="image-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
+  return createPortal(<dialog ref={ref} aria-labelledby="image-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
     <div className="dialog-title"><h2 id="image-upload-title">{title}</h2><button className="icon" aria-label="Close" onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       {subtitle&&<small>{subtitle}</small>}
@@ -63,7 +64,7 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
         }}>Upload</button>
       </div>
     </div>
-  </dialog>;
+  </dialog>,document.body);
 }
 
 type VideoTarget={project:string;fingerprint:string;kind:'opening'|'keyframe';coverageChoice?:boolean;hasDialogue?:boolean;
@@ -107,7 +108,7 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
   const diff=effective!==null&&required!==null?effective-required:null;
   const fitStatus=diff===null?null:Math.abs(diff)<1/24?'fits':diff<0?'short':'long';
   const trimmed=!(start<=1e-6&&sourceSeconds!==null&&Math.abs(end-sourceSeconds)<1e-6&&speed===1);
-  return <dialog ref={ref} aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
+  return createPortal(<dialog ref={ref} aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
     <div className="dialog-title"><h2 id="video-upload-title">Upload Video</h2><button className="icon" aria-label="Close" onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       {target.coverageChoice&&<label>Coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')} disabled={uploading}>
@@ -146,5 +147,5 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
         }}>Upload</button>
       </div>
     </div>
-  </dialog>;
+  </dialog>,document.body);
 }

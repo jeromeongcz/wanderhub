@@ -33,3 +33,7 @@ A side effect of building real local previews: the app's Content-Security-Policy
 
 - No automatic audio-ducking mix adjustment for kept clip audio against existing dialogue; only the warning (the plan asks to warn, not to resolve automatically).
 - A "save" action for reference thumbnails beyond viewing the full image; the plan doesn't say what a save action would do beyond that.
+
+## Mobile upload-dialog follow-up (2026-12-12)
+
+The shared image and video upload dialogs now render through a portal under `document.body`. The image dialog had been nested inside a reference card whose `button { width:100% }` rule also matched the dialog's close button, expanding it and leaving the title too narrow on phones. Portaling both shared dialogs isolates them from styles on their invoking cards. Typecheck and production build pass after this change; browser coverage was not rerun for this follow-up.
