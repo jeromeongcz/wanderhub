@@ -271,14 +271,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
     const seekClip=(clip:HTMLVideoElement,seconds:number)=>{
       if(Math.abs(clip.currentTime-seconds)>.04&&!clip.seeking){
         const request={seconds,ready:false};requestedFrames.set(clip,request);
-        if(clip.requestVideoFrameCallback){
-          const check:VideoFrameRequestCallback=(_now,metadata)=>{
-            if(requestedFrames.get(clip)!==request)return;
-            if(Math.abs(metadata.mediaTime-seconds)<=.05)request.ready=true;
-            else clip.requestVideoFrameCallback!(check);
-          };
-          clip.requestVideoFrameCallback(check);
-        }else clip.addEventListener('seeked',()=>{request.ready=true;},{once:true});
+        clip.addEventListener('seeked',()=>{if(requestedFrames.get(clip)===request)request.ready=true;},{once:true});
         clip.currentTime=seconds;
       }
       const request=requestedFrames.get(clip);
