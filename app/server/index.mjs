@@ -767,7 +767,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const info=await stat(file).catch(()=>null);
     if (!info?.isFile()) throw new Fault(404,'Run npm run build, or open the Vite development address.');
     res.writeHead(200,{'content-type':staticTypes[extname(file)],'content-length':info.size,
-      'content-security-policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
+      'content-security-policy':"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
     const fileStream=createReadStream(file);
     fileStream.once('error',()=>res.destroy());
     res.once('close',()=>fileStream.destroy());

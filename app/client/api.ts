@@ -16,19 +16,19 @@ export function uploadSound(scene:string,slot:string,file:File,onProgress:(done:
     'Choose a WAV or MP3 file under 128 MB.',onProgress);
 }
 /** Phase 2: an externally made reference picture. It becomes a candidate for review; nothing is approved automatically. */
-export function uploadReference(asset:string,file:File,onProgress:(done:number,total:number)=>void){
+export function uploadReference(asset:string,file:File,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   if(file.size>16*1024*1024)return Promise.reject(new Error('Choose a reference image under 16 MB.'));
-  return transfer('/asset-list/'+asset+'/upload',file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 16 MB.',onProgress);
+  return transfer('/asset-list/'+asset+'/upload',file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 16 MB.',onProgress,{},onXhr);
 }
 /** Phase 3A: an opening image as PNG, JPEG or WebP. JPEG and WebP are converted on the server to a PNG of the same size; the original is kept. */
-export function uploadOpeningImage(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void){
+export function uploadOpeningImage(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   if(file.size>32*1024*1024)return Promise.reject(new Error('Choose an opening image under 32 MB.'));
-  return transfer('/projects/'+project+'/sequences/import/'+key,file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 32 MB.',onProgress);
+  return transfer('/projects/'+project+'/sequences/import/'+key,file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 32 MB.',onProgress,{},onXhr);
 }
 /** Phase 3B: a video for an opening frame. The coverage is the entire shot or the opening interval; the server resolves it from the plan. */
 /** Phase 3B/4: a video for an opening frame (entire shot or opening interval) or for a keyframe (its own interval). */
-export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyframe',coverage:'shot'|'opening'|'keyframe',file:File,onProgress:(done:number,total:number)=>void,keepAudio=false){
-  return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage+(keepAudio?'&keepAudio=1':''),file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress);
+export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyframe',coverage:'shot'|'opening'|'keyframe',file:File,onProgress:(done:number,total:number)=>void,keepAudio=false,onXhr?:(xhr:XMLHttpRequest)=>void){
+  return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage+(keepAudio?'&keepAudio=1':''),file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress,{},onXhr) as Promise<OpeningVideo>;
 }
 export type OpeningVideo={id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
   coverage:{coverage:'shot'|'opening';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
@@ -88,8 +88,8 @@ export function uploadSequenceFrame(project:string,key:string,file:File,onProgre
   return transfer('/projects/'+project+'/sequences/import/'+key,file,'image/png',['image/png'],'Choose a prepared PNG.',onProgress,
     textLayer?{'X-Text-Layer':encodeURIComponent(JSON.stringify(textLayer))}:{});
 }
-function transfer(path:string,file:File,mime:string,allowed:string[],message:string,onProgress:(done:number,total:number)=>void,headers:Record<string,string>={}){
-  return new Promise<void>((resolve,reject)=>{
+function transfer(path:string,file:File,mime:string,allowed:string[],message:string,onProgress:(done:number,total:number)=>void,headers:Record<string,string>={},onXhr?:(xhr:XMLHttpRequest)=>void):Promise<unknown>{
+  return new Promise((resolve,reject)=>{
     if (!allowed.includes(mime)||file.size>128*1024*1024||file.size<16) {
       reject(new Error(message)); return;
     }
@@ -101,7 +101,7 @@ function transfer(path:string,file:File,mime:string,allowed:string[],message:str
     for(const [name,value] of Object.entries(headers))xhr.setRequestHeader(name,value);
     xhr.upload.addEventListener('progress',e=>{ if(e.lengthComputable) onProgress(e.loaded,e.total); });
     xhr.addEventListener('load',()=>{
-      if(xhr.status===201) resolve();
+      if(xhr.status===201){let body:unknown=undefined;try{body=JSON.parse(xhr.responseText);}catch{/* no JSON body */}resolve(body);}
       else {
         let message='The file could not be imported.';
         try { message=JSON.parse(xhr.responseText).error||message; } catch { /* non-JSON response */ }
@@ -109,6 +109,8 @@ function transfer(path:string,file:File,mime:string,allowed:string[],message:str
       }
     });
     xhr.addEventListener('error',()=>reject(new Error('The upload ended. Check Jobs for its status.')));
+    xhr.addEventListener('abort',()=>reject(new Error('Upload cancelled.')));
+    onXhr?.(xhr);
     xhr.send(file);
   });
 }

@@ -2164,3 +2164,6 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Phase 6.4: a clip's own audio can be kept (not muted) on upload and on a timed copy, mixed into export at a conservative gain with a duplicate-dialogue warning; preview keeps it muted (documented architectural limit of seek-based scrubbing). Phase 7: Hybrid shot label, keyframe clip thumbnail, reference thumbnails in the prompt dialog, tablet check — all verified in the browser or by test. Not built: the modal upload-dialog redesign (6.1/6.2), recommended as a separate follow-up given its design-review scope. Details in `docs/HYBRID-MEDIA-V1-PHASE6-7-COMPLETE.md`.
 
+## Hybrid Media Production V1 — Phase 6 and 7 (dialogs built)
+
+- The shared image and video upload dialogs (6.1/6.2) replace the old inline immediate-upload inputs everywhere: opening/keyframe pictures, keyframe/opening videos, and reference cards. Trim and speed are set before upload (6.3), with Upload disabled until the clip fits. Source audio can be kept (6.4), export-only (preview keeps it muted; seek-based scrubbing can't play continuous audio). Fixed the CSP to allow local blob: previews. Verified: full browser battery (9), full unit suite (964 pass, 0 fail, 2 skipped). Details in `docs/HYBRID-MEDIA-V1-PHASE6-7-COMPLETE.md`.

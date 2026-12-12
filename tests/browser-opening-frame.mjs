@@ -46,14 +46,30 @@ test('the opening frame offers Upload Image, Upload Video and a Copy menu',async
   const box=page.getByRole('textbox',{name:'Complete prompt'});
   await copied.or(box).first().waitFor({timeout:15000});
   if(await box.count()) {assert.ok((await box.inputValue()).length>20,'the authored prompt is shown');await page.getByRole('button',{name:'Close',exact:true}).first().click();}
-  const input=page.locator('input[type=file][accept*="image/jpeg"]');
-  assert.ok(await input.count()>=1,'the opening upload accepts JPEG and WebP');
-  // Phase 3B: the opening video control offers the two coverage choices and accepts MP4 or WebM.
-  const coverage=page.locator('.opening-videos select').first();
+  // Phase 6.1: the shared Upload Image dialog accepts JPEG and WebP.
+  await upload.click();
+  const imageDialog=page.getByRole('dialog',{name:/^Upload Image/});
+  await imageDialog.waitFor({timeout:10000});
+  assert.match(await imageDialog.locator('input[type=file]').getAttribute('accept'),/image\/jpeg/);
+  await imageDialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await imageDialog.waitFor({state:'detached',timeout:10000});
+  // Phase 6.2: the shared Upload Video dialog offers the two coverage choices for an opening frame, and accepts MP4 or WebM.
+  await video.click();
+  const videoDialog=page.getByRole('dialog',{name:/^Upload Video/});
+  await videoDialog.waitFor({timeout:10000});
+  const coverage=videoDialog.locator('select').first();
   assert.ok(await coverage.count()>=1,'the opening video coverage choice is shown');
   assert.deepEqual(await coverage.locator('option').allTextContents(),['Entire shot','Opening interval']);
-  assert.ok(await page.locator('.opening-videos input[type=file][accept*="video/mp4"]').count()>=1,'the opening video upload accepts MP4 and WebM');
-  // Phase 4: keyframes offer Copy prompt and a video upload for their own interval, as the opening does.
+  assert.match(await videoDialog.locator('input[type=file]').getAttribute('accept'),/video\/mp4/);
+  await videoDialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await videoDialog.waitFor({state:'detached',timeout:10000});
+  // Phase 4: keyframes offer Copy prompt and a video upload for their own interval, as the opening does, with a fixed interval (no coverage choice).
   assert.ok(await page.locator('summary',{hasText:/^Copy ▾$/}).count()>=2,'the opening and keyframes offer the Copy menu');
-  assert.ok(await page.locator('.opening-videos input[type=file][accept*="video/mp4"]').count()>=2,'the opening and keyframes offer a video upload');
+  assert.ok(await page.getByRole('button',{name:'Upload Video',exact:true}).count()>=2,'the opening and keyframes offer a video upload');
+  const keyframeUpload=page.getByRole('button',{name:'Upload Video',exact:true}).nth(1);
+  await keyframeUpload.click();
+  const keyframeDialog=page.getByRole('dialog',{name:/^Upload Video/});
+  await keyframeDialog.waitFor({timeout:10000});
+  assert.equal(await keyframeDialog.locator('select').count(),0,'a keyframe video has no coverage choice; its interval is fixed');
+  await keyframeDialog.getByRole('button',{name:'Cancel',exact:true}).click();
 });

@@ -6,6 +6,7 @@ import {StyleLine} from './style-line.tsx';
 import {styleMatch} from '../shared/style-compatibility.ts';
 import {useEffect,useState} from 'react';
 import {request,uploadReference} from './api.ts';
+import {ImageUploadDialog} from './upload-dialogs.tsx';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
 import type {PromptCorrections} from './reference-inspect.tsx';
 import {Progress} from './progress.tsx';
@@ -80,12 +81,8 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
  const [popup,setPopup]=useState<{id:string;kind:'review'|'versions'}|null>(null);
  // Copy falls back to a selectable text box when the clipboard is unavailable; success is shown only after a real copy.
  const [promptFallback,setPromptFallback]=useState<{title:string;text:string}|null>(null);
- async function uploadImage(r:ImageGenRequirement,file:File){
-   setWork('Uploading reference');setError('');setNote('');
-   try{await uploadReference(r.id,file,()=>{});await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}
-   catch(e){setError((e as Error).message);}
-   finally{setWork('');}
- }
+ // Phase 6.1: the shared image upload dialog, open for at most one reference at a time.
+ const [uploadFor,setUploadFor]=useState<string|null>(null);
  async function copyPrompt(r:ImageGenRequirement){
    setWork('Preparing prompt');setError('');setNote('');
    let text='';
@@ -158,8 +155,10 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
       {!owner&&<div className="inline"><button type="button" className={!ready&&!pending.length?'primary':undefined} disabled={generateBusy||!!work||queuedPictures.has(r.id)} onClick={()=>setAsking({id:r.id})}>{queuedPictures.get(r.id)??(pending.length||ready?'Generate another reference':'Generate reference candidate')}</button></div>}
       {!owner&&<div className="reference-secondary-actions">
         {/* Work without ComfyUI: uploads and copied prompts never need a generator. */}
-        <button type="button" disabled={busy||!!work} onClick={()=>document.getElementById('reference-upload-'+r.id)?.click()}>Upload image</button>
-        <input id={'reference-upload-'+r.id} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadImage(r,file);}}/>
+        <button type="button" disabled={busy||!!work} onClick={()=>setUploadFor(r.id)}>Upload image</button>
+        {uploadFor===r.id&&<ImageUploadDialog title={'Upload Image · '+r.name} subtitle="Character/environment reference"
+          upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
+          close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
         <button type="button" disabled={busy||!!work} onClick={()=>void copyPrompt(r)}>Copy prompt</button>
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. It is generated from this approved reference and approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}

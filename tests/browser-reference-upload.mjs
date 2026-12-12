@@ -36,8 +36,12 @@ for(const width of [1280,390]){
       await page.getByRole('dialog',{name:/· prompt$/}).getByRole('button',{name:'Close'}).click();
       await page.getByRole('dialog',{name:/· prompt$/}).waitFor({state:'detached',timeout:10000});
     }
-    // Upload image: a PNG becomes a candidate for review, and nothing is approved.
-    await card.locator('input[type=file]').setInputFiles({name:'picked.png',mimeType:'image/png',buffer:png(64,64,{salt:9})});
+    // Upload image: opening the shared upload dialog, picking a file, and confirming creates a candidate for review; nothing is approved.
+    await upload.click();
+    const dialog=page.getByRole('dialog',{name:/^Upload Image/});
+    await dialog.waitFor({timeout:10000});
+    await dialog.locator('input[type=file]').setInputFiles({name:'picked.png',mimeType:'image/png',buffer:png(64,64,{salt:9})});
+    await dialog.getByRole('button',{name:'Upload',exact:true}).click();
     await page.getByRole('status').filter({hasText:/uploaded as a candidate/}).waitFor({timeout:20000});
     const review=card.getByRole('button',{name:/Review draft/});
     await review.waitFor({timeout:20000});

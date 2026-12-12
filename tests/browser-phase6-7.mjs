@@ -105,3 +105,43 @@ test('an interval clip on one keyframe names the shot Hybrid and shows the keyfr
   await page.locator('.interval-in-use .video-thumb img').first().waitFor();
   await page.locator('.interval-in-use .play-badge').first().waitFor();
 });
+
+test('the Upload Video dialog trims and retimes before confirming, so the uploaded result already fits',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'wanderer-dialog-upload-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
+  const f=await app(t,{mock});
+  const setup=await sequenceControlFixture(f,{fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7],duration:7,renderingStyle:'Anime'});
+  const base='/projects/'+setup.id;
+  const report=(await f.get(base+'/sequences')).body;
+  const opening=report.openingFrameApproval.openings[0].fingerprint;
+  const path=join(dir,'long.mp4');
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=160x120:r=24:d=9','-c:v','libx264','-pix_fmt','yuv420p','-an',path]);
+  const bytes=await readFile(path);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  page.setDefaultTimeout(15000);
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  await page.locator('summary',{hasText:/^Copy ▾$/}).first().waitFor({state:'attached',timeout:30000});
+  await page.evaluate(()=>document.querySelectorAll('details:not(.copy-menu)').forEach(d=>{d.open=true;}));
+  await page.getByRole('button',{name:'Upload Video',exact:true}).first().click();
+  const dialog=page.getByRole('dialog',{name:/^Upload Video/});
+  await dialog.waitFor();
+  await dialog.locator('input[type=file]').setInputFiles({name:'long.mp4',mimeType:'video/mp4',buffer:bytes});
+  await dialog.locator('small',{hasText:'Required duration:'}).filter({hasText:'7.00 s'}).waitFor({timeout:10000});
+  await dialog.locator('small',{hasText:'Source duration: 9.00 s'}).waitFor({timeout:10000});
+  // Gate (6.3): a mismatched clip (the whole 9 s source, longer than the required 7 s) keeps Upload disabled.
+  await dialog.locator('small',{hasText:'longer than required'}).waitFor({timeout:10000});
+  assert.equal(await dialog.getByRole('button',{name:'Upload',exact:true}).isEnabled(),false,'Upload is disabled until the mismatch is resolved');
+  // Half speed over 3.5 s of the 9 s source is 7 s: exactly the shot.
+  await dialog.getByLabel('Trim end (s)').fill('3.5');
+  await dialog.getByLabel('Playback speed').selectOption('0.5');
+  await dialog.locator('small',{hasText:'✓ Clip fits the required duration.'}).waitFor({timeout:10000});
+  assert.equal(await dialog.getByRole('button',{name:'Upload',exact:true}).isEnabled(),true,'Upload is enabled once the clip fits');
+  await dialog.getByRole('button',{name:'Upload',exact:true}).click();
+  await dialog.waitFor({state:'detached',timeout:20000});
+  const list=await (await fetch(f.url()+'/api'+base+'/media-candidates?target='+encodeURIComponent('opening:'+opening),{headers:{'X-Wanderer':'1'}})).json();
+  const fitting=list.find(c=>c.coverage?.fit==='fits');
+  assert.ok(fitting,'the dialog produced a candidate that already fits the shot');
+  assert.ok(Math.abs(fitting.coverage.clipSeconds-7)<1/24);
+});
