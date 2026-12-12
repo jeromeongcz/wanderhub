@@ -52,7 +52,10 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=page.locator('section[aria-label="Sequence preview"]').first();
   await player.locator('canvas.sequence-preview').waitFor({state:'attached'});
-  await page.getByRole('button',{name:'Play',exact:true}).first().click();
+  const slider=player.locator('input[aria-label="Preview timeline"],input[aria-label="Preview position"]');
+  const sliderBox=await slider.boundingBox();
+  assert.ok(sliderBox,'Motion & Animation exposes its preview timeline');
+  const maximum=Number(await slider.getAttribute('max'));
   const readFrames=()=>page.evaluate(()=>{
     const c=document.querySelector('canvas.sequence-preview');const ctx=c.getContext('2d');
     const {width:w,height:h}=c;
@@ -65,14 +68,17 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
     return {code,time:Number(text.split('/')[0]),text};
   });
   const results=[];
-  for(let i=0;i<12;i++){
-    await page.waitForTimeout(250);
+  for(const targetTime of [.5,1,1.5]){
+    await slider.click({position:{x:sliderBox.width*targetTime/maximum,y:sliderBox.height/2}});
+    await page.waitForTimeout(350);
     const sample=await readFrames();
     results.push({...sample,expected:Math.floor(sample.time*24)});
   }
-  // Inside the interval, each read shows the clip frame for the time the player shows (within two frames of playback lag).
-  const inside=results.filter(r=>r.time>0.2&&r.time<interval.endSeconds-0.3);
-  assert.ok(inside.length>=3,'the preview played through the interval clip');
-  for(const r of inside)assert.ok(Math.abs(r.code-r.expected)<=2,`at ${r.time}s the preview shows clip frame ${r.code}, expected about ${r.expected}`);
+  // Seeking into the interval draws the clip frame for the displayed shot time (within two frames).
+  assert.equal(results.length,3);
+  for(const r of results){
+    assert.ok(r.time>0.2&&r.time<interval.endSeconds-.3,`seek landed inside the clip interval: ${r.time}s`);
+    assert.ok(Math.abs(r.code-r.expected)<=2,`at ${r.time}s the preview shows clip frame ${r.code}, expected about ${r.expected}`);
+  }
   assert.deepEqual(errors,[],'the page reports no errors');
 });

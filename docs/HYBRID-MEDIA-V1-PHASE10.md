@@ -4,7 +4,7 @@ Status: **Phase 10 acceptance partly verified.** The full-project mixed-media ex
 
 ## Motion & Animation and Scene Preview
 
-Motion & Animation uses the existing sequence preview endpoint and `SequencePlayer`. That shared preview data carries approved full-shot and interval-video sources, so this phase does not add a separate upload workflow. `tests/browser-interval-preview.mjs` now opens the Motion & Animation workspace, plays an approved interval clip, and checks the clip frame against the displayed playhead time.
+Motion & Animation uses the existing sequence preview endpoint and `SequencePlayer`. That shared preview data carries approved full-shot and interval-video sources, so this phase does not add a separate upload workflow. `tests/browser-interval-preview.mjs` opens the Motion & Animation workspace, seeks to three points inside an approved interval clip, and checks each clip frame against the displayed playhead time. Existing `tests/browser-preview-clip.mjs` covers continuous playback of an approved full-shot clip.
 
 The Scene Preview path uses the same preview data and player. Existing full-shot and interval preview tests cover the same source-selection behavior; this follow-up's browser check focuses on Motion & Animation.
 
@@ -17,7 +17,7 @@ No live AI, ComfyUI request, paid API, model download, sample benchmark or exter
 ## Verified
 
 - `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium node --test tests/hybrid-project-export.test.mjs tests/shot-intervals.test.mjs tests/shot-video-export.test.mjs tests/window-audio.test.mjs tests/window-scene-sound.test.mjs`: 11 passed, 0 failed; includes an actual 10-second native export decoded and checked, plus full-shot and interval export/audio checks.
-- `WANDERER_BROWSER=/usr/bin/chromium HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium node --test --test-force-exit tests/browser-interval-preview.mjs`: 1 passed in Motion & Animation.
+- `WANDERER_BROWSER=/usr/bin/chromium HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium node --test --test-force-exit tests/browser-interval-preview.mjs`: 1 passed; three seek positions verified in Motion & Animation.
 - `npm run typecheck` and `npm run build`: passed. Existing large JavaScript bundle advisory remains.
 
 ## Not verified

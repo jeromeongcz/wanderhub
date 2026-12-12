@@ -2175,5 +2175,5 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 ## Hybrid Media Production V1 — Phase 10 verification
 
-- Motion & Animation previews approved interval video through the existing shared player; the browser test checks clip frames against the playhead. A local two-shot fixture now goes through shot and composition approval and the full native HyperFrames export path with an approved interval clip plus native artwork. It verifies output duration/frame count, sampled clip frames and source return at the interval boundary.
+- Motion & Animation previews approved interval video through the existing shared player; the browser test seeks to three positions and checks clip frames against the playhead. A local two-shot fixture goes through shot and composition approval and the full native HyperFrames export path with an approved interval clip plus native artwork. It verifies output duration/frame count, sampled clip frames and source return at the interval boundary.
 - Verified: actual 10-second fixture export (1), Motion & Animation browser playback (1), production build. Not verified: project-level kept-audio/dialogue mixing, all source combinations together, and M1 performance. Details in `docs/HYBRID-MEDIA-V1-PHASE10.md`.
