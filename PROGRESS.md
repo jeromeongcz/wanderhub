@@ -2066,3 +2066,10 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/shot-video-export.test.mjs` 1/1 (native render, 72 of 72 frames match, dialogue at 0.5 s); `tests/shot-video-activation.test.mjs` 3/3. Full unit suite 919 tests, 917 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
 - Not done: activation control in the UI (waits for Phase 8 preview), preview of the clip, readiness counts for covered keyframes, captions drawn over the clip, end-to-end approval staleness, full-project export with a clip, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.
 - Stop at the 3C review gate.
+
+## Hybrid Media Production V1, Phase 4 individual keyframes — December 12, 2026
+
+- Keyframe rows offer Upload image (PNG, JPEG, WebP; original kept for JPEG and WebP), Copy prompt (authored prompt, unchanged) and Upload video. A keyframe clip covers that keyframe's own interval, resolved from the schedule (its time to the next keyframe, or the sequence end). Fit, approval, receipt and outdated rules follow Phase 3B. Keyframe clips cannot be activated.
+- Verified: `tests/keyframe-media.test.mjs` 3/3; earlier opening and activation tests still pass (12/12); `tests/browser-opening-frame.mjs` 1/1 with keyframe controls. Full unit suite 922 tests, 920 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: combining keyframe clips with native animation in the same shot, switching a keyframe between image and video, keyframe readiness counts, overlapping-movement checks, preview. These need Phase 8. Details in `docs/HYBRID-MEDIA-V1-PHASE4.md`.
+- Stop at the Phase 4 review gate.

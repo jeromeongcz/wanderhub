@@ -585,9 +585,29 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // The states come from the shot's own sequence (the plan entry does not carry them).
     const draft=shot.sequences?.find(x=>x.id===sequence.sequenceId);
     const poses=draft?.poses??[],timing={start:draft?.start??0,end:draft?.end??shotSeconds};
-    const boundary=poses.length>1?keyframeSeconds({...timing,poses,fullFrame:true},poses.length,1,30,false):null;
+    // Same frame count as the keyframe times the production screen shows (the planned pictures of this sequence).
+    const count=sequence.assets.length;
+    const boundary=poses.length>1&&count>1?keyframeSeconds({...timing,poses,fullFrame:true},count,1,30,false):null;
     if(!(boundary>timing.start)||boundary>=shotSeconds)throw err(409,'The opening interval cannot be read from the schedule. Upload the video for the entire shot instead.','coverage_unresolved');
     return {coverage:'opening',startSeconds:timing.start,endSeconds:boundary,requiredSeconds:boundary-timing.start,shotSeconds};
+  }
+  /** Phase 4: where a keyframe video must play. A keyframe runs from its own time to the next keyframe, or to the end of its sequence. */
+  function keyframeCoverage(id,fingerprint,coverage){
+    if(coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
+    const {plan,shots}=load(id);
+    const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
+    const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
+    if(!sequence||!asset||sequence.assets[0]===fingerprint)throw err(404,'This picture is not a keyframe of an animated shot in the approved plan.');
+    const shot=shots.find(q=>q.id===asset.uses[0]?.shotId);
+    if(!(shot?.seconds>0))throw err(409,'The shot length is not available for this keyframe.');
+    const draft=shot.sequences?.find(x=>x.id===sequence.sequenceId);
+    const poses=draft?.poses??[],timing={start:draft?.start??0,end:draft?.end??shot.seconds};
+    const count=sequence.assets.length,index=sequence.assets.indexOf(fingerprint);
+    if(poses.length<2||count<2)throw err(409,'The schedule cannot define this keyframe interval. Upload its picture instead.','coverage_unresolved');
+    const at=i=>keyframeSeconds({...timing,poses,fullFrame:true},count,i,30,false);
+    const start=at(index),end=index+1<count?at(index+1):timing.end;
+    if(!(start>=timing.start)||!(end>start)||end>shot.seconds+1e-9)throw err(409,'The schedule cannot define this keyframe interval. Upload its picture instead.','coverage_unresolved');
+    return {coverage:'keyframe',startSeconds:start,endSeconds:end,requiredSeconds:end-start,shotSeconds:shot.seconds};
   }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
@@ -1562,7 +1582,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {activateShotVideo,deactivateShotVideo,shotVideo,openingCoverage,keyframeCoverage,externalFramePrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
 
 /**

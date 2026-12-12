@@ -26,13 +26,14 @@ export function uploadOpeningImage(project:string,key:string,file:File,onProgres
   return transfer('/projects/'+project+'/sequences/import/'+key,file,file.type,['image/png','image/jpeg','image/webp'],'Choose a PNG, JPEG or WebP image under 32 MB.',onProgress);
 }
 /** Phase 3B: a video for an opening frame. The coverage is the entire shot or the opening interval; the server resolves it from the plan. */
-export function uploadOpeningVideo(project:string,key:string,coverage:'shot'|'opening',file:File,onProgress:(done:number,total:number)=>void){
-  return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent('opening:'+key)+'&coverage='+coverage,file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress);
+/** Phase 3B/4: a video for an opening frame (entire shot or opening interval) or for a keyframe (its own interval). */
+export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyframe',coverage:'shot'|'opening'|'keyframe',file:File,onProgress:(done:number,total:number)=>void){
+  return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage,file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress);
 }
 export type OpeningVideo={id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
   coverage:{coverage:'shot'|'opening';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
-export function openingVideos(project:string,key:string){
-  return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent('opening:'+key));
+export function frameVideos(project:string,key:string,kind:'opening'|'keyframe'){
+  return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key));
 }
 export function approveOpeningVideo(project:string,id:string){
   return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{});

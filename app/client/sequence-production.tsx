@@ -28,7 +28,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadOpeningVideo,openingVideos,approveOpeningVideo} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
@@ -61,19 +61,20 @@ const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually a
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
-function OpeningVideos({project,fingerprint,busy,onChanged}:{project:string;fingerprint:string;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [coverage,setCoverage]=useState<'shot'|'opening'>('shot');
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
-  const load=()=>{void openingVideos(project,fingerprint).then(setItems).catch(e=>setMessage((e as Error).message));};
+  const load=()=>{void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));};
   useEffect(load,[project,fingerprint]);
   return <div className="opening-videos">
-    <label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>
+    {kind==='opening'&&<label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
+    {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
     <label>Upload video<input type="file" accept="video/mp4,video/webm" disabled={busy||working} onChange={async e=>{
       const file=e.target.files?.[0];e.target.value='';if(!file)return;
       setWorking(true);setMessage('');
-      try{await uploadOpeningVideo(project,fingerprint,coverage,file,()=>{});load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
+      try{await uploadFrameVideo(project,fingerprint,kind,kind==='keyframe'?'keyframe':coverage,file,()=>{});load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
       catch(err){setMessage((err as Error).message);}
       finally{setWorking(false);}
     }}/></label>
@@ -1224,6 +1225,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const candidates=frameVersions(row,older?.items);
             // Phase 3A: the opening frame of an animated shot takes PNG, JPEG or WebP and offers Copy prompt.
             const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
+            // Phase 4: a keyframe is a complete picture of an animated shot's later state.
+            const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
             const shown=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate)??row.candidates[0],state=row.lifecycle.approved?'approved':row.candidates.length?'candidate':'missing';
             const preceding=row.visualContext&&use.frame>0?sheet.assets.find(f=>f.uses.some(u=>u.sequenceId===use.sequenceId&&u.shotId===use.shotId&&u.frame===use.frame-1)):undefined;
             const precedingCandidate=preceding?.candidates.find(c=>isApprovedVersion(preceding,c))??preceding?.candidates.find(currentCandidate);
@@ -1275,7 +1278,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   <summary>Prompt, import &amp; model</summary>
                   <div className="frame-prompt"><strong>Positive prompt</strong><p>{row.prompt}</p><strong>Negative prompt</strong><p>{row.negative||'None'}</p></div>
                   <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
-              {isOpeningRow&&<div className="reference-secondary-actions">
+              {(isOpeningRow||isKeyframeRow)&&<div className="reference-secondary-actions">
                 <button type="button" disabled={busy||!!upload} onClick={()=>document.getElementById('opening-upload-'+row.fingerprint)?.click()}>Upload image</button>
                 <button type="button" disabled={busy||!!upload} onClick={async()=>{
                   setError('');
@@ -1287,12 +1290,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   }catch(e){setError((e as Error).message);}
                 }}>Copy prompt</button>
               </div>}
-              {isOpeningRow&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               {isOpeningRow&&openingPromptText?.key===row.fingerprint&&!openingPromptText.copied&&<label>Prompt to copy (select it, then copy by hand)<textarea readOnly rows={8} value={openingPromptText.text} onFocus={e=>e.currentTarget.select()}/></label>}
-              <label>{isOpeningRow?'Upload image':'Import prepared PNG'}<input id={'opening-upload-'+row.fingerprint} type="file" accept={isOpeningRow?'image/png,image/jpeg,image/webp':'image/png,.png'} disabled={busy||!!upload} onChange={async e=>{
+              <label>Upload image<input id={'opening-upload-'+row.fingerprint} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!upload} onChange={async e=>{
                 const file=e.target.files?.[0];e.target.value='';if(!file)return;
                 setWork('Importing prepared frame');setError('');
-                try{await (isOpeningRow?uploadOpeningImage:uploadSequenceFrame)(project.id,row.fingerprint,file,(done,total)=>setUpload({done,total}));await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}
+                try{await uploadOpeningImage(project.id,row.fingerprint,file,(done,total)=>setUpload({done,total}));await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}
                 catch(e){setError((e as Error).message);}
                 finally{setUpload(null);setWork('');}
               }}/></label>

@@ -124,7 +124,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
-  const mediaCandidates=createMediaCandidates({store,media,resolveCoverage:(projectId,fingerprint,coverage)=>sequences.openingCoverage(projectId,fingerprint,coverage)});
+  const mediaCandidates=createMediaCandidates({store,media,resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});

@@ -48,4 +48,7 @@ test('the opening frame offers Upload image and Copy prompt',async t=>{
   assert.ok(await coverage.count()>=1,'the opening video coverage choice is shown');
   assert.deepEqual(await coverage.locator('option').allTextContents(),['Entire shot','Opening interval']);
   assert.ok(await page.locator('.opening-videos input[type=file][accept*="video/mp4"]').count()>=1,'the opening video upload accepts MP4 and WebM');
+  // Phase 4: keyframes offer Copy prompt and a video upload for their own interval, as the opening does.
+  assert.ok(await page.getByRole('button',{name:'Copy prompt',exact:true}).count()>=2,'the opening and keyframes offer Copy prompt');
+  assert.ok(await page.locator('.opening-videos input[type=file][accept*="video/mp4"]').count()>=2,'the opening and keyframes offer a video upload');
 });

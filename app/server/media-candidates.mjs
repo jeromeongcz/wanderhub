@@ -121,10 +121,13 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       if(typeof name!=='string'||!name.trim()||name.length>200)fail(400,'Use a file name of 1 to 200 characters.');
       // An opening frame takes video only (its picture uses Upload image). The coverage must be chosen and resolved from the plan.
       let resolved=null;
-      if(target.kind==='opening'){
-        if(kind!=='video')fail(415,'Upload an opening picture with Upload image. This route takes video.');
+      if(target.kind==='opening'||target.kind==='keyframe'){
+        if(kind!=='video')fail(415,target.kind==='opening'?'Upload an opening picture with Upload image. This route takes video.':'Upload a keyframe picture with Upload image. This route takes video.');
         if(!resolveCoverage)fail(500,'Coverage is not available.');
-        resolved=resolveCoverage(projectId,target.key,coverage);
+        // A keyframe clip always covers its keyframe interval; an opening clip chooses its coverage.
+        const useCoverage=target.kind==='keyframe'?'keyframe':coverage;
+        if(target.kind==='opening'&&!['opening','shot'].includes(useCoverage))fail(400,'Choose the opening interval or the entire shot.');
+        resolved=resolveCoverage(projectId,target.key,useCoverage);
       }
       if(uploading.has(projectId))fail(409,'A media upload is already in progress for this project.');
       uploading.add(projectId);
