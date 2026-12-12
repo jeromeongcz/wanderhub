@@ -64,6 +64,10 @@ export function stopShotSourceVideo(project:string,shotId:string){
   return request<{shotId:string;active:boolean}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video/remove',{});
 }
 /** Phase 6: a clip longer than its interval is approved from the second it starts at. */
+/** Phase 6: a timed copy of an uploaded clip at a playback speed, as a new candidate. The source stays unchanged. */
+export function timedCopy(project:string,id:string,body:{startSeconds:number;endSeconds:number;speed:number}){
+  return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/retime',body);
+}
 export function approveOpeningVideo(project:string,id:string,startSeconds?:number){
   return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{startSeconds});
 }

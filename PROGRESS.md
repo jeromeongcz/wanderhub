@@ -2156,3 +2156,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Artwork counts are separate categories that add up to every picture; a clip is checked against the plan when the shot compiles, and a stale clip is not used in preview or export. Fixed a real bug: the approval cache key ignored the interval table. Verified: `tests/artwork-counts.test.mjs` (1), full unit suite (959 pass, 0 fail, 2 skipped), browser preview, shot-source and opening-frame tests. The stale-clip path is implemented but not tested. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
 
+## Hybrid Media Production V1 — Phase 6 and 7 (remaining work)
+
+- Phase 6: timed copies at 0.5×, 1× or 2× with a trimmed range, muted audio, recorded provenance; they fit an interval like any upload. Verified: `tests/media-retime.test.mjs` (1). Phase 7: shot source label, keyframe clip thumbnail, phone layout (browser checked). Verified: `tests/browser-phase6-7.mjs` (1). Not built: source audio routing, dialog reference thumbnails, tablet check. Details in `docs/HYBRID-MEDIA-V1-PHASE6-7.md`.
+
