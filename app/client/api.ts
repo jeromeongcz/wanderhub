@@ -35,6 +35,16 @@ export type OpeningVideo={id:string;name:string;mime:string;state:string;approve
 export function frameVideos(project:string,key:string,kind:'opening'|'keyframe'){
   return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key));
 }
+/** Phase 8: the approved clip a shot uses, if any. */
+export function shotSourceVideo(project:string,shotId:string){
+  return request<{shotId:string;active:boolean;candidateId?:string}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video');
+}
+export function useShotSourceVideo(project:string,shotId:string,candidateId:string){
+  return request<{shotId:string;active:boolean;candidateId?:string}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video',{candidateId});
+}
+export function stopShotSourceVideo(project:string,shotId:string){
+  return request<{shotId:string;active:boolean}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video/remove',{});
+}
 export function approveOpeningVideo(project:string,id:string){
   return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{});
 }

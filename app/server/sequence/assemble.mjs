@@ -14,7 +14,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set()}={}){
   const source=structuredClone(draft);
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));
@@ -26,12 +26,14 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
         const a=adjustments.get(s.id);
         return a?.start===undefined?s:{...s,start:a.start,end:a.end};
       }),ready=selected.has(shot.id);
-      if(ready&&!hasBackgroundCoverage(shot.seconds,layers))
+      // Phase 8: a shot whose picture is an approved clip does not need its native artwork to be ready.
+      const clipShot=clipShotIds.has(shot.id);
+      if(ready&&!clipShot&&!hasBackgroundCoverage(shot.seconds,layers))
         fail('Add a complete shot image or background sequence covering the entire shot: '+shot.title+'.');
       const compositionIssue=fullFrameCompositionIssue(layers);
       if(ready&&compositionIssue)fail(compositionIssue);
       const missingMotion=ready?(shot.motionIntents??[]).find(intent=>intent.importance==='required'&&evaluateMotionCoverage(intent,layers,fps,false,{seconds:shot.seconds,subjects:[...(shot.characterIds??[]),...(shot.objectIds??[]),source.environments?.find(e=>e.name===scene.environment)?.identity?.id].filter(Boolean)}).coverage!=='covered'):null;
-      if(ready&&missingMotion)fail('Required movement is not covered by scheduled visual states or actions: '+missingMotion.visible+'.');
+      if(ready&&!clipShot&&missingMotion)fail('Required movement is not covered by scheduled visual states or actions: '+missingMotion.visible+'.');
       const cast=layers.filter(entity).filter(s=>s.kind==='character'||s.kind==='object');
       const ids=[...new Set(cast.filter(s=>s.kind==='character').map(s=>s.subjectId))];
       const camera=layers.find(s=>s.kind==='camera'&&s.method==='procedural');
@@ -71,12 +73,12 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
         }
         const sequenceArtwork=r?.assets.length?r.assets:r?.actionRequirements?.flatMap(action=>action.fingerprints??[]).slice(0,1)??[];
         if(r?.method==='unsupported'||!sequenceArtwork.length){
-          if(ready)fail(r?.reason||'Unsupported sequence: '+s.name);
+          if(ready&&!clipShot)fail(r?.reason||'Unsupported sequence: '+s.name);
           return [];
         }
         const ordered=sequenceArtwork.map(key=>frames.get(key));
         if(ordered.some(x=>!x)){
-          if(ready)fail('Approve missing artwork for '+s.name+'.');
+          if(ready&&!clipShot)fail('Approve missing artwork for '+s.name+'.');
           return [];
         }
         if(ready&&ordered.length>1&&new Set(ordered.map(x=>x.digest)).size<2)fail('All movement frames are identical for '+s.name+'.');

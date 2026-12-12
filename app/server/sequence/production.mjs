@@ -1169,7 +1169,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!poses?.some(Boolean))throw err(409,'Reanalyze the approved parent frames for '+s.name+' or switch to manual anchors.');
       attachments.set(s.id,{...attachment,poses});
     }
-    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps});
+    const clipShotIds=new Set(all('SELECT shot_id FROM shot_video_sources WHERE project_id=?',id).map(row=>row.shot_id));
+    const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds});
     const audio=audioRows(id,loaded,scope);
     const built=shots.map(shot=>{
       const rows=audio.filter(a=>a.shot.id===shot.id);
@@ -1341,7 +1342,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
       .filter(row=>row.id===shotId&&row.fingerprint===reviewVersions[shotId]&&row.motionBasis).map(row=>[row.id,row.motionBasis])):undefined;
-    return {seconds,fps,shots:timeline,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
+    // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
+    const previewShots=timeline.map(s=>s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,
+      src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
+    return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
   }
   // Snapshot only fully approved, ready scenes after an explicit shot/scene approval. Store exact compiled shots;

@@ -28,8 +28,9 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo} from './api.ts';
 import type {OpeningVideo} from './api.ts';
+import {shotSourceAt} from '../shared/shot-source.ts';
 import {Progress,type Work} from './progress.tsx';
 import {runLifecycle} from './action-lifecycle.ts';
 import {drawSequence,sequenceFramesAt} from '../shared/sequence-frame.ts';
@@ -50,7 +51,7 @@ type Sheet={renderingStyle?:string;preflight?:{policy:'guided'|'fast';capabiliti
   adjustments:Record<string,{speed:number;intensity:number;start?:number;end?:number;camera?:{pan:number;tilt:number;zoom:number;shake:number;easing:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out'}}>;audio:{id:string;title:string;shotId:string;hasAudio:boolean;kind:string;voice:string;language:string;engine:string|null;assetId:string|null;duration:number|null;mix:{revision:number;gain:number;trimStart:number;trimEnd:number|null;fadeIn:number;fadeOut:number};versions:{id:string|null;assetId:string;duration:number;created:number;compatible:boolean;source:string}[]}[];approvals:{visuals:boolean;compose:boolean;shots:Decision[]};sceneVersions?:{sceneId:string;fingerprint:string|null;approvedAt:number|null;versions:number;current:boolean}[]};
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
-type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
+type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
 type Scope={sceneId?:string;shotId?:string;sequenceId?:string;actionId?:string;actionFrame?:number;frame?:number};
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const modelLabel=(id:string)=>id==='sdxl'?'Stable Diffusion XL':id==='animagine'?'Animagine XL':id==='local-import'?'Imported artwork':id;
@@ -61,13 +62,17 @@ const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually a
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
-function OpeningVideos({project,fingerprint,kind,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [coverage,setCoverage]=useState<'shot'|'opening'>('shot');
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
-  const load=()=>{void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));};
-  useEffect(load,[project,fingerprint]);
+  const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
+  const load=()=>{
+    void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
+    if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
+  };
+  useEffect(load,[project,fingerprint,shotId]);
   return <div className="opening-videos">
     {kind==='opening'&&<label>Video coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')}><option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
     {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
@@ -88,6 +93,18 @@ function OpeningVideos({project,fingerprint,kind,busy,onChanged}:{project:string
         try{await approveOpeningVideo(project,c.id);load();onChanged();}catch(err){setMessage((err as Error).message);}
         finally{setWorking(false);}
       }}>Approve video</button>}
+      {kind==='opening'&&c.approved&&c.coverage?.coverage==='shot'&&!c.outdated&&(active?.candidateId===c.id?<>
+        <span className="pill good">Used for this shot</span>
+        <button type="button" disabled={busy||working} onClick={async()=>{
+          setWorking(true);setMessage('');
+          try{await stopShotSourceVideo(project,shotId);load();onChanged();setMessage('The shot shows its native picture again.');}catch(err){setMessage((err as Error).message);}
+          finally{setWorking(false);}
+        }}>Stop using this clip</button>
+      </>:<button type="button" disabled={busy||working||!!active?.active} onClick={async()=>{
+        setWorking(true);setMessage('');
+        try{await useShotSourceVideo(project,shotId,c.id);load();onChanged();setMessage('The shot now shows this clip in preview and export.');}catch(err){setMessage((err as Error).message);}
+        finally{setWorking(false);}
+      }}>Use for this shot</button>)}
     </div>)}
   </div>;
 }
@@ -140,6 +157,8 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
     const shotAt=(t:number)=>data.shots.find(q=>t>=q.playStart&&t<q.playEnd)??data.shots[0];
     const framesAt=(t:number)=>{
       const shot=shotAt(t);
+      // A shot whose picture is its clip needs no picture frames.
+      if(shot?.sourceVideo)return new Set<string>();
       return new Set(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]);
     };
     const load=(id:string)=>{
@@ -147,6 +166,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
       const image=new Image();pending.set(id,image);image.src=media(id);
       void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
     };
+    const clips=new Map<string,HTMLVideoElement>();
     const pauseAudio=()=>{for(const node of activeAudio.values())node.pause();};
     const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};
     const render=(now:number)=>{
@@ -182,7 +202,18 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
         drawn=t;
       }else if(shot){
         const local=t-shot.playStart;
-        drawSequence(ctx,w,h,shot,pool,local);drawn=t;
+        if(shot.sourceVideo){
+          // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
+          const source=shotSourceAt(shot,local);
+          let clip=clips.get(shot.id);
+          if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=shot.sourceVideo.src;clips.set(shot.id,clip);}
+          if(source.kind==='clip'){
+            if(Math.abs(clip.currentTime-source.sourceSeconds)>.04)clip.currentTime=source.sourceSeconds;
+            if(clip.readyState<2){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);
+          }
+          drawn=t;
+        }else{drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
         const used=new Set<string>();
         for(const [i,track] of shot.audio.entries()){
           if(next>=data.seconds||local<track.start||local>=track.start+track.duration)continue;
@@ -228,7 +259,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
       raf=requestAnimationFrame(render);
     };
     raf=requestAnimationFrame(render);
-    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');};
+    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
   },[data,h,w,retry,isDraft]);
   const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
   const current=states?.[activeState];
@@ -1290,7 +1321,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   }catch(e){setError((e as Error).message);}
                 }}>Copy prompt</button>
               </div>}
-              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               {isOpeningRow&&openingPromptText?.key===row.fingerprint&&!openingPromptText.copied&&<label>Prompt to copy (select it, then copy by hand)<textarea readOnly rows={8} value={openingPromptText.text} onFocus={e=>e.currentTarget.select()}/></label>}
               <label>Upload image<input id={'opening-upload-'+row.fingerprint} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!upload} onChange={async e=>{
                 const file=e.target.files?.[0];e.target.value='';if(!file)return;

@@ -2080,3 +2080,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Keyframes of a shot with an active clip no longer count as missing pictures; verified in `tests/shot-video-activation.test.mjs`.
 - Full unit suite 923 tests, 921 pass, 0 fail, 2 skipped. Typecheck and build pass. Browser export parity suite not rerun for the caption refactor (sequence captions share the same routine).
 - Phase 8 not started; awaiting approval. Details in `docs/HYBRID-MEDIA-V1-PHASE3C.md`.
+
+## Hybrid Media Production V1, Phase 8 preview parity and activation control (partly) — December 12, 2026
+
+- One rule for a shot's picture (`app/shared/shot-source.ts`): an active approved clip at the shot's own time, otherwise the native picture. Preview and export both use it.
+- The preview draws an activated shot's clip and carries its file address. A clip shot does not need native artwork to preview; removing the clip requires native artwork again.
+- The opening panel has Use for this shot and Stop using this clip for approved entire-shot clips.
+- Verified: `tests/shot-preview-clip.test.mjs` 2/2; `tests/browser-shot-source.mjs` 1/1 (use and stop from the panel, no page errors); earlier export and activation tests still pass. Full unit suite 925 tests, 923 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not verified: browser playback of the preview's clip, mixed-shot boundaries, scrubbing accuracy, preview-to-export pixel comparison. Not done: keyframe clips in the shot, continuity guidance, overlap checks, Phase 6 trimming. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
+- Stop at the Phase 8 review gate.
