@@ -2152,3 +2152,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - A keyframe is covered when the approved clips on both sides of it play. The server marks covered pictures and Generate Missing, the counts, and the gallery use that one rule. Verified: `tests/interval-coverage.test.mjs` (1), `tests/keyframe-coverage-counts.test.mjs` (1), full unit suite (960 pass, 0 fail, 2 skipped), browser gallery, shot-source, opening-frame and preview tests. Inactive historical artwork and contextual dependency invalidation are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
 
+## Hybrid Media Production V1 — Phase 9 (completion)
+
+- Artwork counts are separate categories that add up to every picture; a clip is checked against the plan when the shot compiles, and a stale clip is not used in preview or export. Fixed a real bug: the approval cache key ignored the interval table. Verified: `tests/artwork-counts.test.mjs` (1), full unit suite (959 pass, 0 fail, 2 skipped), browser preview, shot-source and opening-frame tests. The stale-clip path is implemented but not tested. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
+
