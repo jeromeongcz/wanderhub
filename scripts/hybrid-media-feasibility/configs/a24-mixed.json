@@ -1,0 +1,6 @@
+{"name":"a24-mixed","fps":24,"scenes":[
+ {"file":"marker24.mp4","seconds":2,"mediaStart":1},
+ {"file":"red.png","seconds":1},
+ {"file":"marker30.mp4","seconds":2,"mediaStart":0.5},
+ {"file":"marker24.mp4","seconds":1,"mediaStart":0}
+]}

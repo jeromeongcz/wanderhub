@@ -2010,3 +2010,14 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - The scene artwork review action labels its count as unreviewed artwork. The count covers generated scene images awaiting AI review across the scene's shots.
 - Removed Sequence and Image Model filters from Motion & Animation, Audio & Effects, and Scene Preview & Approval. Artwork workspace filters remain available.
 - Typecheck and production build passed. Five targeted browser checks passed, including each workspace's filter visibility. No AI review or image generation was run.
+
+## Hybrid Media Production V1, Phase 1A feasibility — December 12, 2026
+
+- Branch `feature/hybrid-media-production-v1` from `origin/main`. Phase 1A only: no application code changed, no live AI generation, no live project data touched, no merge into main.
+- Native HyperFrames export of the existing whole-scene video branch was verified with four fixture exports (24 and 30 fps, constant and variable frame rate, non-aligned trim starts, video-to-image, image-to-video and video-to-video boundaries, a separate voice track). Every output frame was decoded and matched against its expected source frame: 0 mismatches. Source audio is muted; the voice track starts at 0.5000 s. Details are in `docs/HYBRID-MEDIA-V1-PHASE1A.md`.
+- Not supported by the branch and recorded as gaps: playback speed, keeping source audio, per-interval coverage, coexistence with native motion and layers, and clip-level trim end.
+- Timing: the displayed source frame is the last source frame with timestamp at or before the output time. A state at 1.10 s at 24 fps is labelled 1.0833 s (frame 26) but starts at frame 27. No rounding change made.
+- Approach A (direct playback of the original file) chosen. Intra-frame derivatives matched frame for frame at twice the file size, so they are not used by default.
+- Existing tests `sequence-production`, `export`, `export-12s`: 19 tests, 18 passed, 1 skipped, 0 failed.
+- Not verified: WebM, HEVC, rotation, HDR, 60 fps, Dip to black, captions, browser preview equivalence, overlapping video elements, heavy-job concurrency, and the Mac mini M1 performance.
+- Stop at the Phase 1A review gate. Phase 1B not started.
