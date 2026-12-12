@@ -45,7 +45,7 @@ import {readTitles} from './title-settings.ts';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
-type Frame={fullFrame?:boolean;continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;identities?:{kind:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
+type Frame={covered?:boolean;fullFrame?:boolean;continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;identities?:{kind:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
 type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[]};
 type Decision={motionBasis?:string|null;motionReviewed?:boolean;id:string;sceneId:string;approved:boolean;ready:boolean;reason?:string;fingerprint?:string;scenePlanApproved:boolean};
 type ReferenceNeed={key:string;id:string|null;name:string;kind:string;stage:'review'|'missing'|'outdated'|'failed'|'approved';frames:string[]};
@@ -445,16 +445,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const savedReviews=useSavedReviews(project.id,jobs,view==='Visuals'&&!reviewOnly);
   // Phase 7: a prompt is shown in a dialog when the clipboard is unavailable, or opened from the Copy menu.
   const [promptDialog,setPromptDialog]=useState<PromptView|null>(null);
-  // Phase 7: shots whose approved entire-shot video is active. Their keyframes are covered, not missing.
-  const [coveredShots,setCoveredShots]=useState<Set<string>>(new Set());
-  const keyframeShotIds=[...new Set((sheet?.assets??[]).flatMap(a=>a.fullFrame&&a.uses[0]?.shotId?[a.uses[0].shotId]:[]))].sort().join(',');
-  useEffect(()=>{
-    if(!keyframeShotIds)return;
-    let live=true;
-    void Promise.all(keyframeShotIds.split(',').map(shot=>shotSourceVideo(project.id,shot).then(v=>v.active?shot:null).catch(()=>null)))
-      .then(found=>{if(live)setCoveredShots(new Set(found.filter((x): x is string=>!!x)));});
-    return()=>{live=false;};
-  },[project.id,keyframeShotIds,sheet]);
+  // Phase 9: covered keyframes come from the server (an active full-shot video, or both neighbouring intervals played by clips).
   /** Phase 7: the Copy menu closes itself once an item is chosen. */
   function closeMenu(e:{currentTarget:HTMLElement}){(e.currentTarget.closest('details') as HTMLDetailsElement|null)?.removeAttribute('open');}
   /** Phase 7: the complete image prompt of a picture, in a dialog, with its prompt type and length. */
@@ -568,7 +559,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const selectedActionStatus=sheet?.sequences.find(s=>s.sequenceId===sequence)?.actionRequirements.find(a=>a.actionId===actionId);
   // Phase 9: keyframes of a shot whose approved video is active are covered, so they are neither missing nor generated.
   const openingFingerprints=new Set((sheet?.openingFrameApproval?.openings??[]).map(o=>o.fingerprint));
-  const isCovered=(x:Frame)=>!openingFingerprints.has(x.fingerprint)&&!!x.fullFrame&&x.uses.some(u=>coveredShots.has(u.shotId));
+  const isCovered=(x:Frame)=>x.covered===true;
   const covered=rows.filter(isCovered).length;
   const missing=rows.filter(x=>x.lifecycle.needsGeneration&&!isCovered(x)).length;
   const waitingKeys=new Set((sheet?.openingFrameApproval?.waiting??[]).map(x=>x.fingerprint));
@@ -1389,7 +1380,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 {row.visualContext?.state&&<p className="muted">{row.visualContext.stateIndex===0?'Opening':row.visualContext.stateIndex===row.visualContext.stateCount-1?'Final':'Intermediate'} · {row.visualContext.state}</p>}
                 {row.visualContext?.preserve&&<small>Preserve: {row.visualContext.preserve}</small>}
                 <div className="frame-tags">
-                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&coveredShots.has(use.shotId)?'Covered by full-shot video':artworkStatusText(row.lifecycle)}</span>
+                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&row.covered?'Covered by active video':artworkStatusText(row.lifecycle)}</span>
                   {shown&&<small>Source: {pictureSource(shown.meta)}</small>}
                   {shown&&<small>{modelLabel(shown.model)}</small>}{shown?.visualReviewBasis&&<small>{reviewLabel(shown)}</small>}
                 </div>

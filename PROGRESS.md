@@ -2148,3 +2148,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Media boundaries of a shot are named by what sits on each side, with plan-based change notes and the first and last frame of each interval clip. The panel states that the native camera is off during a clip. Verified: `tests/continuity.test.mjs` (2), `tests/continuity-notes.test.mjs` (1), full unit suite (956 pass, 0 fail, 2 skipped). Native-side boundary previews are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8.md`.
 
+## Hybrid Media Production V1 — Phase 9 (covered keyframes with interval clips)
+
+- A keyframe is covered when the approved clips on both sides of it play. The server marks covered pictures and Generate Missing, the counts, and the gallery use that one rule. Verified: `tests/interval-coverage.test.mjs` (1), `tests/keyframe-coverage-counts.test.mjs` (1), full unit suite (960 pass, 0 fail, 2 skipped), browser gallery, shot-source, opening-frame and preview tests. Inactive historical artwork and contextual dependency invalidation are not built. Details in `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
+
