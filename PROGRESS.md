@@ -2160,3 +2160,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Phase 6: timed copies at 0.5×, 1× or 2× with a trimmed range, muted audio, recorded provenance; they fit an interval like any upload. Verified: `tests/media-retime.test.mjs` (1). Phase 7: shot source label, keyframe clip thumbnail, phone layout (browser checked). Verified: `tests/browser-phase6-7.mjs` (1). Not built: source audio routing, dialog reference thumbnails, tablet check. Details in `docs/HYBRID-MEDIA-V1-PHASE6-7.md`.
 
+## Hybrid Media Production V1 — Phase 6 and 7 completion
+
+- Phase 6.4: a clip's own audio can be kept (not muted) on upload and on a timed copy, mixed into export at a conservative gain with a duplicate-dialogue warning; preview keeps it muted (documented architectural limit of seek-based scrubbing). Phase 7: Hybrid shot label, keyframe clip thumbnail, reference thumbnails in the prompt dialog, tablet check — all verified in the browser or by test. Not built: the modal upload-dialog redesign (6.1/6.2), recommended as a separate follow-up given its design-review scope. Details in `docs/HYBRID-MEDIA-V1-PHASE6-7-COMPLETE.md`.
+

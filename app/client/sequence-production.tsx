@@ -29,7 +29,7 @@ import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,type ShotInterval,type ContinuityNotes} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -64,7 +64,7 @@ const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually a
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
-type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean};
+type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:{id:string;assetId:string;title:string}[]};
 /** Phase 7: a prompt in a modal dialog: prompt type, target length, the full text and a Copy action. */
 function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied:(text:string)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
@@ -76,12 +76,18 @@ function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied
       <small>Prompt type: {view.kind==='image'?'image':'video'}{view.seconds!==undefined?` · Target duration: ${view.seconds} seconds`:''}</small>
       {view.copyFailed&&<p role="status">Clipboard unavailable. Select the text and copy it by hand.</p>}
       <textarea readOnly rows={10} aria-label="Complete prompt" value={text} onFocus={e=>e.currentTarget.select()}/>
+      {view.references&&view.references.length>0&&<div className="prompt-references" aria-label="Recommended reference images">
+        <strong>Recommended references</strong>
+        <div className="prompt-reference-grid">{view.references.map(r=><a key={r.id} href={media(r.assetId)} target="_blank" rel="noreferrer" title={r.title}>
+          <img alt={r.title} src={media(r.assetId)}/>
+        </a>)}</div>
+      </div>}
       <div className="dialog-actions"><button type="button" className="primary" onClick={()=>copied(text)}>Copy prompt</button><button type="button" onClick={close}>Close</button></div>
     </div>
   </dialog>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [coverage,setCoverage]=useState<'shot'|'opening'>('shot');
   const [message,setMessage]=useState('');
@@ -91,6 +97,9 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
   const [starts,setStarts]=useState<Record<string,number>>({});
   // Phase 6: the playback speed for a timed copy, per candidate (1× when not chosen).
   const [speeds,setSpeeds]=useState<Record<string,number>>({});
+  // Phase 6.4: whether to keep a clip's own audio, for upload and for each candidate's timed copy. Muted by default.
+  const [keepUploadAudio,setKeepUploadAudio]=useState(false);
+  const [keepCopyAudio,setKeepCopyAudio]=useState<Record<string,boolean>>({});
   // Phase 8 intervals: the clips that own part of this shot now.
   const [intervals,setIntervals]=useState<ShotInterval[]>([]);
   // Phase 8 continuity: where the shot’s media changes, from the plan.
@@ -132,10 +141,12 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
     <label>Upload video<input id={'video-upload-'+fingerprint} type="file" accept="video/mp4,video/webm" disabled={busy||working} onChange={async e=>{
       const file=e.target.files?.[0];e.target.value='';if(!file)return;
       setWorking(true);setMessage('');
-      try{await uploadFrameVideo(project,fingerprint,kind,kind==='keyframe'?'keyframe':coverage,file,()=>{});load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
+      try{await uploadFrameVideo(project,fingerprint,kind,kind==='keyframe'?'keyframe':coverage,file,()=>{},keepUploadAudio);load();onChanged();setMessage('Video saved as a candidate. Approve it to record it; approval does not change production.');}
       catch(err){setMessage((err as Error).message);}
       finally{setWorking(false);}
     }}/></label>
+    <label><input type="checkbox" checked={keepUploadAudio} disabled={busy||working} onChange={e=>setKeepUploadAudio(e.target.checked)}/> Keep source audio (muted by default)</label>
+    {keepUploadAudio&&hasDialogue&&<small className="warn-text">This shot already has dialogue. Keeping the clip’s audio may duplicate or conflict with it; review the mix after upload. Kept audio plays in export only, not in preview.</small>}
     {message&&<p role="status">{message}</p>}
     {items?.map(c=><div key={c.id} className="opening-video-row">
       <strong>{c.name}</strong>
@@ -150,13 +161,16 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,busy,onChanged}
         // A timed copy plays the source range at the chosen speed, so its effective length is the required length. Source audio is muted.
         const speed=speeds[c.id]??1,start=starts[c.id]??0,span=c.coverage.requiredSeconds*speed,end=start+span;
         const fits=end<=c.coverage.clipSeconds+1e-6&&c.coverage.fit!=='fits';
+        const keep=keepCopyAudio[c.id]??false;
         return <div className="timed-copy">
           <label>Speed<select value={speed} onChange={e=>setSpeeds({...speeds,[c.id]:Number(e.target.value)})}>
             <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
-          <small>{fits?`Timed copy: source ${start.toFixed(2)}–${end.toFixed(2)} s at ${speed}×, plays ${c.coverage.requiredSeconds.toFixed(2)} s. Source audio is muted.`:c.coverage.fit==='fits'?'This clip already fits.':'The clip is too short for this speed and start.'}</small>
+          <label><input type="checkbox" checked={keep} disabled={busy||working} onChange={e=>setKeepCopyAudio({...keepCopyAudio,[c.id]:e.target.checked})}/> Keep source audio (muted by default)</label>
+          {keep&&hasDialogue&&<small className="warn-text">This shot already has dialogue. Keeping the clip’s audio may duplicate or conflict with it; review the mix after the copy is made. Kept audio plays in export only, not in preview.</small>}
+          <small>{fits?`Timed copy: source ${start.toFixed(2)}–${end.toFixed(2)} s at ${speed}×, plays ${c.coverage.requiredSeconds.toFixed(2)} s.${keep?' Source audio is kept, retimed with the picture.':' Source audio is muted.'}`:c.coverage.fit==='fits'?'This clip already fits.':'The clip is too short for this speed and start.'}</small>
           <button type="button" disabled={busy||working||!fits} onClick={async()=>{
             setWorking(true);setMessage('');
-            try{await timedCopy(project,c.id,{startSeconds:start,endSeconds:end,speed});load();onChanged();setMessage('Timed copy saved as a candidate. Approve it to record it.');}catch(err){setMessage((err as Error).message);}
+            try{await timedCopy(project,c.id,{startSeconds:start,endSeconds:end,speed,keepAudio:keep});load();onChanged();setMessage('Timed copy saved as a candidate. Approve it to record it.');}catch(err){setMessage((err as Error).message);}
             finally{setWorking(false);}
           }}>Make timed copy</button>
         </div>;
@@ -475,8 +489,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   /** Phase 7: the complete image prompt of a picture, in a dialog, with its prompt type and length. */
   async function viewPrompt(name:string,fingerprint:string){
     setError('');
-    try{const p=await openingPrompt(project.id,fingerprint);setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative});}
-    catch(e){setError((e as Error).message);}
+    try{
+      const p=await openingPrompt(project.id,fingerprint);
+      const refs=await pictureReferences(project.id,fingerprint).then(r=>r.references).catch(()=>[]);
+      setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative,references:refs});
+    }catch(e){setError((e as Error).message);}
   }
   /** Phase 7: copies a prompt for the Copy menu; the clipboard being unavailable opens the prompt in a dialog instead. */
   async function copyPrompt(label:string,load:()=>Promise<{positive:string;negative:string;requiredSeconds?:number}>,kind:'image'|'video'){
@@ -1455,7 +1472,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   </div>
                 </details>
               </div>}
-              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               <label>Upload image<input id={'opening-upload-'+row.fingerprint} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy||!!upload} onChange={async e=>{
                 const file=e.target.files?.[0];e.target.value='';if(!file)return;
                 setWork('Importing prepared frame');setError('');
