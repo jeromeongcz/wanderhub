@@ -175,7 +175,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       }
     },
     /** Marks one candidate as the approved version of its target. The earlier approved version stays in history. */
-    approve(projectId,id){
+    approve(projectId,id,{startSeconds}={}){
       requireProject(projectId);
       const row=rowFor(projectId,id);
       if(row.state!=='candidate')fail(409,'Only a candidate can be approved.');
@@ -185,12 +185,19 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         const c=JSON.parse(row.coverage);
         const clip=c.clipSeconds.toFixed(2),need=c.requiredSeconds.toFixed(2);
         if(c.fit==='short')fail(409,`This clip is ${clip} s, shorter than the ${need} s it must cover. Upload a clip of the right length.`);
-        if(c.fit==='long')fail(409,`This clip is ${clip} s, longer than the ${need} s it must cover. Trimming comes in a later phase; upload a clip of the exact length.`);
+        // Phase 6: a longer clip is used from a chosen start, for exactly the required length. The start is never guessed.
+        let trimStartSeconds=0;
+        if(c.fit==='long'){
+          if(startSeconds===undefined||startSeconds===null||startSeconds==='')fail(409,`This clip is ${clip} s, longer than the ${need} s it must cover. Choose where it starts.`);
+          trimStartSeconds=Number(startSeconds);
+          if(!Number.isFinite(trimStartSeconds)||trimStartSeconds<0||trimStartSeconds+c.requiredSeconds>c.clipSeconds+1/24)
+            fail(409,`Choose a start from 0 to ${(c.clipSeconds-c.requiredSeconds).toFixed(2)} s, so that ${need} s remain.`);
+        }
         if(!sameCoverage(c,liveCoverage(row)))fail(409,'The opening frame or shot changed after this clip was uploaded. Upload it again for the current plan.');
         // The receipt records what was approved. Approval does not change production: nothing is activated here.
         receipt={approvedAt:at,sha256:row.sha256,mime:row.mime,bytes:row.bytes,targetKind:row.target_kind,targetKey:row.target_key,
           coverage:c.coverage,startSeconds:c.startSeconds,endSeconds:c.endSeconds,requiredSeconds:c.requiredSeconds,clipSeconds:c.clipSeconds,fit:c.fit,audio:c.audio,
-          activated:false};
+          trimStartSeconds,activated:false};
       }
       tx(()=>{
         run('UPDATE media_candidates SET approved=0,updated=? WHERE project_id=? AND target_kind=? AND target_key=? AND approved=1',at,projectId,row.target_kind,row.target_key);

@@ -371,7 +371,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(candidateId&&!action&&method==='GET')return reply(res,200,mediaCandidates.get(projectId,candidateId));
         if(candidateId&&action==='file'&&method==='GET'){const file=mediaCandidates.file(projectId,candidateId);return rangeResponse(req,res,file.path,file.mime);}
         if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
-        if(candidateId&&action==='approve'&&method==='POST'){const saved=mediaCandidates.approve(projectId,candidateId);publish();return reply(res,200,saved);}
+        if(candidateId&&action==='approve'&&method==='POST'){const body=req.headers['content-type']==='application/json'?await jsonBody(req,2_000):null;const saved=mediaCandidates.approve(projectId,candidateId,{startSeconds:body?.startSeconds});publish();return reply(res,200,saved);}
         if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
       }catch(error){
         req.resume();

@@ -2111,3 +2111,9 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: typecheck, build, `tests/external-prompts.test.mjs` (6), updated `keyframe-media` and `opening-upload-copy`, browser `opening-frame` and `shot-source`; full unit suite had no other failures.
 - Not verified: the video prompt button in the browser; the copied text in an external tool. The video prompt wording is my design (no spec in the repo) and needs review. Details in `docs/HYBRID-MEDIA-V1-PHASE5.md`.
 
+## Hybrid Media Production V1 — Phase 6 (clip trimming, part)
+
+- A clip longer than its interval is approved from a chosen start that leaves the required length (`POST .../media-candidates/:id/approve` with `startSeconds`). The start is recorded in the receipt, stored with the activated shot clip, and used by export (`mediaStart`) and preview.
+- Verified: `tests/clip-trim.test.mjs` (3, including a native trimmed export at 72/72 frames), media-candidate, coverage and activation tests, browser shot-source, preview-clip and opening-frame tests. The full unit suite had one failure (approve without a body), fixed and rerun for the affected files only.
+- Not done: playback speed and keeping source audio (Phase 6). Details in `docs/HYBRID-MEDIA-V1-PHASE6.md`.
+

@@ -45,8 +45,9 @@ export function useShotSourceVideo(project:string,shotId:string,candidateId:stri
 export function stopShotSourceVideo(project:string,shotId:string){
   return request<{shotId:string;active:boolean}>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/source-video/remove',{});
 }
-export function approveOpeningVideo(project:string,id:string){
-  return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{});
+/** Phase 6: a clip longer than its interval is approved from the second it starts at. */
+export function approveOpeningVideo(project:string,id:string,startSeconds?:number){
+  return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{startSeconds});
 }
 /** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request, no ComfyUI. */
 export function openingPrompt(project:string,key:string){
