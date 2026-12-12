@@ -2030,3 +2030,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `tests/media-candidates.test.mjs` 10 of 10 pass, covering formats, refusals with reasons, no leftover files, approval and history, cross-project isolation, thumbnails, and restart persistence with byte-exact originals. Full unit suite: 891 pass, 2 skipped, 1 timeout under load in `choosing a macOS narrator…` that passes alone. Typecheck clean. `npm run build` passes.
 - Not done: stale-target prevention (Phases 2–4), universal job progress (the job table requires a scene), heavy-job lock for probe and thumbnail frame grabs, cancel of an in-flight upload, restoring discarded versions, review UI, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE1B.md`.
 - Stop at the Phase 1B review gate. Phase 2 not started.
+
+## Hybrid Media Production V1, Phase 2 reference artwork — December 12, 2026
+
+- Upload Image on every reference card (not on cards that share another card's identity). Uploads become candidates of the asset in the existing reference workflow: review, approval, version history, restoration and conditioning are unchanged. Nothing is approved automatically. PNG, JPEG and WebP up to 16 MB; the limit matches what reference conditioning can read.
+- Copy Prompt on every reference card: `GET /api/asset-list/:id/external-prompt`, deterministic, no AI, no ComfyUI, no word budget. The clipboard fallback shows a selectable text box; success is shown only after a real copy.
+- Native prompts unchanged: one shared plan function for native and external prompts; a 324-case snapshot taken before the refactor shows 0 differences. The native compiler record keeps its exact shape.
+- Verified: `tests/reference-upload.test.mjs` 7/7, `tests/reference-prompt-profiles.test.mjs` 5/5, `tests/browser-reference-upload.mjs` 2/2 (1280 px and 390 px, built client, no ComfyUI). Full unit suite 906 tests, 904 pass, 0 fail, 2 skipped. Typecheck clean. `npm run build` passes.
+- Not done: the new-candidate indicator, upload progress in the job queue, a separate "uploaded from file" source line, heavy-job lock for the probe and inspection decode, upload cancel, restoring discarded versions, Mac mini testing. Details in `docs/HYBRID-MEDIA-V1-PHASE2.md`.
+- Stop at the Phase 2 review gate. Phase 3 not started.

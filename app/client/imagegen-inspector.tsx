@@ -5,7 +5,7 @@ import type {GenerationRecipe} from '../shared/generation-recipe.ts';
 import {StyleLine} from './style-line.tsx';
 import {styleMatch} from '../shared/style-compatibility.ts';
 import {useEffect,useState} from 'react';
-import {request} from './api.ts';
+import {request,uploadReference} from './api.ts';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
 import type {PromptCorrections} from './reference-inspect.tsx';
 import {Progress} from './progress.tsx';
@@ -78,6 +78,23 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
  async function act(name:string,path:string,body:unknown){setWork(name);setError('');setNote('');try{const done=await request<{queued?:boolean;message?:string}>(path,body);await onChange();if(done?.queued)setNote(done.message??'');}catch(e){setError((e as Error).message);}finally{setWork('');}}
  const [asking,setAsking]=useState<{id:string;corrections?:PromptCorrections}|null>(null);
  const [popup,setPopup]=useState<{id:string;kind:'review'|'versions'}|null>(null);
+ // Copy falls back to a selectable text box when the clipboard is unavailable; success is shown only after a real copy.
+ const [promptFallback,setPromptFallback]=useState<{title:string;text:string}|null>(null);
+ async function uploadImage(r:ImageGenRequirement,file:File){
+   setWork('Uploading reference');setError('');setNote('');
+   try{await uploadReference(r.id,file,()=>{});await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}
+   catch(e){setError((e as Error).message);}
+   finally{setWork('');}
+ }
+ async function copyPrompt(r:ImageGenRequirement){
+   setWork('Preparing prompt');setError('');setNote('');
+   let text='';
+   try{const p=await request<{positive:string;negative:string}>('/asset-list/'+r.id+'/external-prompt');text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');}
+   catch(e){setError((e as Error).message);setWork('');return;}
+   setWork('');
+   try{await navigator.clipboard.writeText(text);setNote(r.name+': prompt copied. Paste it into your image generator.');}
+   catch{setPromptFallback({title:r.name+' · prompt',text});}
+ }
  const visible=rows.filter(r=>!focusIds.length||focusIds.includes(r.id));
  const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
  const labels={background:'Environment',character:'Character',object:'Object'};
@@ -102,7 +119,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
       <div className="reference-candidate-layout">
         <div className="reference-candidate-preview">
           <ArtworkThumbnail className={c.meta.alpha?'checker':''} frame={{key:c.id,src:media(c.id),title:r.name+' reference candidate',note:'Saved reference candidate',alpha:!!c.meta.alpha}}/>
-          <small>Candidate · seed {c.meta.seed}</small>
+          <small>{c.meta.source==='upload'?'Uploaded image · not generated':'Candidate · seed '+c.meta.seed}</small>
       <StyleLine meta={c.meta} selected={current.renderingStyle}/>
       <RecordedGeneration meta={c.meta as unknown as ImageGenResult['meta']} selectedStyle={current.renderingStyle} approval={c.id===current.chosen_asset_id?'Approved reference':'Not approved'}/>
       {styleOf(c.meta.renderingStyle)==='other'?<small className="warn-text">Made in {c.meta.renderingStyle}; the project now uses {current.renderingStyle}.</small>:styleOf(c.meta.renderingStyle)==='unverified'&&<small className="muted">No recorded style; check it by eye.</small>}
@@ -139,12 +156,22 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
           onGenerate={inspectionId=>{done();void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}/>}
       {!!pending.length&&<button type="button" className="primary" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'review'})}>{pending.length===1?'Review draft (1)':'Review drafts ('+pending.length+')'}</button>}
       {!owner&&<div className="inline"><button type="button" className={!ready&&!pending.length?'primary':undefined} disabled={generateBusy||!!work||queuedPictures.has(r.id)} onClick={()=>setAsking({id:r.id})}>{queuedPictures.get(r.id)??(pending.length||ready?'Generate another reference':'Generate reference candidate')}</button></div>}
+      {!owner&&<div className="reference-secondary-actions">
+        {/* Work without ComfyUI: uploads and copied prompts never need a generator. */}
+        <button type="button" disabled={busy||!!work} onClick={()=>document.getElementById('reference-upload-'+r.id)?.click()}>Upload image</button>
+        <input id={'reference-upload-'+r.id} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadImage(r,file);}}/>
+        <button type="button" disabled={busy||!!work} onClick={()=>void copyPrompt(r)}>Copy prompt</button>
+      </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. It is generated from this approved reference and approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}
       <button type="button" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'versions'})}>Version history{r.versions?.length?` (${r.versions.length})`:''}</button>
         {popup?.id===r.id&&popup.kind==='review'&&<Popup title={r.name+' · review draft'} onClose={()=>setPopup(null)}><div className="pending-candidates">{pending.map(c=>candidateCard(c,true))}</div></Popup>}
         {popup?.id===r.id&&popup.kind==='versions'&&<Popup title={r.name+' · version history'} onClose={()=>setPopup(null)}>{r.description&&<p>{r.description}</p>}<label>Share physical identity with<select disabled={busy||!!work} value={r.identity_source??''} onChange={e=>void act('Saving shared identity','/asset-list/'+r.id+'/update',{identitySource:e.target.value||null})}><option value="">Own identity</option>{rows.filter(x=>x.id!==r.id&&x.kind===r.kind&&!x.identity_source&&!x.face_of&&!r.face_of).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><div className="version-history">{(r.versions??[]).map(v=><div className="version-item" key={v.version}><ArtworkThumbnail frame={{key:v.asset_id,src:media(v.asset_id),title:r.name+' reference version '+v.version,note:'Saved reference version',alpha:false}}/><small>v{v.version} · seed {v.metadata.seed}</small><StyleLine meta={v.metadata} selected={r.renderingStyle}/><RecordedGeneration meta={v.metadata} selectedStyle={r.renderingStyle} approval={v.asset_id===r.chosen_asset_id?'Approved reference':'Earlier approval'}/><button type="button" disabled={busy||!!work||!!owner||r.chosen_asset_id===v.asset_id&&!r.referenceStale||styleOf(v.metadata.renderingStyle)==='other'} onClick={()=>void act('Restoring approved reference','/asset-list/'+r.id+'/approve',{resultId:v.asset_id,confirmCurrentIdentity:r.referenceStale===true})}>{r.referenceStale?'Confirm this version matches the current identity':'Restore this reference'}</button></div>)}</div>{!!earlier.length&&<><p className="muted">Identity history: older and invalid candidates</p><div className="pending-candidates">{earlier.map(c=>candidateCard(c,false))}</div></>}</Popup>}
     </article>;
   })}</div>
+  {promptFallback&&<Popup title={promptFallback.title} onClose={()=>setPromptFallback(null)}>
+    <p>The clipboard is not available here. Select the text and copy it manually.</p>
+    <textarea readOnly rows={10} value={promptFallback.text} onFocus={e=>e.currentTarget.select()} aria-label="Prompt text to copy"/>
+  </Popup>}
   {asking&&<ReferenceInspectDialog projectId={projectId} requirementIds={[asking.id]} corrections={asking.corrections} onCancel={()=>setAsking(null)}
     onGenerate={inspectionId=>{setAsking(null);void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}
  </section>;

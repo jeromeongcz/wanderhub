@@ -1,0 +1,2576 @@
+[
+ {
+  "id": "character-basic|Photorealistic",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Photorealistic",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Photorealistic",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Photorealistic",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Photorealistic",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Photorealistic",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Photorealistic",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Photorealistic",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Photorealistic",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Photorealistic",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Photorealistic",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Photorealistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Semi-realistic",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Semi-realistic",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Semi-realistic",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Semi-realistic",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Semi-realistic",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Semi-realistic",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Semi-realistic",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Semi-realistic",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Semi-realistic",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Semi-realistic",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Semi-realistic",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Semi-realistic",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Documentary",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Documentary",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Documentary",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Documentary",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Documentary",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Documentary",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Documentary",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Documentary",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Documentary",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Documentary",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Documentary",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Documentary",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Realistic 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Realistic 3D",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Realistic 3D",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Realistic 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Realistic 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Realistic 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Realistic 3D",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Realistic 3D",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Realistic 3D",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Realistic 3D",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Realistic 3D",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Realistic 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Painterly",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Painterly",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Painterly",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Painterly",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Painterly",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Painterly",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Painterly",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Painterly",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Painterly",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Painterly",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Painterly",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Painterly",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Concept Art",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Concept Art",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Concept Art",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Concept Art",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Concept Art",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Concept Art",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Concept Art",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Concept Art",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Concept Art",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Concept Art",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Concept Art",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Concept Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Illustrated",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Illustrated",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Illustrated",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Illustrated",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Illustrated",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Illustrated",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Illustrated",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Illustrated",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Illustrated",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Illustrated",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Illustrated",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Illustrated",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Graphic Novel",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Graphic Novel",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Graphic Novel",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Graphic Novel",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Graphic Novel",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Graphic Novel",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Graphic Novel",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Graphic Novel",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Graphic Novel",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Graphic Novel",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Graphic Novel",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Graphic Novel",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Anime",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Anime",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Anime",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Anime",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Anime",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Anime",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Anime",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Anime",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Anime",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Anime",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Anime",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Anime",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|2D Cartoon",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "2D Cartoon",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|2D Cartoon",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|2D Cartoon",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|2D Cartoon",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|2D Cartoon",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|2D Cartoon",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|2D Cartoon",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "2D Cartoon",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|2D Cartoon",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|2D Cartoon",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "2D Cartoon",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Stylized 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Stylized 3D",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Stylized 3D",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Stylized 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Stylized 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Stylized 3D",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Stylized 3D",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Stylized 3D",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Stylized 3D",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Stylized 3D",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Stylized 3D",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Stylized 3D",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Storybook",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Storybook",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Storybook",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Storybook",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Storybook",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Storybook",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Storybook",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Storybook",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Storybook",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Storybook",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Storybook",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Storybook",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Watercolor",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Watercolor",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Watercolor",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Watercolor",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Watercolor",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Watercolor",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Watercolor",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Watercolor",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Watercolor",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Watercolor",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Watercolor",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Watercolor",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Pencil & Ink",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Pencil & Ink",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Pencil & Ink",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Pencil & Ink",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Pencil & Ink",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Pencil & Ink",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Pencil & Ink",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Pencil & Ink",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Pencil & Ink",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Pencil & Ink",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Pencil & Ink",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Pencil & Ink",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Flat Vector",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Flat Vector",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Flat Vector",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Flat Vector",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Flat Vector",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Flat Vector",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Flat Vector",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Flat Vector",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Flat Vector",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Flat Vector",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Flat Vector",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Flat Vector",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Claymation",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Claymation",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Claymation",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Claymation",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Claymation",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Claymation",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Claymation",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Claymation",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Claymation",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Claymation",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Claymation",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Claymation",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Pixel Art",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Pixel Art",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Pixel Art",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Pixel Art",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Pixel Art",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Pixel Art",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Pixel Art",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Pixel Art",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Pixel Art",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Pixel Art",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Pixel Art",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Pixel Art",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ },
+ {
+  "id": "character-basic|Paper Cutout",
+  "kind": "character",
+  "face": false,
+  "name": "Sato Ren",
+  "description": "A wandering traveler with a worn pack and a walking staff.",
+  "fields": {
+   "Ethnicity and race": "Japanese; East Asian",
+   "Age": "Early 30s",
+   "Facial characteristics": "Narrow face, dark almond eyes; clean-shaven with light stubble.",
+   "Hair": "Shoulder-length black hair tied back.",
+   "Clothing": "Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals.",
+   "Physical appearance": "Lean, medium build.",
+   "Appearance restrictions": "Do not change the age."
+  },
+  "style": "Paper Cutout",
+  "theme": "warm dusk light",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-face|Paper Cutout",
+  "kind": "character",
+  "face": true,
+  "name": "Grandmother Shige",
+  "description": "The elderly woman who welcomes the traveler.",
+  "fields": {
+   "Age": "Late 70s",
+   "Facial characteristics": "Round face, deep nasolabial lines, heavy-lidded eyes."
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-manual-prompt|Paper Cutout",
+  "kind": "character",
+  "face": false,
+  "name": "Headman Tetsuo",
+  "description": "",
+  "fields": {
+   "Ethnicity and race": "Japanese"
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": "Mid 60s headman in a brown hemp haori, standing by a sealed door",
+  "negative": "extra limbs"
+ },
+ {
+  "id": "character-long-description|Paper Cutout",
+  "kind": "character",
+  "face": false,
+  "name": "Long Description",
+  "description": "detail word0 about the walls and roof lines, detail word1 about the walls and roof lines, detail word2 about the walls and roof lines, detail word3 about the walls and roof lines, detail word4 about the walls and roof lines, detail word5 about the walls and roof lines, detail word6 about the walls and roof lines, detail word7 about the walls and roof lines, detail word8 about the walls and roof lines, detail word9 about the walls and roof lines, detail word10 about the walls and roof lines, detail word11 about the walls and roof lines, detail word12 about the walls and roof lines, detail word13 about the walls and roof lines, detail word14 about the walls and roof lines, detail word15 about the walls and roof lines, detail word16 about the walls and roof lines, detail word17 about the walls and roof lines, detail word18 about the walls and roof lines, detail word19 about the walls and roof lines, detail word20 about the walls and roof lines, detail word21 about the walls and roof lines, detail word22 about the walls and roof lines, detail word23 about the walls and roof lines, detail word24 about the walls and roof lines, detail word25 about the walls and roof lines, detail word26 about the walls and roof lines, detail word27 about the walls and roof lines, detail word28 about the walls and roof lines, detail word29 about the walls and roof lines, detail word30 about the walls and roof lines, detail word31 about the walls and roof lines, detail word32 about the walls and roof lines, detail word33 about the walls and roof lines, detail word34 about the walls and roof lines, detail word35 about the walls and roof lines, detail word36 about the walls and roof lines, detail word37 about the walls and roof lines, detail word38 about the walls and roof lines, detail word39 about the walls and roof lines.",
+  "fields": {
+   "Clothing": "Dark navy kimono."
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "character-visible-text|Paper Cutout",
+  "kind": "character",
+  "face": false,
+  "name": "Courier",
+  "description": "Holds a card reading “ARRIVAL”.",
+  "fields": {},
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-village|Paper Cutout",
+  "kind": "background",
+  "face": false,
+  "name": "Mizunoe Village Lane",
+  "description": "A stone lane between wooden houses, moss on the walls.",
+  "fields": {
+   "Architecture": "Thatched wooden houses.",
+   "Color palette": "Muted ochre and grey.",
+   "Lighting": "Late afternoon.",
+   "Environmental details": "Stone lanterns, fallen leaves."
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "background-empty-fields|Paper Cutout",
+  "kind": "background",
+  "face": false,
+  "name": "Underfloor Chamber",
+  "description": "",
+  "fields": {},
+  "style": "Paper Cutout",
+  "theme": "damp",
+  "tags": true,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-paper-lantern|Paper Cutout",
+  "kind": "object",
+  "face": false,
+  "name": "Paper Lantern",
+  "description": "A paper lantern with a bamboo frame, glowing from inside.",
+  "fields": {
+   "Materials": "Washi paper, bamboo.",
+   "Colors": "Cream and rust.",
+   "Relative scale": "Held in one hand."
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": null
+ },
+ {
+  "id": "object-photo-style|Paper Cutout",
+  "kind": "object",
+  "face": false,
+  "name": "Family Photograph",
+  "description": "A framed photograph of two children.",
+  "fields": {
+   "Materials": "Glass, wood frame."
+  },
+  "style": "Paper Cutout",
+  "theme": "",
+  "tags": false,
+  "prompt": null,
+  "negative": "blurry"
+ }
+]

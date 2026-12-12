@@ -6,7 +6,7 @@ export const referenceCompilerVersion='reference-4';
 const wordBudget=120;
 
 type Part={label:string;value:string};
-export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number}};
+export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number|null;profile?:'external'}};
 
 const fieldOrder:Record<string,string[]>={
   // The face comes before clothing, so a long description does not leave it out.
@@ -39,7 +39,7 @@ const tidy=(value:string)=>value.replace(/\s+/g,' ').replace(/[\s.;,]+$/,'').tri
 /** Whole sentences and semicolon clauses. A phrase is never cut. */
 const clauses=(value:string)=>String(value??'').split(/(?:[.!?](?=\s|$)(?![”"])|;|\n)+/).map(tidy).filter(Boolean);
 
-export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false,face=false}:{face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean}):ReferencePrompt{
+export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false,face=false,budget=wordBudget}:{face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean;budget?:number|'unlimited'}):ReferencePrompt{
   const type=Object.hasOwn(framing,kind)?kind:'object';
   const technique=resolveRenderingStyle(style,{people:type==='character'});
   const styleText=[style,...technique?.positivePhrases??[]].map(s=>s.trim()).filter(Boolean);
@@ -59,7 +59,9 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const parts=type!=='character'?[summary,...detail]:described?detail:[...detail,summary];
   // The style is reserved before any authored detail, so a long description cannot displace it.
   const look=styleWords.join(', ');
-  let left=wordBudget-words(tail)-words(head)-words(look);
+  // External prompts are not limited by the native SDXL budget, so no detail is omitted for length.
+  const limit=budget==='unlimited'?Infinity:budget;
+  let left=limit-words(tail)-words(head)-words(look);
   const kept:string[]=[],omitted:string[]=[],seen=new Set<string>();
   // An object's name says what it is ("Blue Bicycle Bell"); a description often says only whose it is.
   const title=type==='object'?tidy(name):'';
@@ -87,5 +89,24 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
     technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':unwanted[type],'collage, comic panels, lowres, watermark',visibleText?'':'text',
     style==='Watercolor'||style==='Pixel Art'?'':'blurry',
   ].join(',').split(',').map(s=>s.trim()).filter(s=>s&&!(showsPicture&&s==='face')&&!(visibleText&&/\b(?:text|lettering|words)\b/i.test(s)));
-  return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:{version:referenceCompilerVersion,wordBudget}};
+  // The native compiler record keeps its exact shape: it is stored with generated pictures and read by approval checks.
+  return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:budget==='unlimited'?{version:referenceCompilerVersion,wordBudget:null,profile:'external'}:{version:referenceCompilerVersion,wordBudget}};
+}
+
+export type ReferencePromptInput={face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style:string;theme?:string;prompt?:string|null;negative?:string|null};
+
+/**
+ * The reference prompt for one asset. The native profile is what ComfyUI receives and must not change for unchanged inputs.
+ * The external profile is copied for an outside image generator: same identity, style and composition, no word budget.
+ */
+export function referencePromptPlan(input:ReferencePromptInput,{profile='native',model='sdxl'}:{profile?:'native'|'external';model?:string}={}):ReferencePrompt&{identity:{appearance:Record<string,string>}}{
+  const fields=input.fields??{};
+  const built=compileReferencePrompt({face:!!input.face,kind:input.kind,name:input.name,description:input.description??'',fields,style:input.style,theme:input.theme??'',
+    tags:model==='animagine',budget:profile==='external'?'unlimited':wordBudget});
+  // A hand-written prompt is used as written, apart from a specified ethnicity it does not mention.
+  const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0]?.trim()??'';
+  const prompt=input.prompt??null;
+  const manual=prompt&&ethnicity&&!prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+prompt).slice(0,4000):prompt;
+  return {positive:manual??built.positive,negative:input.negative??built.negative,omitted:manual?[]:built.omitted,visibleText:built.visibleText,
+    compiler:built.compiler,identity:{appearance:fields}};
 }

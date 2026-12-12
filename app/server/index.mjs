@@ -26,6 +26,7 @@ import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createImageGen } from './imagegen/engine.mjs';
 import { createRequirements } from './imagegen/requirements.mjs';
+import { createReferenceUpload } from './imagegen/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { formats, kinds } from '../shared/model.ts';
@@ -124,6 +125,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createImageGen({store,media,publish,lock:heavyLock,requirements,exporter,clientOptions:imagegenClient,assertOpeningReady:(id,key)=>sequences.assertOpeningReady(id,key)});
+  const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
@@ -651,6 +653,17 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const body=await jsonBody(req,32_000);
       return match[2]==='plan'?reply(res,200,await imagegen.planBatch(match[1],body)):reply(res,202,await imagegen.batch(match[1],body));
     }
+    // Phase 2: an externally made reference image becomes a candidate of the asset; the copied prompt is deterministic.
+    match=idRoute('asset-list','/upload').exec(p);
+    if(method==='POST'&&match){
+      try{
+        let name;
+        try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid file name.');}
+        return reply(res,201,await referenceUpload.upload(match[1],{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req}));
+      }catch(error){req.resume();throw error;}
+    }
+    match=idRoute('asset-list','/external-prompt').exec(p);
+    if(method==='GET'&&match)return reply(res,200,imagegen.externalPrompt(match[1]));
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);
