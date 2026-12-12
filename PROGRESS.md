@@ -2167,3 +2167,8 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 ## Hybrid Media Production V1 — Phase 6 and 7 (dialogs built)
 
 - The shared image and video upload dialogs (6.1/6.2) replace the old inline immediate-upload inputs everywhere: opening/keyframe pictures, keyframe/opening videos, and reference cards. Trim and speed are set before upload (6.3), with Upload disabled until the clip fits. Source audio can be kept (6.4), export-only (preview keeps it muted; seek-based scrubbing can't play continuous audio). Fixed the CSP to allow local blob: previews. Verified: full browser battery (9), full unit suite (964 pass, 0 fail, 2 skipped). Details in `docs/HYBRID-MEDIA-V1-PHASE6-7-COMPLETE.md`.
+
+## Hybrid Media Production V1 — Phase 8/9 verification follow-up
+
+- Added regression coverage for refusing a second approved clip that overlaps an active interval, and for preserving shot-relative SRT timing through interval windowing.
+- Focused Phase 8/9 suite: 14 passed, 0 failed, 2 skipped (native HyperFrames checks require Chrome, unavailable in this environment). The stale-clip refusal after plan timing changes remains implemented but untested; native-side boundary thumbnails are not implemented. See `docs/HYBRID-MEDIA-V1-PHASE8-9.md`.
