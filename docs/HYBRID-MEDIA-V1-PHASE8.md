@@ -59,3 +59,11 @@ A native scene can now play a window of its shot's animation. `animationOffset` 
 Verified: `tests/window-animation.test.mjs` (1). A two-second window starting at two seconds matches frames 48 to 95 of the full four-second shot within a grey difference of 1, and its first frame differs from the shot's first frame. Full unit suite: 942 pass, 0 fail, 2 skipped.
 
 Not yet: audio and captions are not windowed (steps 2 and 3); preview is unchanged (step 4).
+
+## Step 2: audio and captions of a window
+
+In a windowed scene (Step 1), a sequence audio track keeps only the part inside the window, moved to window time (`windowTrack` in `app/shared/shot-window.ts`). Its media position moves with the cut, so the sound at a given moment is the same as in the full shot. Subtitles of a windowed scene show only the cues inside the window, at window time (`windowCue`). The on-screen captions already used the shot's time from Step 1.
+
+Verified: `tests/window-audio.test.mjs` (3). The full shot plays a one-second beep at three seconds; a window from two seconds plays it at one second; a window of the first two seconds plays nothing. Full unit suite: 944 pass, 0 fail, 2 skipped.
+
+Not yet: scene sound (voice and effects tracks of raster shots) is not windowed, and SRT subtitles of a window are not covered by a test; preview is unchanged (step 4).
