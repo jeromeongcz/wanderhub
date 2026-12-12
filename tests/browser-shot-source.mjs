@@ -31,13 +31,16 @@ test('an approved clip can be used for its shot and stopped again from the openi
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   await page.locator('details.frame-advanced').first().waitFor({state:'attached'});
-  await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));
+  await page.evaluate(()=>document.querySelectorAll('details:not(.copy-menu)').forEach(d=>{d.open=true;}));
   const use=page.getByRole('button',{name:'Use for this shot',exact:true}).first();
   await use.waitFor();
   await use.click();
   await page.getByText('The shot now shows this clip in preview and export.').waitFor();
   assert.equal((await f.get(base+'/shots/'+shotId+'/source-video')).body.active,true);
-  const stop=page.getByRole('button',{name:'Stop using this clip',exact:true}).first();
+  // Phase 7: an active full-shot video is named as the source, its keyframes are covered, and the switch action is offered.
+  await page.getByText('Full-Shot Video Active.').first().waitFor();
+  assert.ok(await page.getByText('Covered by full-shot video').count()>=1,'keyframes of the shot are covered, not missing');
+  const stop=page.getByRole('button',{name:'Switch production source',exact:true}).first();
   await stop.waitFor();
   await stop.click();
   await page.getByText('The shot shows its native picture again.').waitFor();
