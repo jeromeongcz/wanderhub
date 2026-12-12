@@ -70,6 +70,8 @@ function OpeningVideos({project,fingerprint,kind,shotId,busy,onChanged}:{project
   const [active,setActive]=useState<{active:boolean;candidateId?:string}|null>(null);
   // Phase 5: when the clipboard is not available, the copied video prompt is shown in a selectable box.
   const [videoPromptText,setVideoPromptText]=useState<{text:string}|null>(null);
+  // Phase 6: where a longer clip starts, per candidate. Nothing is chosen for the user.
+  const [starts,setStarts]=useState<Record<string,number>>({});
   const load=()=>{
     void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
     if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
@@ -98,13 +100,25 @@ function OpeningVideos({project,fingerprint,kind,shotId,busy,onChanged}:{project
     {message&&<p role="status">{message}</p>}
     {items?.map(c=><div key={c.id} className="opening-video-row">
       <strong>{c.name}</strong>
-      {c.coverage&&<small>{c.coverage.coverage==='shot'?'Entire shot':'Opening interval'} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long, trimming comes later'}</small>}
+      {c.coverage&&<small>{c.coverage.coverage==='shot'?'Entire shot':'Opening interval'} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long: choose where it starts'}</small>}
       {c.outdated&&<small className="warn-text">Outdated: the shot or opening changed. Upload it again.</small>}
       {c.approved?<span className="pill good">Approved</span>:(c.coverage?.fit==='fits'&&!c.outdated)&&<button type="button" disabled={busy||working} onClick={async()=>{
         setWorking(true);setMessage('');
         try{await approveOpeningVideo(project,c.id);load();onChanged();}catch(err){setMessage((err as Error).message);}
         finally{setWorking(false);}
       }}>Approve video</button>}
+      {!c.approved&&c.coverage?.fit==='long'&&!c.outdated&&(()=>{
+        const spare=Math.max(0,c.coverage.clipSeconds-c.coverage.requiredSeconds),start=starts[c.id]??0;
+        return <>
+          <label>Start at (s)<input type="number" min={0} max={Number(spare.toFixed(2))} step={0.04} value={start} onChange={e=>setStarts({...starts,[c.id]:Number(e.target.value)})}/></label>
+          <small>Uses {c.coverage.requiredSeconds.toFixed(2)} s, from {start.toFixed(2)} s to {(start+c.coverage.requiredSeconds).toFixed(2)} s of the clip.</small>
+          <button type="button" disabled={busy||working||!(start>=0&&start<=spare+1/24)} onClick={async()=>{
+            setWorking(true);setMessage('');
+            try{await approveOpeningVideo(project,c.id,start);load();onChanged();}catch(err){setMessage((err as Error).message);}
+            finally{setWorking(false);}
+          }}>Approve trimmed video</button>
+        </>;
+      })()}
       {kind==='opening'&&c.approved&&c.coverage?.coverage==='shot'&&!c.outdated&&(active?.candidateId===c.id?<>
         <span className="pill good">Used for this shot</span>
         <button type="button" disabled={busy||working} onClick={async()=>{

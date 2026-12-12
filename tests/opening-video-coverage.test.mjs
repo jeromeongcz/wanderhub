@@ -61,7 +61,7 @@ test('the opening-interval coverage ends at the schedule boundary; a clip of ano
   assert.equal(candidate.coverage.coverage,'opening');
   assert.ok(candidate.coverage.requiredSeconds>0&&candidate.coverage.requiredSeconds<7,'the interval is shorter than the shot');
   assert.equal(candidate.coverage.fit,'long');
-  assert.equal((await f.post(base+'/media-candidates/'+candidate.id+'/approve')).status,409,'a long clip needs trimming, which is not available yet');
+  assert.equal((await f.post(base+'/media-candidates/'+candidate.id+'/approve')).status,409,'a long clip needs a chosen start before it can be approved (Phase 6)');
 });
 
 test('the target and coverage are checked: a picture, an unknown frame and a missing coverage are refused',async t=>{

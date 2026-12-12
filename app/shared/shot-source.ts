@@ -4,9 +4,10 @@
 
 export type ShotSource={kind:'clip';candidateId:string;sourceSeconds:number}|{kind:'native'};
 
-export function shotSourceAt(shot:{seconds:number;sourceVideo?:{candidateId:string}|null},localSeconds:number):ShotSource{
+export function shotSourceAt(shot:{seconds:number;sourceVideo?:{candidateId:string;trimStartSeconds?:number}|null},localSeconds:number):ShotSource{
   if(!shot.sourceVideo)return {kind:'native'};
   // Never past the last frame of the shot: the final instant stays on the last picture.
   const local=Math.min(Math.max(0,localSeconds),Math.max(0,shot.seconds-1e-6));
-  return {kind:'clip',candidateId:shot.sourceVideo.candidateId,sourceSeconds:local};
+  // Phase 6: the clip plays from its chosen start, so its time is the shot's time plus that start.
+  return {kind:'clip',candidateId:shot.sourceVideo.candidateId,sourceSeconds:(shot.sourceVideo.trimStartSeconds??0)+local};
 }

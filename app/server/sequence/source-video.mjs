@@ -6,7 +6,7 @@
 export function sourceVideoScene(shot,video,assetFor){
   if(!video||!video.candidateId||!/^video\//.test(video.mime??''))throw new Error('An activated shot needs an approved clip.');
   return {
-    id:shot.id,sceneId:shot.sceneId,seconds:shot.seconds,fixedLength:true,mediaStart:0,
+    id:shot.id,sceneId:shot.sceneId,seconds:shot.seconds,fixedLength:true,mediaStart:video.trimStartSeconds??0,
     layers:[],asset:{id:video.candidateId,mime:video.mime},motion:{seconds:shot.seconds},sound:null,
     sequence:{...shot,layers:[],audio:shot.audio.map(track=>({...track,asset:assetFor(track.src)}))},
   };
@@ -16,5 +16,5 @@ export function sourceVideoScene(shot,video,assetFor){
 export function activeSourceVideo(row){
   if(!row)return null;
   return {candidateId:row.candidate_id,sha256:row.sha256,mime:row.mime,fingerprint:row.fingerprint,
-    coverage:'shot',startSeconds:row.start_seconds,endSeconds:row.end_seconds,requiredSeconds:row.required_seconds};
+    coverage:'shot',startSeconds:row.start_seconds,endSeconds:row.end_seconds,requiredSeconds:row.required_seconds,trimStartSeconds:row.trim_start??0};
 }

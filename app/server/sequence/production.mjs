@@ -39,6 +39,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     candidate_id TEXT NOT NULL, fingerprint TEXT NOT NULL, sha256 TEXT NOT NULL, mime TEXT NOT NULL,
     start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, required_seconds REAL NOT NULL, receipt TEXT NOT NULL, activated INTEGER NOT NULL,
     PRIMARY KEY(project_id,shot_id))`);
+  // Phase 6, additive: the seconds of the clip where the shot's picture starts (0 for a clip of the exact length).
+  if(!all('PRAGMA table_info(shot_video_sources)').some(c=>c.name==='trim_start'))store.exec('ALTER TABLE shot_video_sources ADD COLUMN trim_start REAL NOT NULL DEFAULT 0');
   const activeVideoRow=(id,shotId)=>get('SELECT * FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
   const active=new Map(),approvalCache=new Map();
   const invalidate=id=>approvalCache.delete(id);
@@ -1379,7 +1381,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
       .filter(row=>row.id===shotId&&row.fingerprint===reviewVersions[shotId]&&row.motionBasis).map(row=>[row.id,row.motionBasis])):undefined;
     // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
-    const previewShots=timeline.map(s=>s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,
+    const previewShots=timeline.map(s=>s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,
       src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
     return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
@@ -1572,18 +1574,20 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const coverage=row.coverage?JSON.parse(row.coverage):null,receipt=row.receipt?JSON.parse(row.receipt):null;
     if(row.target_kind!=='opening'||!coverage||coverage.coverage!=='shot'||!row.approved||row.state!=='candidate'||!receipt)
       throw err(409,'Only an approved entire-shot video for an opening frame can be used.');
-    if(coverage.fit!=='fits')throw err(409,'This video does not match the shot length. Upload a clip of the right length.');
+    // A clip of the exact length, or a longer clip whose chosen start was recorded at approval.
+    const trimStart=receipt.trimStartSeconds;
+    if(!(coverage.fit==='fits'||(coverage.fit==='long'&&Number.isFinite(trimStart))))throw err(409,'This video does not match the shot length. Upload a clip of the right length.');
     const asset=loaded.plan.assets.find(x=>x.fingerprint===row.target_key);
     if(!asset||asset.uses[0]?.shotId!==shotId)throw err(409,'This video belongs to another shot.');
     let live;
     try{live=openingCoverage(id,row.target_key,'shot');}catch{throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');}
     if(live.startSeconds!==coverage.startSeconds||live.endSeconds!==coverage.endSeconds)
       throw err(409,'The shot changed after this video was uploaded. Upload it again.','outdated');
-    tx(()=>run(`INSERT INTO shot_video_sources (project_id,shot_id,candidate_id,fingerprint,sha256,mime,start_seconds,end_seconds,required_seconds,receipt,activated)
-      VALUES (?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id,shot_id) DO UPDATE SET candidate_id=excluded.candidate_id,fingerprint=excluded.fingerprint,
+    tx(()=>run(`INSERT INTO shot_video_sources (project_id,shot_id,candidate_id,fingerprint,sha256,mime,start_seconds,end_seconds,required_seconds,receipt,activated,trim_start)
+      VALUES (?,?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET candidate_id=excluded.candidate_id,fingerprint=excluded.fingerprint,
       sha256=excluded.sha256,mime=excluded.mime,start_seconds=excluded.start_seconds,end_seconds=excluded.end_seconds,required_seconds=excluded.required_seconds,
-      receipt=excluded.receipt,activated=1`,id,shotId,row.id,row.target_key,row.sha256,row.mime,coverage.startSeconds,coverage.endSeconds,coverage.requiredSeconds,
-      JSON.stringify({...receipt,activated:true})));
+      receipt=excluded.receipt,activated=1,trim_start=excluded.trim_start`,id,shotId,row.id,row.target_key,row.sha256,row.mime,coverage.startSeconds,coverage.endSeconds,coverage.requiredSeconds,
+      JSON.stringify({...receipt,activated:true}),Number.isFinite(trimStart)?trimStart:0));
     return {shotId,...activeSourceVideo(activeVideoRow(id,shotId))};
   }
   function deactivateShotVideo(id,shotId){
