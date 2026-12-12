@@ -267,9 +267,23 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
       void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
     };
     const clips=new Map<string,HTMLVideoElement>();
+    const requestedFrames=new WeakMap<HTMLVideoElement,{seconds:number;ready:boolean}>();
     const seekClip=(clip:HTMLVideoElement,seconds:number)=>{
-      if(Math.abs(clip.currentTime-seconds)>.04&&!clip.seeking)clip.currentTime=seconds;
-      return clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
+      if(Math.abs(clip.currentTime-seconds)>.04&&!clip.seeking){
+        const request={seconds,ready:false};requestedFrames.set(clip,request);
+        if(clip.requestVideoFrameCallback){
+          const check:VideoFrameRequestCallback=(_now,metadata)=>{
+            if(requestedFrames.get(clip)!==request)return;
+            if(Math.abs(metadata.mediaTime-seconds)<=.05)request.ready=true;
+            else clip.requestVideoFrameCallback!(check);
+          };
+          clip.requestVideoFrameCallback(check);
+        }else clip.addEventListener('seeked',()=>{request.ready=true;},{once:true});
+        clip.currentTime=seconds;
+      }
+      const request=requestedFrames.get(clip);
+      const frameReady=!request||Math.abs(request.seconds-seconds)>.04||request.ready;
+      return frameReady&&clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
     };
     const pauseAudio=()=>{for(const node of activeAudio.values())node.pause();};
     const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};

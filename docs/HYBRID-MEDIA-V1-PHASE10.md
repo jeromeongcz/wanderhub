@@ -4,7 +4,7 @@ Status: **Phase 10 acceptance partly verified.** The full-project mixed-media ex
 
 ## Motion & Animation and Scene Preview
 
-Motion & Animation uses the existing sequence preview endpoint and `SequencePlayer`. That shared preview data carries approved full-shot and interval-video sources, so this phase does not add a separate upload workflow. The player now waits until a video seek completes before drawing the frame, for both full-shot and interval sources. `tests/browser-interval-preview.mjs` opens Motion & Animation, seeks to three points inside an approved interval clip, and checks each clip frame against the displayed playhead time. `tests/browser-preview-clip.mjs` covers continuous playback of an approved full-shot clip.
+Motion & Animation uses the existing sequence preview endpoint and `SequencePlayer`. That shared preview data carries approved full-shot and interval-video sources, so this phase does not add a separate upload workflow. The player now waits for the decoded video frame at the requested media time before drawing, for both full-shot and interval sources. `tests/browser-interval-preview.mjs` opens Motion & Animation, seeks to three points inside an approved interval clip, and checks each clip frame against the displayed playhead time. `tests/browser-preview-clip.mjs` covers continuous playback of an approved full-shot clip.
 
 The Scene Preview path uses the same preview data and player. Existing full-shot and interval preview tests cover the same source-selection behavior; this follow-up's browser check focuses on Motion & Animation.
 
