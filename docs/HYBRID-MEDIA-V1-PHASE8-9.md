@@ -57,3 +57,9 @@ Verified: `tests/interval-coverage.test.mjs` (1), `tests/keyframe-coverage-count
 **Contextual relationships (9.3).** A clip's validity depends on the plan's interval only, not on the picture that suggested it, so changing an opening picture does not mark an interval clip stale.
 
 **Not tested.** The stale path (a clip whose interval the plan no longer gives; export refuses it) is implemented but has no test: this test setup cannot change a shot's timing after a clip is used. Treat it as reviewed by reading, not verified.
+
+## Follow-up verification
+
+- Added an API-level regression check that a second approved clip for the same interval is refused while the first is active.
+- Added an SRT timing check for a cue inside a clip-owned interval; it remains at the same shot-relative timestamps after windowing.
+- Verified with the focused Phase 8/9 suite: 14 passed, 0 failed, 2 skipped. The skips require Chrome for native HyperFrames output. The stale-after-plan-change path remains implemented but untested; native-side boundary thumbnails are also not present.

@@ -47,6 +47,11 @@ test('an approved keyframe clip of the exact interval is used for its interval; 
   assert.equal(body.intervals[0].fingerprint,key);
   assert.ok(body.intervals[0].endSeconds>body.intervals[0].startSeconds);
   assert.equal((await f.get(base+'/shots/'+shotId+'/source-intervals')).body.intervals.length,1);
+  const duplicate=await (await upload(f,base,target,'keyframe',await clip(dir,'duplicate.mp4',Math.round(required*24)/24))).json();
+  assert.equal((await post(f,base+'/media-candidates/'+duplicate.id+'/approve')).status,200);
+  const overlap=await post(f,base+'/shots/'+shotId+'/source-intervals',{candidateId:duplicate.id});
+  assert.equal(overlap.status,409);
+  assert.match((await overlap.json()).error,/overlaps a video already in use/);
   // A full-shot video does not join intervals in the same shot.
   assert.equal((await post(f,base+'/shots/'+shotId+'/source-video',{candidateId:exact.id})).status,409);
   assert.equal((await post(f,base+'/shots/nowhere/source-intervals',{candidateId:exact.id})).status,404);
@@ -66,10 +71,19 @@ test('a window of a shot is built from native windows around each interval clip,
   assert.equal(scenes[0].asset,undefined,'native windows have no clip');
 });
 
+test('SRT subtitles keep shot-relative timing across an interval clip window',()=>{
+  const shot={id:'s',sceneId:'c',seconds:4,layers:[],effects:[],audio:[],cues:[{start:1.25,end:1.75,text:'Inside the clip'}]};
+  const plainScene=(q,seconds)=>({id:q.id,sceneId:q.sceneId,seconds,layers:[],motion:{seconds:q.seconds},sound:null,sequence:{...q}});
+  const scenes=hybridScenes(shot,[{candidateId:'v',mime:'video/mp4',startSeconds:1,endSeconds:2,trimStartSeconds:0}],{plainScene,assetFor:id=>({id,mime:'video/mp4'})});
+  let at=0;
+  const timeline=scenes.map(s=>{const row={...s,start:at};at+=s.seconds;return row;});
+  assert.match(subtitleFile(timeline),/00:00:01,250 --> 00:00:01,750\nInside the clip/);
+});
+
 // Native export of a mixed shot: native animation, then an interval clip, then native animation. The clip's frames are the ones
 // that show inside the interval (checked frame by frame with the frame index encoded in the clip, as in the shot export check).
 import {mkdir,copyFile} from 'node:fs/promises';
-import {renderNative} from '../app/server/export/native.mjs';
+import {renderNative,subtitleFile} from '../app/server/export/native.mjs';
 import {existsSync} from 'node:fs';
 const root=new URL('..',import.meta.url).pathname;
 const chrome=process.env.HYPERFRAMES_BROWSER_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
